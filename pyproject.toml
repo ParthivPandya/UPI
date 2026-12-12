@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,16 +7,17 @@ name = "upi-engine"
 version = "0.1.0"
 description = "Universal Pattern Intelligence (UPI) - Open-source infrastructure for discovering, representing, validating, exchanging, and reusing machine-discovered knowledge."
 readme = "README.md"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [
-    {name = "UPI Contributors"}
+    {name = "Parthiv Pandyda", email = "parthiv.pandya@yahoo.co.in"},
+    {name = "UPI Contributors"},
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -24,6 +25,12 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ParthivPandya/UPI"
+Repository = "https://github.com/ParthivPandya/UPI"
+Documentation = "https://github.com/ParthivPandya/UPI/tree/main/docs"
+Issues = "https://github.com/ParthivPandya/UPI/issues"
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
