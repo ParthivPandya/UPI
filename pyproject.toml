@@ -25,12 +25,6 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-
-[project.urls]
-Homepage = "https://github.com/ParthivPandya/UPI"
-Repository = "https://github.com/ParthivPandya/UPI"
-Documentation = "https://github.com/ParthivPandya/UPI/tree/main/docs"
-Issues = "https://github.com/ParthivPandya/UPI/issues"
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
@@ -45,6 +39,12 @@ dependencies = [
     "rich>=13.7",
     "cryptography>=42.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ParthivPandya/UPI"
+Repository = "https://github.com/ParthivPandya/UPI"
+Documentation = "https://github.com/ParthivPandya/UPI/tree/main/docs"
+Issues = "https://github.com/ParthivPandya/UPI/issues"
 
 [project.optional-dependencies]
 dev = [
