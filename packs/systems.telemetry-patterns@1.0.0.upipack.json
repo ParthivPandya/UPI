@@ -1,0 +1,1201 @@
+{
+  "pack_format_version": "1.0.0",
+  "pack_id": "systems.telemetry-patterns",
+  "name": "Systems Telemetry Associations & Regimes",
+  "version": "1.0.0",
+  "description": "Validated statistical load-latency associations and multivariate regime clusters.",
+  "author": "UPI Community",
+  "license": "Apache-2.0",
+  "dependencies": [],
+  "patterns": [
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-3E2D6B237207",
+      "name": "Multivariate anomaly signature (4 instances)",
+      "description": "Outlier regime identified by IsolationForest.",
+      "pattern_family": "statistical",
+      "pattern_type": "multivariate_anomaly",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:07.313688Z",
+      "updated_at": "2026-12-12T19:04:07.313699Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "isolation_forest_anomaly",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": null,
+        "numerical_features": {
+          "cpu_load": -1.2751,
+          "latency_ms": -2.4954
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-CBCFC76C6D07"
+      },
+      "outcomes": {
+        "observed_outcome": null,
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sys-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": null,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-ANOM-20A37C11AEE4",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "8254fda1a626d2cf511838f9ac497d6da3946c80934ced776f11369f6fa93781",
+          "tokens": [
+            "cpu_load",
+            "isolation_forest_anomaly",
+            "latency_ms"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": false,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2c2b60f3a311dd07877c682a9fd857009085355e2ebe2bdf55f3dc1374c91a76",
+          "tokens": [
+            "anomaly",
+            "multivariate_anomaly",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "453c10a89895c1fa87f0b75155c81473c616a9fd87c1f7e0485b4071483ed84e",
+          "tokens": [
+            "stat:cpu_load",
+            "stat:latency_ms"
+          ],
+          "numeric_vector": [
+            -1.2751,
+            -2.4954
+          ],
+          "metadata": {
+            "feature_names": [
+              "cpu_load",
+              "latency_ms"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "296ea53d606d40cbe3716be5abed44ec929ad019b6759c229b859f102695fdff",
+          "tokens": [
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "17b7978e0063e094a20876e637481c2908365227d9ba473c08a479fa3980f484",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "anomaly"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-ANOM-20A37C11AEE4"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-CDD4EE4D7D51",
+      "name": "Statistical regime cluster #2",
+      "description": "Dense multivariate regime covering 40/80 observations.",
+      "pattern_family": "statistical",
+      "pattern_type": "multivariate_regime",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:06.824602Z",
+      "updated_at": "2026-12-12T19:04:06.824605Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "kmeans_regime(k=3, cluster=2)",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "features:cpu_load,latency_ms"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": null,
+        "numerical_features": {
+          "cpu_load": -0.0219,
+          "latency_ms": -0.0721
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-CBCFC76C6D07"
+      },
+      "outcomes": {
+        "observed_outcome": "regime_2",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sys-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": 0.3333,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-CLST-D37EF07FC3DA",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "755bec22007f88dedd808165f96edb1b840b36ce02c5d9ed6e256b9ea26144ab",
+          "tokens": [
+            "cpu_load",
+            "kmeans_regime(k=3, cluster=2)",
+            "latency_ms"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": false,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "d4817a5769dcfafe8e36da6bf07d5f0dda566c2b6db74be2e1541a6e2cd403a9",
+          "tokens": [
+            "cluster",
+            "multivariate_regime",
+            "regime",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "94a77533a5774278bbf45e206d8d62525e6e1564484c707477c3c257f8633613",
+          "tokens": [
+            "stat:cpu_load",
+            "stat:latency_ms"
+          ],
+          "numeric_vector": [
+            -0.0219,
+            -0.0721
+          ],
+          "metadata": {
+            "feature_names": [
+              "cpu_load",
+              "latency_ms"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "01172775041ff65d26729f0cfe133293452387efb07ef52d06842435349bfb51",
+          "tokens": [
+            "app:features:cpu_load,latency_ms",
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "563cd5417d3a328ae9f5cc4aed9b374ab7a10aebea94b22aae5bd0ebb58a46b4",
+          "tokens": [
+            "observed:regime_2"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "cluster",
+        "regime"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-CLST-D37EF07FC3DA"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-F877A0B5BB8E",
+      "name": "Statistical regime cluster #1",
+      "description": "Dense multivariate regime covering 15/80 observations.",
+      "pattern_family": "statistical",
+      "pattern_type": "multivariate_regime",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:06.824017Z",
+      "updated_at": "2026-12-12T19:04:06.824020Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "kmeans_regime(k=3, cluster=1)",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "features:cpu_load,latency_ms"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": null,
+        "numerical_features": {
+          "cpu_load": -1.5145,
+          "latency_ms": -3.0416
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-CBCFC76C6D07"
+      },
+      "outcomes": {
+        "observed_outcome": "regime_1",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sys-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": 0.3333,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-CLST-EEDFCCD03AAB",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "119527ab7c0e0c06e99e3905f8a73a19b8e5753a3b7a5f306fc128bc184837ef",
+          "tokens": [
+            "cpu_load",
+            "kmeans_regime(k=3, cluster=1)",
+            "latency_ms"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": false,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "d4817a5769dcfafe8e36da6bf07d5f0dda566c2b6db74be2e1541a6e2cd403a9",
+          "tokens": [
+            "cluster",
+            "multivariate_regime",
+            "regime",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "7227dd11e650d5fe9ee9d308c4ece6e66f4a932c6afa2b250f3ce6c473ce8b53",
+          "tokens": [
+            "stat:cpu_load",
+            "stat:latency_ms"
+          ],
+          "numeric_vector": [
+            -1.5145,
+            -3.0416
+          ],
+          "metadata": {
+            "feature_names": [
+              "cpu_load",
+              "latency_ms"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "01172775041ff65d26729f0cfe133293452387efb07ef52d06842435349bfb51",
+          "tokens": [
+            "app:features:cpu_load,latency_ms",
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "95b92651c4795c86235c94767910c98ec4993a9031979c77e0e4678228969c7a",
+          "tokens": [
+            "observed:regime_1"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "cluster",
+        "regime"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-CLST-EEDFCCD03AAB"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-C05AC9F896DA",
+      "name": "Statistical regime cluster #0",
+      "description": "Dense multivariate regime covering 25/80 observations.",
+      "pattern_family": "statistical",
+      "pattern_type": "multivariate_regime",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:06.823054Z",
+      "updated_at": "2026-12-12T19:04:06.823065Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "kmeans_regime(k=3, cluster=0)",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "features:cpu_load,latency_ms"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": null,
+        "numerical_features": {
+          "cpu_load": 1.1315,
+          "latency_ms": 2.2574
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-CBCFC76C6D07"
+      },
+      "outcomes": {
+        "observed_outcome": "regime_0",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sys-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": 0.3333,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-CLST-254CFD5C5CF9",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "4a1891ffee9bfcbd1e72889b2e5fcca4de19779fa599f24309108a8abf1334e6",
+          "tokens": [
+            "cpu_load",
+            "kmeans_regime(k=3, cluster=0)",
+            "latency_ms"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": false,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "d4817a5769dcfafe8e36da6bf07d5f0dda566c2b6db74be2e1541a6e2cd403a9",
+          "tokens": [
+            "cluster",
+            "multivariate_regime",
+            "regime",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "3240d263f344e5d574fa5fbbc272e434c6e5bc0274f8a9c339ea0ada694081ef",
+          "tokens": [
+            "stat:cpu_load",
+            "stat:latency_ms"
+          ],
+          "numeric_vector": [
+            1.1315,
+            2.2574
+          ],
+          "metadata": {
+            "feature_names": [
+              "cpu_load",
+              "latency_ms"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "01172775041ff65d26729f0cfe133293452387efb07ef52d06842435349bfb51",
+          "tokens": [
+            "app:features:cpu_load,latency_ms",
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f881fbcdd4663fe8611fc8c7bed30a98b4a8764cbb856bd4f6e804850dddcecc",
+          "tokens": [
+            "observed:regime_0"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "cluster",
+        "regime"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-CLST-254CFD5C5CF9"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-3A55C4D45B34",
+      "name": "Positive association: cpu_load <-> latency_ms",
+      "description": "Statistical positive association between 'cpu_load' and 'latency_ms' (r=0.995, p=1.28e-79).",
+      "pattern_family": "statistical",
+      "pattern_type": "bivariate_association",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.234693Z",
+      "updated_at": "2026-12-12T19:04:03.234699Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "corr(cpu_load, latency_ms) = 0.995",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [
+          {
+            "source": "cpu_load",
+            "target": "latency_ms",
+            "relation": "positive_association"
+          }
+        ],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [
+          "|r| >= 0.65"
+        ],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "columns_present:cpu_load,latency_ms"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": [
+          "Pearson correlation detects linear associations only (Spearman added for monotonic).",
+          "Correlation does not imply causation; is_causal_claim is always False."
+        ]
+      },
+      "representations": {
+        "symbolic": {
+          "type": "correlation",
+          "features": [
+            "cpu_load",
+            "latency_ms"
+          ],
+          "direction": "positive"
+        },
+        "numerical_features": {
+          "pearson_r": 0.9949426288076004,
+          "spearman_rho": 0.9913736521331458,
+          "p_value": 1.2793868380800944e-79
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-CBCFC76C6D07"
+      },
+      "outcomes": {
+        "observed_outcome": "positive_covarying",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.95,
+        "uncertainty": 0.05,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sys-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": 0.95,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": 0.3333,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-STAT-B30058FCF786",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "4ed58d92203056d19e624388712aa600306bdee299aba22437cc735978d5c28d",
+          "tokens": [
+            "corr(cpu_load, latency_ms) = 0.995",
+            "cpu_load",
+            "latency_ms",
+            "|r| >= 0.65"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 1
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "58109f5c7dd06f52a06b01609b36cfbf496d3e30d0816ab419c1caafc1af0d6c",
+          "tokens": [
+            "association",
+            "bivariate_association",
+            "positive",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "96c8f4b281fc2270a7ca59c187b594bfcb0d977f3ed7948247e886fe9d9e3bc1",
+          "tokens": [
+            "stat:p_value",
+            "stat:pearson_r",
+            "stat:spearman_rho"
+          ],
+          "numeric_vector": [
+            1.2793868380800944e-79,
+            0.9949426288076004,
+            0.9913736521331458
+          ],
+          "metadata": {
+            "feature_names": [
+              "p_value",
+              "pearson_r",
+              "spearman_rho"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2144e9e16d7491f1b5cf57d6b234d414e89b1f70e6d70aa368a883b57d866875",
+          "tokens": [
+            "cpu_load->positive_association->latency_ms"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "845d8c274484d89058ea98ee1107fcad0ca04e752eb1aebec3757a079d7051ac",
+          "tokens": [
+            "app:columns_present:cpu_load,latency_ms",
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "982058e9acce8d3d179839857b7d6f187051c41485059c43488a216830c17796",
+          "tokens": [
+            "observed:positive_covarying"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "association",
+        "positive"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-STAT-B30058FCF786"
+      }
+    }
+  ],
+  "relationships": [],
+  "benchmark_summary": {},
+  "content_sha256": "f5ea831c2a84923a98483d79ed08423c58624dbd2e5d52a828a15c39a35c45f2",
+  "signature": "OrQuihZj6RfeNyCT8mD/iohCqoWgYZ5XlMf7EDfH3WkD+2EwEKk7Sw8itp13XrirJBaE3L9PXISSB60ewe03DA==",
+  "signature_algorithm": "Ed25519",
+  "created_at": "2026-12-12T19:04:09.703278Z"
+}

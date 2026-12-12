@@ -1,0 +1,307 @@
+"""Pattern DNA generator and multi-dimensional similarity engine."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from upi.core.models import PatternDefinition
+from upi.core.serialization import canonical_json_hash
+from upi.dna.models import DNAComparisonResult, PatternDNA, SignatureEntry
+
+
+def _jaccard(a: list[str], b: list[str]) -> float:
+    sa, sb = set(a), set(b)
+    if not sa and not sb:
+        return 1.0
+    if not sa or not sb:
+        return 0.0
+    return len(sa & sb) / len(sa | sb)
+
+
+def _cosine(va: list[float], vb: list[float]) -> float | None:
+    if not va or not vb or len(va) != len(vb):
+        return None
+    a = np.asarray(va, dtype=float)
+    b = np.asarray(vb, dtype=float)
+    na = float(np.linalg.norm(a))
+    nb = float(np.linalg.norm(b))
+    if na == 0.0 or nb == 0.0:
+        return 0.0
+    sim = float(np.dot(a, b) / (na * nb))
+    # Map [-1, 1] -> [0, 1] for consistent similarity range
+    return max(0.0, min(1.0, (sim + 1.0) / 2.0))
+
+
+class PatternDNAEngine:
+    """Generates 8-dimension Pattern DNA and performs explainable comparisons."""
+
+    DIMENSIONS = (
+        "structural",
+        "semantic",
+        "temporal",
+        "statistical",
+        "relational",
+        "context",
+        "outcome",
+        "modality",
+    )
+
+    def generate(self, pattern: PatternDefinition) -> PatternDNA:
+        """Build typed PatternDNA from a PatternDefinition without discarding domain info."""
+        st = pattern.structure
+        rep = pattern.representations
+        ctx = pattern.context
+        out = pattern.outcomes
+
+        # 1. Structural signature
+        struct_tokens = sorted(
+            set(
+                st.entities
+                + st.attributes
+                + st.events
+                + st.constraints
+                + st.invariants
+                + ([st.abstract_structure] if st.abstract_structure else [])
+            )
+        )
+        for seq in st.sequences:
+            struct_tokens.extend(f"seq:{s}" for s in seq)
+        structural = SignatureEntry(
+            version="1.0.0",
+            present=bool(struct_tokens or rep.symbolic or rep.graph),
+            fingerprint=canonical_json_hash(
+                {"tokens": struct_tokens, "symbolic": rep.symbolic, "hierarchy": st.hierarchy}
+            ),
+            tokens=sorted(set(struct_tokens)),
+            metadata={"has_symbolic": rep.symbolic is not None, "n_constraints": len(st.constraints)},
+        )
+
+        # 2. Semantic signature
+        sem_tokens = sorted(
+            set(
+                pattern.tags
+                + ([pattern.pattern_type] if pattern.pattern_type else [])
+                + (list(rep.semantic.get("concepts", [])) if isinstance(rep.semantic, dict) else [])
+                + (list(rep.semantic.get("keywords", [])) if isinstance(rep.semantic, dict) else [])
+            )
+        )
+        sem_vec = [float(x) for x in rep.embedding] if rep.embedding else []
+        semantic = SignatureEntry(
+            version="1.0.0",
+            present=bool(sem_tokens or sem_vec or rep.semantic),
+            fingerprint=canonical_json_hash({"tokens": sem_tokens, "semantic": rep.semantic}),
+            tokens=sem_tokens,
+            numeric_vector=sem_vec,
+        )
+
+        # 3. Temporal signature
+        temp_data = rep.temporal or {}
+        temp_vec: list[float] = []
+        if isinstance(temp_data.get("shape_vector"), list):
+            temp_vec = [float(x) for x in temp_data["shape_vector"]]
+        elif isinstance(temp_data.get("centroid"), list):
+            temp_vec = [float(x) for x in temp_data["centroid"]]
+        temp_tokens = [f"seq:{'>'.join(seq)}" for seq in st.sequences]
+        if "period" in temp_data:
+            temp_tokens.append(f"period:{temp_data['period']}")
+        if "pattern_subtype" in temp_data:
+            temp_tokens.append(f"subtype:{temp_data['pattern_subtype']}")
+        temporal = SignatureEntry(
+            version="1.0.0",
+            present=bool(temp_vec or temp_tokens or temp_data),
+            fingerprint=canonical_json_hash({"temporal": temp_data, "sequences": st.sequences}),
+            tokens=sorted(set(temp_tokens)),
+            numeric_vector=temp_vec,
+            metadata={"window_size": temp_data.get("window_size")},
+        )
+
+        # 4. Statistical signature
+        num_feats = rep.numerical_features or {}
+        stat_keys = sorted(num_feats.keys())
+        stat_vec = [float(num_feats[k]) for k in stat_keys if math.isfinite(float(num_feats[k]))]
+        stat_tokens = [f"stat:{k}" for k in stat_keys]
+        statistical = SignatureEntry(
+            version="1.0.0",
+            present=bool(stat_vec or pattern.evidence.statistical_assessments),
+            fingerprint=canonical_json_hash(
+                {"features": num_feats, "assessments": pattern.evidence.statistical_assessments}
+            ),
+            tokens=stat_tokens,
+            numeric_vector=stat_vec,
+            metadata={"feature_names": stat_keys},
+        )
+
+        # 5. Relational signature
+        rel_tokens: list[str] = []
+        for r in st.relationships:
+            src = r.get("source", "*")
+            rel = r.get("relation", r.get("type", "rel"))
+            tgt = r.get("target", "*")
+            rel_tokens.append(f"{src}->{rel}->{tgt}")
+        if isinstance(rep.graph, dict):
+            for edge in rep.graph.get("edges", []):
+                if isinstance(edge, (list, tuple)) and len(edge) >= 2:
+                    rel_tokens.append(f"{edge[0]}--{edge[1]}")
+        relational = SignatureEntry(
+            version="1.0.0",
+            present=bool(rel_tokens or rep.graph),
+            fingerprint=canonical_json_hash({"relationships": rel_tokens, "graph": rep.graph}),
+            tokens=sorted(set(rel_tokens)),
+        )
+
+        # 6. Context signature
+        ctx_tokens = sorted(
+            set(
+                [f"domain:{ctx.domain}", f"modality:{ctx.modality.value}"]
+                + [f"pre:{p}" for p in ctx.preconditions]
+                + [f"app:{a}" for a in ctx.applicability_conditions]
+                + [f"excl:{e}" for e in ctx.exclusions]
+                + [f"env:{k}={v}" for k, v in ctx.environmental_conditions.items()]
+            )
+        )
+        context = SignatureEntry(
+            version="1.0.0",
+            present=True,
+            fingerprint=canonical_json_hash(ctx.model_dump(mode="json")),
+            tokens=ctx_tokens,
+            metadata={"domain": ctx.domain, "modality": ctx.modality.value},
+        )
+
+        # 7. Outcome signature
+        out_tokens = []
+        if out.observed_outcome is not None:
+            out_tokens.append(f"observed:{out.observed_outcome}")
+        if out.expected_outcome is not None:
+            out_tokens.append(f"expected:{out.expected_outcome}")
+        out_tokens.extend(f"dist:{k}" for k in sorted(out.outcome_distribution.keys()))
+        outcome = SignatureEntry(
+            version="1.0.0",
+            present=bool(out_tokens or out.outcome_distribution),
+            fingerprint=canonical_json_hash(out.model_dump(mode="json")),
+            tokens=sorted(set(out_tokens)),
+            numeric_vector=[float(out.outcome_distribution[k]) for k in sorted(out.outcome_distribution.keys())],
+            metadata={"is_causal_claim": out.is_causal_claim},
+        )
+
+        # 8. Modality-specific signature
+        mod_tokens = [f"modality:{ctx.modality.value}", f"family:{pattern.pattern_family.value}"]
+        if rep.multimodal:
+            mod_tokens.extend(f"mm:{k}" for k in sorted(rep.multimodal.keys()))
+        modality = SignatureEntry(
+            version="1.0.0",
+            present=True,
+            fingerprint=canonical_json_hash(
+                {"modality": ctx.modality.value, "family": pattern.pattern_family.value, "mm": rep.multimodal}
+            ),
+            tokens=sorted(set(mod_tokens)),
+        )
+
+        return PatternDNA(
+            pattern_id=pattern.pattern_id,
+            pattern_version=pattern.version,
+            structural=structural,
+            semantic=semantic,
+            temporal=temporal,
+            statistical=statistical,
+            relational=relational,
+            context=context,
+            outcome=outcome,
+            modality=modality,
+        )
+
+    def compare(
+        self,
+        dna_a: PatternDNA,
+        dna_b: PatternDNA,
+        domain_weights: dict[str, float] | None = None,
+        match_threshold: float = 0.6,
+    ) -> DNAComparisonResult:
+        """Compare two PatternDNA instances across all present dimensions with explanations."""
+        dim_scores: dict[str, float] = {}
+        matching: list[str] = []
+        mismatching: list[str] = []
+        limitations: list[str] = []
+
+        for dim in self.DIMENSIONS:
+            sig_a: SignatureEntry = getattr(dna_a, dim)
+            sig_b: SignatureEntry = getattr(dna_b, dim)
+            if not (sig_a.present and sig_b.present):
+                limitations.append(f"Dimension '{dim}' missing in one or both patterns.")
+                continue
+
+            scores_parts: list[float] = []
+            if sig_a.tokens or sig_b.tokens:
+                scores_parts.append(_jaccard(sig_a.tokens, sig_b.tokens))
+            if sig_a.numeric_vector and sig_b.numeric_vector:
+                cos = _cosine(sig_a.numeric_vector, sig_b.numeric_vector)
+                if cos is not None:
+                    scores_parts.append(cos)
+                else:
+                    limitations.append(
+                        f"Dimension '{dim}' numeric vectors have incompatible lengths "
+                        f"({len(sig_a.numeric_vector)} vs {len(sig_b.numeric_vector)})."
+                    )
+
+            if not scores_parts:
+                score = 1.0 if sig_a.fingerprint == sig_b.fingerprint else 0.0
+            else:
+                score = sum(scores_parts) / len(scores_parts)
+
+            dim_scores[dim] = round(score, 4)
+            if score >= match_threshold:
+                matching.append(dim)
+            else:
+                mismatching.append(dim)
+
+        context_diffs = self._context_differences(dna_a, dna_b)
+
+        composite: float | None = None
+        if dim_scores:
+            weights = domain_weights or {}
+            total_w = 0.0
+            weighted_sum = 0.0
+            for dim, sc in dim_scores.items():
+                w = float(weights.get(dim, 1.0))
+                weighted_sum += w * sc
+                total_w += w
+            if total_w > 0:
+                composite = round(weighted_sum / total_w, 4)
+
+        explanation_parts = []
+        if matching:
+            explanation_parts.append(f"Matched on {', '.join(matching)}.")
+        if mismatching:
+            explanation_parts.append(f"Diverged on {', '.join(mismatching)}.")
+        if context_diffs:
+            explanation_parts.append(f"Context differences: {'; '.join(context_diffs)}.")
+
+        return DNAComparisonResult(
+            source_pattern_id=dna_a.pattern_id,
+            target_pattern_id=dna_b.pattern_id,
+            dimension_scores=dim_scores,
+            composite_score=composite,
+            matching_dimensions=matching,
+            mismatching_dimensions=mismatching,
+            context_differences=context_diffs,
+            confidence_limitations=limitations,
+            explanation=" ".join(explanation_parts) or "Insufficient overlapping DNA dimensions.",
+        )
+
+    @staticmethod
+    def _context_differences(dna_a: PatternDNA, dna_b: PatternDNA) -> list[str]:
+        diffs: list[str] = []
+        dom_a = dna_a.context.metadata.get("domain")
+        dom_b = dna_b.context.metadata.get("domain")
+        if dom_a != dom_b:
+            diffs.append(f"domain ({dom_a} vs {dom_b})")
+        mod_a = dna_a.context.metadata.get("modality")
+        mod_b = dna_b.context.metadata.get("modality")
+        if mod_a != mod_b:
+            diffs.append(f"modality ({mod_a} vs {mod_b})")
+        only_a = set(dna_a.context.tokens) - set(dna_b.context.tokens)
+        only_b = set(dna_b.context.tokens) - set(dna_a.context.tokens)
+        if only_a or only_b:
+            diffs.append(f"condition_tokens_delta={len(only_a) + len(only_b)}")
+        return diffs

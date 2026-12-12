@@ -1,0 +1,12 @@
+services:
+  upi-api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - upi_data:/data
+    environment:
+      - PYTHONUNBUFFERED=1
+
+volumes:
+  upi_data:

@@ -1,0 +1,2646 @@
+{
+  "pack_format_version": "1.0.0",
+  "pack_id": "software.security-and-ast",
+  "name": "Software Security Sequences & Python AST Patterns",
+  "version": "1.0.0",
+  "description": "Authentication failure sequences and Python AST anti-patterns (nested loops, broad excepts).",
+  "author": "UPI Community",
+  "license": "Apache-2.0",
+  "dependencies": [],
+  "patterns": [
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-BD5E482FABCE",
+      "name": "Nested iteration AST pattern",
+      "description": "Detected 1 nested loop structures.",
+      "pattern_family": "software",
+      "pattern_type": "ast_nested_loop",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.160051Z",
+      "updated_at": "2026-12-12T19:04:03.160052Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.software_ast.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "Loop(For|While) -> Loop(For|While)",
+        "entities": [
+          "Loop"
+        ],
+        "attributes": [],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "python_ast",
+        "modality": "code",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "ast_node": "For|While",
+          "nested": true
+        },
+        "numerical_features": {
+          "count": 1.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-FE8575B6F7AF"
+      },
+      "outcomes": {
+        "observed_outcome": null,
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "ast-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-AST-854CFEED87E7",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "25c596a0720a030a0c0268fe60acf1e64f3f9e2b90d74b642196cf57ea997924",
+          "tokens": [
+            "Loop",
+            "Loop(For|While) -> Loop(For|While)"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "3499c8aadc0907754bb7cde28faec21b1b2ac5b5e4be4e9eef6d97ba87f73ef4",
+          "tokens": [
+            "ast",
+            "ast_nested_loop",
+            "complexity",
+            "software"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "bf79233a57d96cb5b3ee067e579e52f2aee0f5920c62ebcdd2202b0e809423d9",
+          "tokens": [
+            "stat:count"
+          ],
+          "numeric_vector": [
+            1.0
+          ],
+          "metadata": {
+            "feature_names": [
+              "count"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "864f55e740900752dceaffb1a045a032b5fdd423b3788e2d552d5ec3937bc28d",
+          "tokens": [
+            "domain:python_ast",
+            "modality:code"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "python_ast",
+            "modality": "code"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "17b7978e0063e094a20876e637481c2908365227d9ba473c08a479fa3980f484",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "04c3517803758fd66dc20424296a00c05861895e01a83493e1b399f136a6e091",
+          "tokens": [
+            "family:software",
+            "modality:code"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "software",
+        "ast",
+        "complexity"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.1,
+        "previous_candidate_id": "UPI-AST-854CFEED87E7"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-3F1ABE5E192E",
+      "name": "Broad exception handler AST pattern",
+      "description": "Detected 1 bare or broad 'except Exception' handlers.",
+      "pattern_family": "software",
+      "pattern_type": "ast_broad_except",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.159857Z",
+      "updated_at": "2026-12-12T19:04:03.159860Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.software_ast.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "Try -> ExceptHandler(type=None|Exception)",
+        "entities": [
+          "Try",
+          "ExceptHandler"
+        ],
+        "attributes": [],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "python_ast",
+        "modality": "code",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "ast_node": "ExceptHandler",
+          "broad": true
+        },
+        "numerical_features": {
+          "count": 1.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-FE8575B6F7AF"
+      },
+      "outcomes": {
+        "observed_outcome": null,
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "ast-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-AST-A5ACEE48AE28",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "0269457bd12e9272a734f49237cfae1aa9d90e29efab8aabc81c3ea65997a08a",
+          "tokens": [
+            "ExceptHandler",
+            "Try",
+            "Try -> ExceptHandler(type=None|Exception)"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "24cc5079cbe7ef1302e2f498939ca9eb9e999ddc8639364beef73c356dd5b1c6",
+          "tokens": [
+            "ast",
+            "ast_broad_except",
+            "exception_handling",
+            "software"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "bf79233a57d96cb5b3ee067e579e52f2aee0f5920c62ebcdd2202b0e809423d9",
+          "tokens": [
+            "stat:count"
+          ],
+          "numeric_vector": [
+            1.0
+          ],
+          "metadata": {
+            "feature_names": [
+              "count"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "864f55e740900752dceaffb1a045a032b5fdd423b3788e2d552d5ec3937bc28d",
+          "tokens": [
+            "domain:python_ast",
+            "modality:code"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "python_ast",
+            "modality": "code"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "17b7978e0063e094a20876e637481c2908365227d9ba473c08a479fa3980f484",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "04c3517803758fd66dc20424296a00c05861895e01a83493e1b399f136a6e091",
+          "tokens": [
+            "family:software",
+            "modality:code"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "software",
+        "ast",
+        "exception_handling"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.1,
+        "previous_candidate_id": "UPI-AST-A5ACEE48AE28"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-C51865C2015D",
+      "name": "State transition: rate_limit -> lock_account",
+      "description": "Transition 'rate_limit' -> 'lock_account' (confidence=1.00, lift=6.67).",
+      "pattern_family": "sequential",
+      "pattern_type": "state_transition",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.129164Z",
+      "updated_at": "2026-12-12T19:04:03.129166Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "rate_limit -> lock_account",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "rate_limit",
+          "lock_account"
+        ],
+        "relationships": [
+          {
+            "source": "rate_limit",
+            "target": "lock_account",
+            "relation": "transitions_to"
+          }
+        ],
+        "sequences": [
+          [
+            "rate_limit",
+            "lock_account"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "from": "rate_limit",
+          "to": "lock_account"
+        },
+        "numerical_features": {
+          "confidence": 1.0,
+          "lift": 6.6667,
+          "count": 3.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "lock_account",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 1.0,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-TRN-AAF6FC14A4D8",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "409e904386aba4b98afb3398f55025801885ff301f0e59c89a46308da1fed395",
+          "tokens": [
+            "lock_account",
+            "rate_limit",
+            "rate_limit -> lock_account",
+            "seq:lock_account",
+            "seq:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f42cc3ea3a173f1d1386f72f1369f24d8e174cc6d55fd88958a3c6a2786112e7",
+          "tokens": [
+            "sequential",
+            "state_transition",
+            "transition"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "0912f705555befcf05a48578460a2bd81b0d5857eecc2e549ba2455d719f3d3e",
+          "tokens": [
+            "seq:rate_limit>lock_account"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "c7bf1b931146ba14c2e0915991598801ab447d722035772498068da1a4d47628",
+          "tokens": [
+            "stat:confidence",
+            "stat:count",
+            "stat:lift"
+          ],
+          "numeric_vector": [
+            1.0,
+            3.0,
+            6.6667
+          ],
+          "metadata": {
+            "feature_names": [
+              "confidence",
+              "count",
+              "lift"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "10d0e522b16b27dd0f5392f4efa07534f65b435b571925150ca87fc01d85cc9d",
+          "tokens": [
+            "rate_limit->transitions_to->lock_account"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "a8bd10893d7f7b7fcfc0b6b55bb42b1579039ea8460d9fe5e4a95a7e55f1437b",
+          "tokens": [
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "e0d0db7e7b20fc062bd3a4ed4faf10c31753051a494b388186daae782c8e930e",
+          "tokens": [
+            "observed:lock_account"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "transition"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-TRN-AAF6FC14A4D8"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-CAC1D8499580",
+      "name": "State transition: auth_fail -> rate_limit",
+      "description": "Transition 'auth_fail' -> 'rate_limit' (confidence=1.00, lift=6.67).",
+      "pattern_family": "sequential",
+      "pattern_type": "state_transition",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.129037Z",
+      "updated_at": "2026-12-12T19:04:03.129039Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "auth_fail -> rate_limit",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "auth_fail",
+          "rate_limit"
+        ],
+        "relationships": [
+          {
+            "source": "auth_fail",
+            "target": "rate_limit",
+            "relation": "transitions_to"
+          }
+        ],
+        "sequences": [
+          [
+            "auth_fail",
+            "rate_limit"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "from": "auth_fail",
+          "to": "rate_limit"
+        },
+        "numerical_features": {
+          "confidence": 1.0,
+          "lift": 6.6667,
+          "count": 3.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "rate_limit",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 1.0,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-TRN-5D9F90BC0EF4",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "e092e5cf4c4c923fb436187918789814b354c79011b312f401979f7888120e00",
+          "tokens": [
+            "auth_fail",
+            "auth_fail -> rate_limit",
+            "rate_limit",
+            "seq:auth_fail",
+            "seq:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f42cc3ea3a173f1d1386f72f1369f24d8e174cc6d55fd88958a3c6a2786112e7",
+          "tokens": [
+            "sequential",
+            "state_transition",
+            "transition"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "9254a164f775695bc5171d420937a7b99c7bb27078096835f45738244225e6ab",
+          "tokens": [
+            "seq:auth_fail>rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "c7bf1b931146ba14c2e0915991598801ab447d722035772498068da1a4d47628",
+          "tokens": [
+            "stat:confidence",
+            "stat:count",
+            "stat:lift"
+          ],
+          "numeric_vector": [
+            1.0,
+            3.0,
+            6.6667
+          ],
+          "metadata": {
+            "feature_names": [
+              "confidence",
+              "count",
+              "lift"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "b96965c746b67d1658ba5426844ad0c1fd93cf2c5f3ac4c59215e2c3d302be40",
+          "tokens": [
+            "auth_fail->transitions_to->rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "a8bd10893d7f7b7fcfc0b6b55bb42b1579039ea8460d9fe5e4a95a7e55f1437b",
+          "tokens": [
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "ee0da3617ddccd43b115eb9964627ecfa74504df42208e8baa722467a0269a5b",
+          "tokens": [
+            "observed:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "transition"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-TRN-5D9F90BC0EF4"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-D59CC42A0FC5",
+      "name": "State transition: login -> auth_fail",
+      "description": "Transition 'login' -> 'auth_fail' (confidence=0.60, lift=4.00).",
+      "pattern_family": "sequential",
+      "pattern_type": "state_transition",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.128895Z",
+      "updated_at": "2026-12-12T19:04:03.128898Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "login -> auth_fail",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "login",
+          "auth_fail"
+        ],
+        "relationships": [
+          {
+            "source": "login",
+            "target": "auth_fail",
+            "relation": "transitions_to"
+          }
+        ],
+        "sequences": [
+          [
+            "login",
+            "auth_fail"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "from": "login",
+          "to": "auth_fail"
+        },
+        "numerical_features": {
+          "confidence": 0.6,
+          "lift": 4.0,
+          "count": 3.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "auth_fail",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.6,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-TRN-80CDD25A9E67",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "b7468ff096847834eee9374c594db3a5c0e74e9ee624e54bd4e01d9f43f5c4b8",
+          "tokens": [
+            "auth_fail",
+            "login",
+            "login -> auth_fail",
+            "seq:auth_fail",
+            "seq:login"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f42cc3ea3a173f1d1386f72f1369f24d8e174cc6d55fd88958a3c6a2786112e7",
+          "tokens": [
+            "sequential",
+            "state_transition",
+            "transition"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "b8e9deda0a72cf53b02ae66f2d7be12e3690ae3645b78662dbf7d5a8912e6de7",
+          "tokens": [
+            "seq:login>auth_fail"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "88fe13e3427c62a825e2edb83c65c519cf84720d9d14570534a8dd544c224d23",
+          "tokens": [
+            "stat:confidence",
+            "stat:count",
+            "stat:lift"
+          ],
+          "numeric_vector": [
+            0.6,
+            3.0,
+            4.0
+          ],
+          "metadata": {
+            "feature_names": [
+              "confidence",
+              "count",
+              "lift"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "eb0c292c15682ba39baee0a8e61b691ee0c1fe5986c6007b46084da2e9b12296",
+          "tokens": [
+            "login->transitions_to->auth_fail"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "a8bd10893d7f7b7fcfc0b6b55bb42b1579039ea8460d9fe5e4a95a7e55f1437b",
+          "tokens": [
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "8c92c52fb22d7439e8d9cf38a00bc707568b218ab70493eea68d5496476a885c",
+          "tokens": [
+            "observed:auth_fail"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "transition"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-TRN-80CDD25A9E67"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-702F38E6D7EB",
+      "name": "Frequent sequence: auth_fail -> rate_limit -> lock_account",
+      "description": "Ordered sequence 'auth_fail -> rate_limit -> lock_account' observed in 3/5 sequences (support=0.60).",
+      "pattern_family": "sequential",
+      "pattern_type": "frequent_subsequence",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.128585Z",
+      "updated_at": "2026-12-12T19:04:03.128587Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "auth_fail -> rate_limit -> lock_account",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "auth_fail",
+          "rate_limit",
+          "lock_account"
+        ],
+        "relationships": [],
+        "sequences": [
+          [
+            "auth_fail",
+            "rate_limit",
+            "lock_account"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "min_sequence_length:3"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "sequence": [
+            "auth_fail",
+            "rate_limit",
+            "lock_account"
+          ],
+          "length": 3
+        },
+        "numerical_features": {
+          "support": 0.6,
+          "count": 3.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "lock_account",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.6,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-SEQ-EFCB5A0008D9",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "974aa733b88d3d593b3518935cce24b28fcfb1d7ca0e49913a79575593884ffd",
+          "tokens": [
+            "auth_fail",
+            "auth_fail -> rate_limit -> lock_account",
+            "lock_account",
+            "rate_limit",
+            "seq:auth_fail",
+            "seq:lock_account",
+            "seq:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "573cc576e55a6fe84ad3c4b70f3dcd9072e78a5890262519444e17da45488079",
+          "tokens": [
+            "frequent_subsequence",
+            "sequential",
+            "subsequence"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "b1229c0c48ce20cc3888eb527aae334ada24411f4f3beaa31298cb7eca08cdcc",
+          "tokens": [
+            "seq:auth_fail>rate_limit>lock_account"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
+          "tokens": [
+            "stat:count",
+            "stat:support"
+          ],
+          "numeric_vector": [
+            3.0,
+            0.6
+          ],
+          "metadata": {
+            "feature_names": [
+              "count",
+              "support"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f162294edb28b46fae0629076abd48c13e90d90326264c118e52f1230f0ecfb5",
+          "tokens": [
+            "app:min_sequence_length:3",
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "561549e433d7f5b0b92329b099aa78eed6fb3d355c4af8c06db4c8c322f3c845",
+          "tokens": [
+            "observed:lock_account"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "subsequence"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-SEQ-EFCB5A0008D9"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-FBC8CF071A73",
+      "name": "Frequent sequence: login -> auth_fail -> rate_limit",
+      "description": "Ordered sequence 'login -> auth_fail -> rate_limit' observed in 3/5 sequences (support=0.60).",
+      "pattern_family": "sequential",
+      "pattern_type": "frequent_subsequence",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.128393Z",
+      "updated_at": "2026-12-12T19:04:03.128395Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "login -> auth_fail -> rate_limit",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "login",
+          "auth_fail",
+          "rate_limit"
+        ],
+        "relationships": [],
+        "sequences": [
+          [
+            "login",
+            "auth_fail",
+            "rate_limit"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "min_sequence_length:3"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "sequence": [
+            "login",
+            "auth_fail",
+            "rate_limit"
+          ],
+          "length": 3
+        },
+        "numerical_features": {
+          "support": 0.6,
+          "count": 3.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "rate_limit",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.6,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-SEQ-57803AE265B7",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "8af851c49156874a6d6d54221448c0d8d7a69081048d76349267d6426b46135a",
+          "tokens": [
+            "auth_fail",
+            "login",
+            "login -> auth_fail -> rate_limit",
+            "rate_limit",
+            "seq:auth_fail",
+            "seq:login",
+            "seq:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "573cc576e55a6fe84ad3c4b70f3dcd9072e78a5890262519444e17da45488079",
+          "tokens": [
+            "frequent_subsequence",
+            "sequential",
+            "subsequence"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "63d81daf76c8e054f5b675248b8275f7e0db345014d6c191136cea1ca6fe3168",
+          "tokens": [
+            "seq:login>auth_fail>rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
+          "tokens": [
+            "stat:count",
+            "stat:support"
+          ],
+          "numeric_vector": [
+            3.0,
+            0.6
+          ],
+          "metadata": {
+            "feature_names": [
+              "count",
+              "support"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f162294edb28b46fae0629076abd48c13e90d90326264c118e52f1230f0ecfb5",
+          "tokens": [
+            "app:min_sequence_length:3",
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "c7eb2be763d76770c0843e72f094a5ab89d2cb717e7e34c3f804e136995f1b04",
+          "tokens": [
+            "observed:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "subsequence"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-SEQ-57803AE265B7"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-B41CFD18D261",
+      "name": "Frequent sequence: login -> ok",
+      "description": "Ordered sequence 'login -> ok' observed in 2/5 sequences (support=0.40).",
+      "pattern_family": "sequential",
+      "pattern_type": "frequent_subsequence",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.128137Z",
+      "updated_at": "2026-12-12T19:04:03.128138Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "login -> ok",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "login",
+          "ok"
+        ],
+        "relationships": [],
+        "sequences": [
+          [
+            "login",
+            "ok"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "min_sequence_length:2"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "sequence": [
+            "login",
+            "ok"
+          ],
+          "length": 2
+        },
+        "numerical_features": {
+          "support": 0.4,
+          "count": 2.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "ok",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.4,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-SEQ-D9970ED98153",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "0f8065a97fa22e41ff018b627be8b510dbc6de7a9bb987c015f3cc8c34b91d10",
+          "tokens": [
+            "login",
+            "login -> ok",
+            "ok",
+            "seq:login",
+            "seq:ok"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "573cc576e55a6fe84ad3c4b70f3dcd9072e78a5890262519444e17da45488079",
+          "tokens": [
+            "frequent_subsequence",
+            "sequential",
+            "subsequence"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "712f70be544c4b431804c3ad562b39f5a672cf54f01e2d7a3e1152bae977d9c8",
+          "tokens": [
+            "seq:login>ok"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "14945ee3b4c1f0ff12fd55100a60b5fd8ecbaaea053c3a129cb6c76d3b832377",
+          "tokens": [
+            "stat:count",
+            "stat:support"
+          ],
+          "numeric_vector": [
+            2.0,
+            0.4
+          ],
+          "metadata": {
+            "feature_names": [
+              "count",
+              "support"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "dbc1ed1484074054f1bf626c46b2814a15890a8cfc2a82389c12aa3792296cb6",
+          "tokens": [
+            "app:min_sequence_length:2",
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "394095b3f1c0e99df18ed95c4e7427fa716c9f4d4bfe7b6ac9ea8c06563752e2",
+          "tokens": [
+            "observed:ok"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "subsequence"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-SEQ-D9970ED98153"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-186A00DFB6E2",
+      "name": "Frequent sequence: rate_limit -> lock_account",
+      "description": "Ordered sequence 'rate_limit -> lock_account' observed in 3/5 sequences (support=0.60).",
+      "pattern_family": "sequential",
+      "pattern_type": "frequent_subsequence",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.127895Z",
+      "updated_at": "2026-12-12T19:04:03.127897Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "rate_limit -> lock_account",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "rate_limit",
+          "lock_account"
+        ],
+        "relationships": [],
+        "sequences": [
+          [
+            "rate_limit",
+            "lock_account"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "min_sequence_length:2"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "sequence": [
+            "rate_limit",
+            "lock_account"
+          ],
+          "length": 2
+        },
+        "numerical_features": {
+          "support": 0.6,
+          "count": 3.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "lock_account",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.6,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-SEQ-9022BDD18C22",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "a6022cee2acfa8710106f70d46d9946c8eb7d03416fdb73eaea0be5e39d2a472",
+          "tokens": [
+            "lock_account",
+            "rate_limit",
+            "rate_limit -> lock_account",
+            "seq:lock_account",
+            "seq:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "573cc576e55a6fe84ad3c4b70f3dcd9072e78a5890262519444e17da45488079",
+          "tokens": [
+            "frequent_subsequence",
+            "sequential",
+            "subsequence"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "0912f705555befcf05a48578460a2bd81b0d5857eecc2e549ba2455d719f3d3e",
+          "tokens": [
+            "seq:rate_limit>lock_account"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
+          "tokens": [
+            "stat:count",
+            "stat:support"
+          ],
+          "numeric_vector": [
+            3.0,
+            0.6
+          ],
+          "metadata": {
+            "feature_names": [
+              "count",
+              "support"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "dbc1ed1484074054f1bf626c46b2814a15890a8cfc2a82389c12aa3792296cb6",
+          "tokens": [
+            "app:min_sequence_length:2",
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "561549e433d7f5b0b92329b099aa78eed6fb3d355c4af8c06db4c8c322f3c845",
+          "tokens": [
+            "observed:lock_account"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "subsequence"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-SEQ-9022BDD18C22"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-114057ACAE47",
+      "name": "Frequent sequence: auth_fail -> rate_limit",
+      "description": "Ordered sequence 'auth_fail -> rate_limit' observed in 3/5 sequences (support=0.60).",
+      "pattern_family": "sequential",
+      "pattern_type": "frequent_subsequence",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.127684Z",
+      "updated_at": "2026-12-12T19:04:03.127686Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "auth_fail -> rate_limit",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "auth_fail",
+          "rate_limit"
+        ],
+        "relationships": [],
+        "sequences": [
+          [
+            "auth_fail",
+            "rate_limit"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "min_sequence_length:2"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "sequence": [
+            "auth_fail",
+            "rate_limit"
+          ],
+          "length": 2
+        },
+        "numerical_features": {
+          "support": 0.6,
+          "count": 3.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "rate_limit",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.6,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-SEQ-470B7538832B",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "b939ffb21eb50bb14a0ca7b1740e4e7a0bf8dfa9115ac3cb70c49133bf451e3d",
+          "tokens": [
+            "auth_fail",
+            "auth_fail -> rate_limit",
+            "rate_limit",
+            "seq:auth_fail",
+            "seq:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "573cc576e55a6fe84ad3c4b70f3dcd9072e78a5890262519444e17da45488079",
+          "tokens": [
+            "frequent_subsequence",
+            "sequential",
+            "subsequence"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "9254a164f775695bc5171d420937a7b99c7bb27078096835f45738244225e6ab",
+          "tokens": [
+            "seq:auth_fail>rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
+          "tokens": [
+            "stat:count",
+            "stat:support"
+          ],
+          "numeric_vector": [
+            3.0,
+            0.6
+          ],
+          "metadata": {
+            "feature_names": [
+              "count",
+              "support"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "dbc1ed1484074054f1bf626c46b2814a15890a8cfc2a82389c12aa3792296cb6",
+          "tokens": [
+            "app:min_sequence_length:2",
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "c7eb2be763d76770c0843e72f094a5ab89d2cb717e7e34c3f804e136995f1b04",
+          "tokens": [
+            "observed:rate_limit"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "subsequence"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-SEQ-470B7538832B"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "UPI-NOVEL-CAF34F96EEFA",
+      "name": "Frequent sequence: login -> auth_fail",
+      "description": "Ordered sequence 'login -> auth_fail' observed in 3/5 sequences (support=0.60).",
+      "pattern_family": "sequential",
+      "pattern_type": "frequent_subsequence",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-12T19:04:03.127395Z",
+      "updated_at": "2026-12-12T19:04:03.127398Z",
+      "contributor": "upi-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "upi.sequential.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "login -> auth_fail",
+        "entities": [],
+        "attributes": [],
+        "events": [
+          "login",
+          "auth_fail"
+        ],
+        "relationships": [],
+        "sequences": [
+          [
+            "login",
+            "auth_fail"
+          ]
+        ],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "auth_security",
+        "modality": "sequential",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "min_sequence_length:2"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": {
+          "sequence": [
+            "login",
+            "auth_fail"
+          ],
+          "length": 2
+        },
+        "numerical_features": {
+          "support": 0.6,
+          "count": 3.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "UPI-DET-11B40B5AC382"
+      },
+      "outcomes": {
+        "observed_outcome": "auth_fail",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.6,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 0,
+        "dataset_refs": [
+          "sec-1"
+        ],
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "unevaluated",
+        "verification_state": "unverified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": null,
+        "replication_strength": null,
+        "sample_coverage": null,
+        "context_coverage": null,
+        "temporal_stability": null,
+        "dataset_diversity": null,
+        "predictive_performance": null,
+        "calibration": null,
+        "transferability": null,
+        "uncertainty": null,
+        "provenance_quality": null,
+        "calculation_notes": {}
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "UPI-SEQ-682B8D87EDD3",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "9d9169827e1c7f0bad25582ef5a073ce7fe01daf4876879b77ae647ea3e0882e",
+          "tokens": [
+            "auth_fail",
+            "login",
+            "login -> auth_fail",
+            "seq:auth_fail",
+            "seq:login"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "573cc576e55a6fe84ad3c4b70f3dcd9072e78a5890262519444e17da45488079",
+          "tokens": [
+            "frequent_subsequence",
+            "sequential",
+            "subsequence"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "b8e9deda0a72cf53b02ae66f2d7be12e3690ae3645b78662dbf7d5a8912e6de7",
+          "tokens": [
+            "seq:login>auth_fail"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
+          "tokens": [
+            "stat:count",
+            "stat:support"
+          ],
+          "numeric_vector": [
+            3.0,
+            0.6
+          ],
+          "metadata": {
+            "feature_names": [
+              "count",
+              "support"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "dbc1ed1484074054f1bf626c46b2814a15890a8cfc2a82389c12aa3792296cb6",
+          "tokens": [
+            "app:min_sequence_length:2",
+            "domain:auth_security",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "domain": "auth_security",
+            "modality": "sequential"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "8c92c52fb22d7439e8d9cf38a00bc707568b218ab70493eea68d5496476a885c",
+          "tokens": [
+            "observed:auth_fail"
+          ],
+          "numeric_vector": [],
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "present": true,
+          "fingerprint": "2a891998b84469f96daae29a0ce221500b80439b55b4f7fa652425411c316987",
+          "tokens": [
+            "family:sequential",
+            "modality:sequential"
+          ],
+          "numeric_vector": [],
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "sequential",
+        "subsequence"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "UPI-SEQ-682B8D87EDD3"
+      }
+    }
+  ],
+  "relationships": [],
+  "benchmark_summary": {},
+  "content_sha256": "2087158b8eb43720e08901dbb0719ba3b5977c5e399e0a9a5e5aace4ae1a53b9",
+  "signature": "faegiw6V1thSZAlkUnKYpU+1M00++iRleyODgbXu1R4tmMS+BADxtrkEiJnDyhA87tyE4K9waXScrRYdvbo2Cw==",
+  "signature_algorithm": "Ed25519",
+  "created_at": "2026-12-12T19:04:03.175769Z"
+}

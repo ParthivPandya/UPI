@@ -1,0 +1,255 @@
+"""UPI Command-Line Interface: search, discover, install, inspect, validate, compare, export, benchmark, serve."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from upi.benchmarks.suite import run_all_benchmarks
+from upi.sdk.engine import PatternEngine
+
+app = typer.Typer(
+    name="upi",
+    help="Universal Pattern Intelligence (UPI) CLI — discover, validate, compare, and reuse machine-discovered patterns.",
+    no_args_is_help=True,
+)
+console = Console()
+
+
+def _get_engine(db: str) -> PatternEngine:
+    return PatternEngine(storage=db)
+
+
+@app.command()
+def discover(
+    source: Path = typer.Argument(..., help="Input dataset file (.csv, .json, .txt, .py, .npy)"),
+    modality: str = typer.Option("tabular", help="Modality (tabular, time_series, sequential, graph, text, code)"),
+    domain: str = typer.Option("general", help="Domain name"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Ingest a dataset, discover patterns, and register candidates."""
+    eng = _get_engine(db)
+    ds = eng.ingest(source, modality=modality, domain=domain)
+    cands = eng.discover(ds)
+    for c in cands:
+        eng.register(c)
+    console.print(f"[green]Discovered and registered {len(cands)} pattern(s)[/green] from {source} (dataset_id={ds.dataset_id}).")
+    for c in cands:
+        console.print(f"  - {c.pattern.pattern_id}: {c.pattern.name} [{c.pattern.lifecycle.verification_state.value}]")
+
+
+@app.command()
+def search(
+    query: str = typer.Argument(..., help="Search query or pattern ID"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+    top_k: int = typer.Option(10, help="Max results"),
+) -> None:
+    """Search registered patterns."""
+    eng = _get_engine(db)
+    matches = eng.search(query, top_k=top_k)
+    if not matches:
+        console.print("[yellow]No matching patterns found.[/yellow]")
+        return
+    table = Table(title=f"UPI Search Results for '{query}'")
+    table.add_column("Pattern ID")
+    table.add_column("Name")
+    table.add_column("Domain")
+    table.add_column("State")
+    table.add_column("Score")
+    for m in matches:
+        table.add_row(
+            m.pattern.pattern_id,
+            m.pattern.name,
+            m.pattern.context.domain,
+            m.pattern.lifecycle.verification_state.value,
+            f"{m.score:.3f}",
+        )
+    console.print(table)
+
+
+@app.command()
+def inspect(
+    pattern_id: str = typer.Argument(..., help="Pattern ID to inspect"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Inspect a pattern definition and its explanation."""
+    eng = _get_engine(db)
+    pat = eng.get_pattern(pattern_id)
+    if not pat:
+        console.print(f"[red]Pattern not found:[/red] {pattern_id}")
+        raise typer.Exit(code=1)
+    expl = eng.explain(pattern_id)
+    console.print_json(json.dumps({"pattern": pat.model_dump(mode="json"), "explanation": expl.model_dump(mode="json")}))
+
+
+@app.command()
+def validate(
+    pattern_id: str = typer.Argument(..., help="Pattern ID to validate"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Run statistical and evidence gate validation on a registered pattern."""
+    eng = _get_engine(db)
+    pat = eng.get_pattern(pattern_id)
+    if not pat:
+        console.print(f"[red]Pattern not found:[/red] {pattern_id}")
+        raise typer.Exit(code=1)
+    rec = eng.evaluate(pat)
+    console.print_json(rec.model_dump_json())
+
+
+@app.command()
+def compare(
+    pattern_a: str = typer.Argument(..., help="First pattern ID"),
+    pattern_b: str = typer.Argument(..., help="Second pattern ID"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Compare two patterns via Pattern DNA and Contradiction analysis."""
+    eng = _get_engine(db)
+    pa = eng.get_pattern(pattern_a)
+    pb = eng.get_pattern(pattern_b)
+    if not pa or not pb:
+        console.print("[red]Both pattern IDs must exist in registry.[/red]")
+        raise typer.Exit(code=1)
+    dna_cmp = eng.compare_dna(pa, pb)
+    contra = eng.analyze_contradiction(pattern_a, pattern_b, persist=False)
+    console.print_json(json.dumps({"dna_comparison": dna_cmp.model_dump(mode="json"), "contradiction": contra.model_dump(mode="json")}))
+
+
+@app.command()
+def export(
+    pattern_id: str = typer.Argument(..., help="Pattern ID to export"),
+    format: str = typer.Option("json", help="Export format: json | jsonld | provo"),
+    output: Path | None = typer.Option(None, help="Output file path"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Export a pattern in UPI JSON, JSON-LD, or W3C PROV-O format."""
+    eng = _get_engine(db)
+    pat = eng.get_pattern(pattern_id)
+    if not pat:
+        console.print(f"[red]Pattern not found:[/red] {pattern_id}")
+        raise typer.Exit(code=1)
+    if format == "jsonld":
+        data = eng.export_json_ld(pattern_id)
+    elif format == "provo":
+        data = eng.export_prov_o(pattern_id)
+    else:
+        data = pat.model_dump(mode="json")
+    text = json.dumps(data, indent=2, default=str)
+    if output:
+        output.write_text(text, encoding="utf-8")
+        console.print(f"[green]Exported to {output}[/green]")
+    else:
+        console.print(text)
+
+
+@app.command()
+def install(
+    pack_path: Path = typer.Argument(..., help="Path to .upipack.json file"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+    secret: str | None = typer.Option(None, help="Optional HMAC signing secret"),
+) -> None:
+    """Verify and install a Pattern Pack into the local registry."""
+    eng = _get_engine(db)
+    count = eng.install_pack(pack_path, signing_secret=secret)
+    console.print(f"[green]Installed {count} pattern(s) from {pack_path}.[/green]")
+
+
+@app.command()
+def publish(
+    pack_id: str = typer.Argument(..., help="Pack ID to create and publish"),
+    name: str = typer.Option(..., help="Pack display name"),
+    registry_dir: Path = typer.Option(Path("./upi_packs"), help="Target registry directory"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Bundle local patterns into a signed/hashed Pattern Pack and publish to a registry directory."""
+    eng = _get_engine(db)
+    pats = eng.list_patterns(limit=500)
+    pack = eng.packs.create_pack(pack_id, name, pats)
+    dest = eng.packs.publish_to_directory(pack, registry_dir)
+    console.print(f"[green]Published {len(pats)} pattern(s) to {dest}[/green]")
+
+
+@app.command()
+def uninstall(
+    pack_id: str = typer.Argument(..., help="Pack ID to uninstall (archives its patterns)"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Uninstall a Pattern Pack by archiving its patterns without destroying provenance."""
+    eng = _get_engine(db)
+    cnt = eng.packs.uninstall_pack(pack_id, eng.storage)
+    console.print(f"[yellow]Archived {cnt} pattern(s) from pack '{pack_id}'.[/yellow]")
+
+
+@app.command()
+def update(
+    pack_id: str = typer.Argument(..., help="Pack ID to update from registry directory"),
+    registry_dir: Path = typer.Option(Path("./packs"), help="Registry directory"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Update an installed Pattern Pack to the latest version available in a registry directory."""
+    eng = _get_engine(db)
+    updated, msg = eng.packs.update_pack(pack_id, registry_dir, eng.storage)
+    color = "green" if updated else "yellow"
+    console.print(f"[{color}]{msg}[/{color}]")
+
+
+@app.command()
+def ui(
+    output: Path = typer.Option(Path("upi_explorer.html"), help="Output HTML file path"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Generate a standalone HTML Pattern Explorer view of the registry."""
+    from upi.ui.explorer import generate_explorer_html
+
+    eng = _get_engine(db)
+    path = generate_explorer_html(eng, output)
+    console.print(f"[green]Generated UPI Pattern Explorer at {path}[/green]")
+
+
+@app.command()
+def benchmark(
+    output: Path | None = typer.Option(None, help="Optional JSON file to write reproducible benchmark results"),
+) -> None:
+    """Run the reproducible 3-domain UPI benchmark suite."""
+    report = run_all_benchmarks(seed=42)
+    text = json.dumps(report, indent=2, default=str)
+    if output:
+        output.write_text(text, encoding="utf-8")
+        console.print(f"[green]Benchmark results written to {output}[/green]")
+    else:
+        console.print_json(text)
+
+
+@app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", help="Bind host"),
+    port: int = typer.Option(8000, help="Bind port"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Start the UPI REST API server."""
+    import uvicorn
+
+    from upi.api.app import create_app
+
+    eng = _get_engine(db)
+    fastapi_app = create_app(eng)
+    uvicorn.run(fastapi_app, host=host, port=port)
+
+
+@app.command()
+def mcp(
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Start the UPI Model Context Protocol (MCP) server over stdio for AI agents."""
+    from upi.mcp.server import create_mcp_server
+
+    server = create_mcp_server(db_path=db)
+    server.run()
+
+
+if __name__ == "__main__":
+    app()
