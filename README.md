@@ -4,6 +4,7 @@
 
 **The Open-Source Infrastructure Layer for Reusable Machine-Discovered Knowledge**
 
+[![PyPI version](https://img.shields.io/pypi/v/upi-engine.svg)](https://pypi.org/project/upi-engine/)
 [![CI](https://github.com/ParthivPandya/UPI/actions/workflows/ci.yml/badge.svg)](https://github.com/ParthivPandya/UPI/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://www.python.org/downloads/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -71,14 +72,14 @@ flowchart LR
 
 ```bash
 # Core local-first engine (SQLite + scientific Python + FastAPI + CLI)
-pip install -e .
+pip install upi-engine
 
 # Optional extras
-pip install -e ".[dev]"       # pytest, ruff, bandit, httpx
-pip install -e ".[postgres]"  # PostgreSQL + pgvector backend
-pip install -e ".[duckdb]"    # DuckDB fast occurrence analytics
-pip install -e ".[mcp]"       # FastMCP server for AI agents
-pip install -e ".[ml]"        # PyTorch tensor adapter
+pip install "upi-engine[postgres]"  # PostgreSQL + pgvector backend
+pip install "upi-engine[duckdb]"    # DuckDB fast occurrence analytics
+pip install "upi-engine[mcp]"       # FastMCP server for AI agents
+pip install "upi-engine[ml]"        # PyTorch tensor adapter
+pip install "upi-engine[dev]"       # pytest, ruff, bandit, httpx (from source)
 ```
 
 ### 2. 10-Second Python SDK Example
