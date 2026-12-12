@@ -49,6 +49,12 @@ dev = [
 postgres = [
     "psycopg2-binary>=2.9",
 ]
+duckdb = [
+    "duckdb>=1.0",
+]
+mcp = [
+    "fastmcp>=2.0",
+]
 ml = [
     "torch>=2.2",
 ]

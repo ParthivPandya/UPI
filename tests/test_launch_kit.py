@@ -25,5 +25,14 @@ def test_starter_packs_verify_with_community_public_key():
 
 
 def test_mcp_server_initialization():
-    mcp = create_mcp_server(":memory:")
-    assert mcp.name == "Universal Pattern Intelligence (UPI)"
+    import importlib.util
+
+    if importlib.util.find_spec("fastmcp") is not None:
+        mcp = create_mcp_server(":memory:")
+        assert mcp.name == "Universal Pattern Intelligence (UPI)"
+    else:
+        try:
+            create_mcp_server(":memory:")
+            raise AssertionError("Expected ImportError when fastmcp is absent")
+        except ImportError as exc:
+            assert "fastmcp" in str(exc)

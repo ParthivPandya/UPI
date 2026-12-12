@@ -34,7 +34,10 @@ class UPIPatternFeatureTransformer(BaseEstimator, TransformerMixin):
 
 def to_pytorch_tensor(patterns: list[PatternDefinition]) -> Any:
     """Convert numerical feature signatures of patterns into a PyTorch tensor (optional torch dependency)."""
-    import torch
+    try:
+        import torch
+    except ImportError as exc:
+        raise ImportError("to_pytorch_tensor requires `pip install upi-engine[ml]`.") from exc
 
     vecs = []
     max_len = 0

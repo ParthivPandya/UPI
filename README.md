@@ -1,55 +1,124 @@
+<div align="center">
+
 # Universal Pattern Intelligence (UPI)
 
+**The Open-Source Infrastructure Layer for Reusable Machine-Discovered Knowledge**
+
+[![CI](https://github.com/ParthivPandya/UPI/actions/workflows/ci.yml/badge.svg)](https://github.com/ParthivPandya/UPI/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://www.python.org/downloads/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Security: Bandit](https://img.shields.io/badge/security-bandit_0_issues-brightgreen.svg)](docs/SECURITY.md)
+[![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](pyproject.toml)
 
-**Vector DBs store similarity. GraphRAG stores text entities. UPI stores validated, transferable machine-discovered knowledge.**
+*Vector DBs store similarity. GraphRAG stores text entities. UPI discovers, validates, versions, exchanges, and transfers verified machine-discovered knowledge—without requiring an LLM, GPU, or vector database.*
 
-UPI is an open-source, **LLM-independent, GPU-independent, local-first** infrastructure layer for discovering, representing, validating, exchanging, composing, and reusing machine-discovered patterns across domains, modalities, and ML systems.
+[Quickstart](#-quickstart) · [Architecture](#-architecture) · [Comparison](#-how-upi-differs) · [Benchmarks](#-reproducible-benchmarks) · [CLI & API](#-cli-rest-api--mcp-server) · [Docs](#-documentation-index)
 
----
-
-## Why UPI?
-
-Most ML and data-mining pipelines rediscover patterns from scratch, discard negative evidence, and have no way to test whether a pattern discovered in one domain helps—or harms—another.
-
-UPI solves this with:
-- **Zero Mandatory External AI Services:** Runs locally on CPU with SQLite (`:memory:` or file-backed). No LLM, GPU, or vector database required.
-- **Universal Pattern Envelope + 8-Dimension Pattern DNA:** Decouples abstract `PatternDefinition` from millions of `PatternOccurrence` records, with JSON Schema, JSON-LD, and W3C PROV-O export.
-- **Anti-False-Discovery Validation Gates:** Enforces bootstrap CIs, permutation tests, Benjamini-Hochberg FDR control, calibration/sensitivity checks, and data/temporal leakage guards. Occurrence frequency alone **never** grants `VERIFIED`.
-- **Contradiction & Composition Engines:** Classifies disagreements without deleting dissenting patterns, and composes patterns via a Pattern Grammar (`->`, `&`, `|`, `when`).
-- **Negative-Transfer Detection:** Runs controlled k-fold baseline vs. pattern-assisted experiments before claiming cross-domain transfer benefit.
-- **Signed JSON-Only Pattern Packs & MCP Bridge:** Share patterns safely with Ed25519/HMAC signatures (zero arbitrary code execution) and expose validated patterns to AI agents via `upi mcp`.
+</div>
 
 ---
 
-## 10-Second Quickstart
+## ⚡ Why UPI?
+
+Modern ML pipelines and AI agents repeatedly rediscover the same structures from scratch, discard negative evidence, confuse correlation with causation, and have no reliable way to know whether a pattern learned in one domain will help—or hurt—another.
+
+**UPI is the missing infrastructure layer between raw data, discovered patterns, statistical verification, and reusable intelligence.**
+
+### Non-Negotiable Design Guarantees
+- **Zero Mandatory LLM, GPU, or Vector DB:** Runs locally on CPU with standard scientific Python and SQLite (`:memory:` or file-backed WAL).
+- **Decoupled Knowledge Entities:** Separates abstract `PatternDefinition` from millions of `PatternOccurrence` rows, `EvidenceBundle`, `ApplicabilityProfile`, `DetectorImplementation`, `EvaluationRecord`, `PatternVersion`, `PatternRelationship`, and `PatternPack`.
+- **Anti-False-Discovery Validation:** Occurrence count alone **never** grants `VERIFIED`. Enforces independent replication, bootstrap CIs, permutation/exact tests, Benjamini-Hochberg FDR control, calibration/sensitivity checks, and data/temporal leakage guards.
+- **Contradiction Preservation:** Never deletes a dissenting pattern—classifies conflicts as `true_contradiction`, `valid_under_different_conditions`, `different_populations`, `different_time_periods`, `incomplete_evidence`, or `superficial_similarity_only`.
+- **Negative-Transfer Detection:** Evaluates cross-domain reuse via controlled k-fold experiments against from-scratch baselines before claiming transfer benefit.
+
+---
+
+## 🧭 How UPI Differs
+
+| Capability | Vector DBs & Embeddings | AI Memory / GraphRAG *(Mem0, Graphiti, Cognee)* | Mining Libs *(SPMF, STUMPY, PM4Py)* | **UPI (`upi-engine`)** |
+| :--- | :--- | :--- | :--- | :--- |
+| **Works Without an LLM / GPU** | Partial (needs embeddings) | No (LLM extraction) | Yes | **Yes (100% local-first CPU)** |
+| **Multi-Modal Discovery** | Embeddings only | Text / entity graphs | Single-modality per library | **Tabular, TS, Seq, Graph, Text, Code AST, Audio, Video, Spatial, Cross-Modal** |
+| **8-Dim Typed Pattern DNA** | Single flat vector | Graph edges + vectors | Raw rules / profiles | **8 independently versioned signatures + explainable mismatch report** |
+| **Negative Evidence & FDR Gates** | None | None | Basic support/confidence | **Positive/Negative/Boundary/Contradictory + Bootstrap + Permutation + BH FDR** |
+| **Contradiction Resolution** | Overwrites / ignores | Temporal edge invalidation | None | **6-class conflict diagnosis preserving both patterns** |
+| **Negative-Transfer Detection** | None | None | None | **Controlled k-fold baseline vs. pattern-assisted validation** |
+| **Signed Exchange & Provenance** | Export dumps | DB-specific | Raw text files | **JSON Schema, JSON-LD, W3C PROV-O, RDF/SHACL, Ed25519 Packs** |
+
+---
+
+## 📐 Architecture
+
+```mermaid
+flowchart LR
+    Raw["Raw Data: CSV, TS, Audio, Video, Graphs, Code, Multimodal"] --> Ing["Engine 1: Universal Ingestion\n(Quality, Hash, PII Redaction)"]
+    Ing --> Disc["Engine 2: Pluggable Discovery\n(+ NoveltyDetector UPI-NOVEL-*)"]
+    Disc --> Env["Universal Pattern Envelope\n+ 8-Dimension Pattern DNA"]
+    Env --> Val["Evidence & Validation Engine\n(Permutations, BH FDR, Leakage Guards)"]
+    Val --> Reg[("Replaceable Registry\nSQLite WAL / Postgres+pgvector / DuckDB / S3")]
+    Reg --> Match["Hybrid Matching & Occurrence Scanner"]
+    Reg --> Contra["Contradiction & Composition Grammar"]
+    Reg --> Trans["Transferability & Negative-Transfer Check"]
+    Reg --> Evo["Immutable Evolution & Drift Monitor"]
+    Reg --> Dist["Ed25519 Pattern Packs / Python SDK / FastAPI / CLI / MCP"]
+```
+
+---
+
+## 🚀 Quickstart
+
+### 1. Installation
 
 ```bash
+# Core local-first engine (SQLite + scientific Python + FastAPI + CLI)
 pip install -e .
+
+# Optional extras
+pip install -e ".[dev]"       # pytest, ruff, bandit, httpx
+pip install -e ".[postgres]"  # PostgreSQL + pgvector backend
+pip install -e ".[duckdb]"    # DuckDB fast occurrence analytics
+pip install -e ".[mcp]"       # FastMCP server for AI agents
+pip install -e ".[ml]"        # PyTorch tensor adapter
 ```
+
+### 2. 10-Second Python SDK Example
 
 ```python
 import numpy as np
 import pandas as pd
-from upi import PatternEngine
+from upi import Modality, PatternEngine
 
-engine = PatternEngine()  # Local-first SQLite
+engine = PatternEngine()  # Local-first SQLite (:memory: or "upi_registry.db")
 
+# 1. Ingest & discover patterns automatically
 rng = np.random.default_rng(42)
 x = rng.normal(0, 1, 80)
-df = pd.DataFrame({"load": x, "latency": 2.0 * x + rng.normal(0, 0.2, 80)})
+df_train = pd.DataFrame({"load": x, "latency": 2.0 * x + rng.normal(0, 0.2, 80)})
 
-dataset = engine.ingest(df, modality="tabular", domain="systems_telemetry")
-candidates = engine.discover(dataset, algorithms=["statistical"])
+ds_train = engine.ingest(df_train, modality=Modality.TABULAR, domain="systems_telemetry", dataset_id="train-1")
+candidates = engine.discover(ds_train, algorithms=["statistical"])
 
 for cand in candidates:
     engine.register(cand)
-    print(cand.pattern.pattern_id, cand.pattern.name, cand.pattern.lifecycle.verification_state.value)
+
+# 2. Validate on an independent replication dataset (never trust discovery split alone)
+x_val = rng.normal(0, 1, 80)
+ds_val = engine.ingest(
+    pd.DataFrame({"load": x_val, "latency": 2.0 * x_val + rng.normal(0, 0.2, 80)}),
+    modality=Modality.TABULAR,
+    domain="systems_telemetry",
+    dataset_id="val-2",
+)
+
+assoc = next(c for c in candidates if c.pattern.pattern_type == "bivariate_association")
+report = engine.evaluate(assoc, dataset=ds_val, seed=42)
+
+print("State:", assoc.pattern.lifecycle.verification_state.value)  # verified
+print("Eligible:", report.is_eligible, "p-value:", report.metrics.get("p_value"))
+print("W3C PROV-O entities:", list(engine.export_prov_o(assoc.pattern.pattern_id)["entity"].keys()))
 ```
 
-### Install Curated, Ed25519-Signed Starter Packs
+### 3. Install Curated, Ed25519-Signed Starter Pattern Packs
 
 ```bash
 upi install packs/industrial.vibration-motifs@1.0.0.upipack.json
@@ -57,7 +126,11 @@ upi install packs/software.security-and-ast@1.0.0.upipack.json
 upi install packs/systems.telemetry-patterns@1.0.0.upipack.json
 ```
 
-### CLI, REST API & MCP Server
+---
+
+## 💻 CLI, REST API & MCP Server
+
+### CLI (`upi`)
 
 ```bash
 upi discover data.csv --modality tabular --domain telemetry
@@ -65,35 +138,107 @@ upi search telemetry
 upi inspect <PATTERN_ID>
 upi validate <PATTERN_ID>
 upi compare <PATTERN_A> <PATTERN_B>
-upi export <PATTERN_ID> --format provo
-upi benchmark
-upi serve --port 8000     # FastAPI + OpenAPI docs at /docs
-upi mcp                   # Model Context Protocol (MCP) server for AI agents
+upi export <PATTERN_ID> --format provo    # json | jsonld | provo
+upi publish my.pack --name "My Pack"
+upi update my.pack
+upi uninstall my.pack
+upi ui --output upi_explorer.html         # Static Pattern Explorer HTML
+upi benchmark                             # Reproducible multi-domain benchmark suite
+```
+
+### REST API & Docker
+
+```bash
+# Local server with interactive OpenAPI docs at http://127.0.0.1:8000/docs
+upi serve --port 8000
+
+# Or run via Docker Compose
+docker compose up --build
+```
+
+Key endpoints: `GET /health`, `GET /schema/envelope`, `POST /discover`, `POST /evaluate/{id}`, `POST /search`, `POST /occurrences/scan`, `POST /contradictions`, `POST /compose`, `GET /patterns/{id}/explain`, `GET /patterns/{id}/jsonld`, `GET /patterns/{id}/provo`, `GET /patterns/{id}/turtle`, `GET /patterns/{id}/shacl`, `GET /packs`.
+
+### MCP Server for AI Agents
+
+Expose **validated** UPI patterns (and never raw hallucinated chunks) to Claude, Cursor, or Antigravity:
+
+```bash
+upi mcp --db upi_registry.db
+```
+
+Exposes tools: `upi_search_patterns`, `upi_explain_pattern`, `upi_discover_tabular`, and `upi_analyze_contradiction`.
+
+---
+
+## 📊 Reproducible Benchmarks
+
+Run the full suite yourself anytime via `upi benchmark`:
+
+| Benchmark Suite | Verified Metrics (`seed=42`, `upi-engine v0.1.0`) |
+|---|---|
+| `industrial_time_series` | Discovered `4` patterns (`motif_found=true`), independent `eval_effect_size=0.7635`, runtime `545.04 ms` |
+| `software_and_event_sequences` | Discovered `15` sequential + `2` Python AST patterns, `eval_support=0.6667`, runtime `54.09 ms` |
+| `structured_tabular_and_graph` | Discovered `5` tabular + `2` graph patterns, association `verified` (`p=0.004975`), search latency `2.728 ms` |
+| `public_uci_comparison` *(Wine & Breast Cancer)* | Baseline `0.9833` vs. PCA `0.9833` vs. Vector Cosine `0.9833` vs. UPI `0.9833`; cross-domain Wine→Breast Cancer honestly flagged `neutral` (`delta=-0.0053`) |
+| `quality_and_lifecycle` | Discovery Precision `1.0`, Recall `1.0`, F1 `1.0`, FDR `0.0`, Drift Detection Delay `0` samples, Peak Memory `1058.39 KB` |
+| `scale_and_occurrences` | Batch-inserted `25,000` decoupled occurrences in `639.36 ms`, `4` concurrent paginated queries in `9.451 ms` |
+
+---
+
+## 📁 Repository Structure
+
+```text
+UPI/
+├── .github/workflows/          # Multi-Python CI (3.11–3.14) & PyPI release
+├── docs/                       # Full architecture, specs, benchmarks, ADRs & RFC template
+├── examples/                   # 6 runnable domain & ML/streaming/MCP examples
+├── packs/                      # 3 Ed25519-signed starter Pattern Packs + public key
+├── scripts/                    # Starter pack builder script
+├── sdk/typescript/             # Typed TypeScript REST client
+├── src/upi/
+│   ├── core/                   # Universal Pattern Envelope, JSON Schema, JSON-LD, PROV-O, RDF/SHACL, migrations
+│   ├── dna/                    # 8-dimension Pattern DNA & domain/learned similarity
+│   ├── ingestion/              # Engine 1: Multimodal ingestion, quality, hashing, PII redaction
+│   ├── discovery/              # Engine 2: Statistical, Temporal, Sequential, Structural, Semantic, AST, Audio, Media, Cross-Modal, Novelty
+│   ├── validation/             # Bootstrap, permutation/binomial tests, BH FDR, leakage guards, calibration
+│   ├── matching/               # Hybrid DNA matching & executable OccurrenceScanner
+│   ├── contradiction/          # 6-class contradiction analyzer (preserves both patterns)
+│   ├── composition/            # Pattern Grammar (->, &, |, when, *, +) & sequence verification
+│   ├── transfer/               # Controlled k-fold transferability & negative-transfer detection
+│   ├── evolution/              # Immutable split, merge, specialize, generalize, retire, revive
+│   ├── drift/                  # KS input, frequency, outcome, quality drift & regression guards
+│   ├── explanation/            # Human & machine explanations separating correlation from causation
+│   ├── storage/                # SQLite (thread-safe WAL), PostgreSQL+pgvector, DuckDB, S3 adapters
+│   ├── packs/                  # JSON-only signed Pattern Packs (HMAC-SHA256 & Ed25519)
+│   ├── privacy/                # Laplace differential privacy & federated DP aggregation
+│   ├── adapters/               # Scikit-learn, PyTorch, MLflow, River, STUMPY, OpenML & Hugging Face loaders
+│   ├── sdk/, api/, cli/, mcp/, ui/, benchmarks/
+└── tests/                      # 35+ automated unit, integration, security, concurrency & negative tests
 ```
 
 ---
 
-## Verified Benchmark Baseline (`upi benchmark`)
+## 📚 Documentation Index
 
-| Domain / Suite | Key Observed Metrics (`seed=42`) |
-|---|---|
-| `industrial_time_series` | Discovered 2 patterns (`motif_found=true`), verified on independent data (`effect_size=0.7635`), `319.5 ms` |
-| `software_and_event_sequences` | Discovered 15 sequential + 2 Python AST patterns, `43.75 ms` |
-| `structured_tabular_and_graph` | Discovered 5 tabular + 2 graph patterns, association verified (`p=0.004975`), search latency `4.98 ms` |
-| `scale_and_occurrences` | Batch-inserted 5,000 decoupled occurrences in `162.63 ms`, paginated query `2.057 ms` |
+- **Architecture & Decisions:** [Architecture Overview](docs/ARCHITECTURE.md) · [ADR-001](docs/adr/ADR-001-universal-pattern-envelope.md) · [ADR-002](docs/adr/ADR-002-local-first-no-mandatory-llm.md) · [RFC Template](docs/rfcs/0000-template.md)
+- **Specifications:** [Universal Pattern Spec](docs/UNIVERSAL_PATTERN_SPEC.md) · [Pattern DNA Spec](docs/PATTERN_DNA_SPEC.md) · [Discovery Engine](docs/DISCOVERY_ENGINE.md) · [Evidence & Validation](docs/EVIDENCE_AND_VALIDATION.md)
+- **Transfer, Evolution & Storage:** [Transferability](docs/TRANSFERABILITY.md) · [Pattern Evolution](docs/PATTERN_EVOLUTION.md) · [Storage Backends](docs/STORAGE_BACKENDS.md) · [Plugin Development](docs/PLUGIN_DEVELOPMENT.md)
+- **Research & Audits:** [Competitor Analysis](docs/COMPETITOR_ANALYSIS.md) · [Research & Prior Art](docs/RESEARCH_AND_PRIOR_ART_REVIEW.md) · [Research References](docs/RESEARCH_REFERENCES.md) · [Current State Audit](docs/CURRENT_STATE_AUDIT.md) · [Gap Analysis](docs/ARCHITECTURE_GAP_ANALYSIS.md) · [Acceptance Criteria](docs/UPI_ACCEPTANCE_CRITERIA.md)
+- **Security, Privacy & Governance:** [Security Policy](docs/SECURITY.md) · [Privacy & Federated DP](docs/PRIVACY.md) · [Governance](docs/GOVERNANCE.md) · [License Policy](docs/LICENSE_POLICY.md) · [API Reference](docs/API_REFERENCE.md) · [Benchmarks](docs/BENCHMARKS.md)
 
 ---
 
-## Documentation
+## 🤝 Contributing
 
-- [Architecture Overview](docs/ARCHITECTURE.md) & [ADRs](docs/adr/ADR-001-universal-pattern-envelope.md)
-- [Universal Pattern Specification](docs/UNIVERSAL_PATTERN_SPEC.md) & [Pattern DNA Spec](docs/PATTERN_DNA_SPEC.md)
-- [Discovery Engine](docs/DISCOVERY_ENGINE.md) & [Evidence & Validation](docs/EVIDENCE_AND_VALIDATION.md)
-- [Transferability](docs/TRANSFERABILITY.md) & [Pattern Evolution](docs/PATTERN_EVOLUTION.md)
-- [Competitor Analysis](docs/COMPETITOR_ANALYSIS.md) & [Research References](docs/RESEARCH_REFERENCES.md)
-- [Security](docs/SECURITY.md), [Privacy](docs/PRIVACY.md), [Governance](docs/GOVERNANCE.md), [License Policy](docs/LICENSE_POLICY.md)
-- [API Reference](docs/API_REFERENCE.md), [Plugin Development](docs/PLUGIN_DEVELOPMENT.md), [Storage Backends](docs/STORAGE_BACKENDS.md)
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [GOVERNANCE.md](docs/GOVERNANCE.md).
 
-## License
+```bash
+git clone https://github.com/ParthivPandya/UPI.git
+cd UPI
+pip install -e ".[dev,mcp]"
+ruff check src tests && bandit -r src -q && pytest -v
+```
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+## 📄 License
+
+Distributed under the **Apache License 2.0** — see [LICENSE](LICENSE).

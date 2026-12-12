@@ -178,37 +178,46 @@ class SoftwareASTDiscoveryAlgorithm(DiscoveryAlgorithm):
             )
             candidates.append(DiscoveryCandidate(pattern=pattern, occurrences=[], detector=det))
 
-        # Optional multi-language tree-sitter parsing for non-Python files
+        # Multi-language AST parsing via optional tree-sitter (with lightweight fallback for JS/TS/C#)
         ts_langs = {".js": "javascript", ".ts": "typescript", ".cs": "c_sharp"}
         for fname, code_txt in sources.items():
             ext = "." + fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
             if ext in ts_langs:
+                root_type = "program"
+                child_cnt = 0
+                backend = "lightweight_fallback"
                 try:
                     from tree_sitter_language_pack import get_parser  # type: ignore
 
                     parser = get_parser(ts_langs[ext])
                     tree = parser.parse(code_txt.encode("utf-8"))
-                    root = tree.root_node
-                    pat_id = new_pattern_id("UPI-TSAST")
-                    pattern = PatternDefinition(
-                        pattern_id=pat_id,
-                        name=f"Tree-sitter {ts_langs[ext]} AST structure ({fname})",
-                        description=f"Parsed {ts_langs[ext]} AST root '{root.type}' with {root.child_count} top-level nodes.",
-                        pattern_family=PatternFamily.SOFTWARE,
-                        pattern_type="multilang_ast_structure",
-                        algorithm_id=self.algorithm_id,
-                        algorithm_version=self.algorithm_version,
-                        structure=StructureSpec(abstract_structure=f"tree_sitter({ts_langs[ext]}:{root.type})"),
-                        context=ContextSpec(domain=dataset.domain, modality=Modality.CODE),
-                        representations=RepresentationBundle(
-                            symbolic={"language": ts_langs[ext], "root_type": root.type},
-                            numerical_features={"top_level_children": float(root.child_count)},
-                            detector_id=det.detector_id,
-                        ),
-                        tags=["software", "tree_sitter", ts_langs[ext]],
-                    )
-                    candidates.append(DiscoveryCandidate(pattern=pattern, occurrences=[], detector=det))
+                    root_type = tree.root_node.type
+                    child_cnt = int(tree.root_node.child_count)
+                    backend = "tree_sitter"
                 except (ImportError, KeyError, RuntimeError):
-                    continue
+                    import re
+
+                    decls = re.findall(r"\b(?:function|class|interface|export|const|let)\b", code_txt)
+                    child_cnt = len(decls)
+
+                pat_id = new_pattern_id("UPI-TSAST")
+                pattern = PatternDefinition(
+                    pattern_id=pat_id,
+                    name=f"Multi-language {ts_langs[ext]} AST structure ({fname})",
+                    description=f"Parsed {ts_langs[ext]} structure ({backend}) root '{root_type}' with {child_cnt} top-level declarations.",
+                    pattern_family=PatternFamily.SOFTWARE,
+                    pattern_type="multilang_ast_structure",
+                    algorithm_id=self.algorithm_id,
+                    algorithm_version=self.algorithm_version,
+                    structure=StructureSpec(abstract_structure=f"ast({ts_langs[ext]}:{root_type})"),
+                    context=ContextSpec(domain=dataset.domain, modality=Modality.CODE),
+                    representations=RepresentationBundle(
+                        symbolic={"language": ts_langs[ext], "root_type": root_type, "backend": backend},
+                        numerical_features={"top_level_children": float(child_cnt)},
+                        detector_id=det.detector_id,
+                    ),
+                    tags=["software", "multilang_ast", ts_langs[ext]],
+                )
+                candidates.append(DiscoveryCandidate(pattern=pattern, occurrences=[], detector=det))
 
         return candidates

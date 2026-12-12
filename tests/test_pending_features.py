@@ -147,8 +147,17 @@ def test_async_sdk_and_ml_s3_adapters():
     X_out = tr.transform(np.ones((5, 3)))
     assert X_out.shape == (5, 4)
 
-    tensor = to_pytorch_tensor([pat])
-    assert tensor.shape[0] == 1
+    import importlib.util
+
+    if importlib.util.find_spec("torch") is not None:
+        tensor = to_pytorch_tensor([pat])
+        assert tensor.shape[0] == 1
+    else:
+        try:
+            to_pytorch_tensor([pat])
+            raise AssertionError("Expected ImportError when torch is absent")
+        except ImportError as exc:
+            assert "torch" in str(exc) or "ml" in str(exc)
 
     mlf = log_pattern_to_mlflow(pat)
     assert mlf["params"]["pattern_id"] == pat.pattern_id
