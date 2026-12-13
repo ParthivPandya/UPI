@@ -17,9 +17,10 @@ from upi.core.models import (
     EvidencePolarity,
     PatternDefinition,
     PatternFamily,
+    ReplicationEvidence,
     VerificationState,
 )
-from upi.ingestion.engine import DatasetBundle
+from upi.ingestion.engine import DatasetBundle, compute_sample_overlap_ratio
 
 
 def benjamini_hochberg_adjust(p_values: list[float]) -> list[float]:
@@ -74,12 +75,20 @@ class ValidationEngine:
         *,
         dataset: DatasetBundle | None = None,
         existing_evidence: list[EvidenceBundle] | None = None,
+        replication: ReplicationEvidence | None = None,
         is_independent_replication: bool | None = None,
-        shared_sample_overlap_ratio: float = 0.0,
+        shared_sample_overlap_ratio: float | None = None,
+        source_id: str = "",
         cohort_id: str = "",
+        collection_period: str = "",
+        independence_method: str = "none",
+        independence_justification: str = "",
         group_column: str | None = None,
         correction_method: str = "benjamini_hochberg",
         hypothesis_count: int | None = None,
+        family_p_values: list[float] | None = None,
+        p_value_aggregation: str = "fisher",
+        alpha: float = 0.05,
         seed: int = 42,
         n_bootstrap: int = 200,
         n_permutations: int = 200,
@@ -89,21 +98,49 @@ class ValidationEngine:
             pattern.pattern_family, {"min_samples": 20, "max_p": 0.05, "min_effect": 0.2, "min_replications": 1}
         )
 
+        if replication is not None:
+            if is_independent_replication is None:
+                is_independent_replication = replication.is_independent_replication
+            if shared_sample_overlap_ratio is None:
+                shared_sample_overlap_ratio = replication.sample_overlap_ratio
+            source_id = source_id or replication.source_id
+            cohort_id = cohort_id or replication.cohort_id
+            collection_period = collection_period or replication.collection_period
+            if independence_method == "none":
+                independence_method = replication.independence_method
+            independence_justification = independence_justification or replication.independence_justification
+
+        computed_overlap = 0.0
+        if pattern.evidence.row_fingerprints:
+            if dataset is not None and dataset.row_fingerprints:
+                computed_overlap = max(
+                    computed_overlap,
+                    compute_sample_overlap_ratio(pattern.evidence.row_fingerprints, dataset.row_fingerprints),
+                )
+            if replication is not None and replication.row_fingerprints:
+                computed_overlap = max(
+                    computed_overlap,
+                    compute_sample_overlap_ratio(pattern.evidence.row_fingerprints, replication.row_fingerprints),
+                )
+
+        effective_overlap = max(float(shared_sample_overlap_ratio or 0.0), computed_overlap)
+
         evidences = list(existing_evidence or [])
-        metrics: dict[str, float] = {}
+        metrics: dict[str, float] = {"sample_overlap_ratio": effective_overlap}
         leakage_checks: dict[str, bool] = {
             "no_same_dataset_only": True,
             "no_duplicate_dataset_hash": True,
             "no_excessive_duplicates": True,
-            "no_high_sample_overlap": shared_sample_overlap_ratio < 0.05,
+            "no_high_sample_overlap": effective_overlap < 0.05,
             "temporal_order_respected": True,
             "causation_not_assumed": True,
+            "explicit_replication_declared": True,
         }
         passed_gates: list[str] = []
         failed_gates: list[str] = []
 
-        if shared_sample_overlap_ratio >= 0.05:
-            failed_gates.append(f"sample_overlap_too_high:{shared_sample_overlap_ratio:.2f}")
+        if effective_overlap >= 0.05:
+            failed_gates.append(f"sample_overlap_too_high:{effective_overlap:.2f}")
 
         # Explicit causal-claim protection
         has_experimental_support = any(
@@ -172,25 +209,53 @@ class ValidationEngine:
                 if effs:
                     metrics["effect_size"] = round(float(np.mean(effs)), 4)
                 if pvals:
-                    metrics["p_value"] = round(float(np.min(pvals)), 6)
+                    clipped = [min(1.0, max(1e-12, float(pv))) for pv in pvals]
+                    if len(clipped) == 1:
+                        metrics["p_value"] = round(clipped[0], 6)
+                    else:
+                        method = "stouffer" if p_value_aggregation == "stouffer" else "fisher"
+                        weights = (
+                            [np.sqrt(max(1, e.sample_count)) for e in evidences if (e.adjusted_p_value is not None or e.p_value is not None)]
+                            if method == "stouffer"
+                            else None
+                        )
+                        _, combined_p = stats.combine_pvalues(clipped, method=method, weights=weights)
+                        metrics["combined_p_value"] = round(float(combined_p), 6)
+                        metrics["p_value"] = round(float(combined_p), 6)
+                        consistent_cnt = sum(1 for pv in clipped if pv <= 0.1)
+                        if consistent_cnt / len(clipped) < 0.5:
+                            failed_gates.append("inconsistent_replication_evidence")
 
-        # Multiple-testing / FDR adjustment
+        # Multiple-testing / FDR adjustment with exact correction labeling
         raw_p = metrics.get("p_value")
         m_hyp = hypothesis_count or int(pattern.evidence.statistical_assessments.get("hypothesis_count", 1))
+        correction_applied = correction_method
+        correction_note: str | None = None
         if raw_p is not None:
             metrics["raw_p_value"] = raw_p
-            if m_hyp > 1:
+            if family_p_values:
+                all_p = [float(pv) for pv in family_p_values] + [float(raw_p)]
+                m_hyp = len(all_p)
                 adj_p = (
-                    bonferroni_adjust([raw_p] * m_hyp)[0]
+                    bonferroni_adjust(all_p)[-1]
                     if correction_method == "bonferroni"
-                    else min(1.0, raw_p * m_hyp)
+                    else benjamini_hochberg_adjust(all_p)[-1]
                 )
+            elif m_hyp > 1:
+                disc_adj = pattern.evidence.statistical_assessments.get("adjusted_p_value")
+                if correction_method == "benjamini_hochberg" and isinstance(disc_adj, (int, float)) and dataset is None:
+                    adj_p = float(disc_adj)
+                elif correction_method == "bonferroni":
+                    adj_p = bonferroni_adjust([raw_p] * m_hyp)[0]
+                else:
+                    adj_p = min(1.0, raw_p * m_hyp)
+                    correction_applied = "bonferroni_single_hypothesis_bound"
+                    correction_note = (
+                        "Benjamini-Hochberg requires sibling p-values (family_p_values or evaluate_batch); "
+                        "applied conservative Bonferroni upper bound (m * p)."
+                    )
             else:
                 adj_p = raw_p
-            # If discovery already stored a stricter FDR adjusted_p_value, preserve the stricter check
-            disc_adj = pattern.evidence.statistical_assessments.get("adjusted_p_value")
-            if isinstance(disc_adj, (int, float)) and m_hyp == 1 and dataset is None:
-                adj_p = float(disc_adj)
             metrics["adjusted_p_value"] = round(adj_p, 8)
             metrics["hypothesis_count"] = float(m_hyp)
         else:
@@ -240,7 +305,7 @@ class ValidationEngine:
         else:
             passed_gates.append("contradiction_ratio_ok")
 
-        # Gate 5: Strict independent replication verification
+        # Gate 5: Strict explicit independent replication verification (never silently inferred from hash alone)
         unique_datasets = set(pattern.evidence.dataset_refs)
         unique_hashes = {h for h in pattern.evidence.dataset_hashes if h}
         has_explicit_indep = any(
@@ -251,13 +316,18 @@ class ValidationEngine:
             if dataset.dataset_hash:
                 unique_hashes.add(dataset.dataset_hash)
             if (
-                is_independent_replication is not False
+                is_independent_replication is True
                 and leakage_checks["no_same_dataset_only"]
                 and leakage_checks["no_duplicate_dataset_hash"]
                 and leakage_checks["no_high_sample_overlap"]
-                and (is_independent_replication is True or len(unique_hashes) >= 2 or not pattern.evidence.dataset_hashes)
             ):
                 has_explicit_indep = True
+        elif replication is not None and replication.is_independent_replication and leakage_checks["no_high_sample_overlap"]:
+            unique_datasets.add(replication.dataset_id)
+            if replication.dataset_hash:
+                unique_hashes.add(replication.dataset_hash)
+            has_explicit_indep = True
+
         for e in evidences:
             unique_datasets.add(e.dataset_id)
             if e.dataset_hash:
@@ -265,7 +335,21 @@ class ValidationEngine:
 
         if is_independent_replication is False:
             has_explicit_indep = False
+            leakage_checks["explicit_replication_declared"] = False
             failed_gates.append("explicitly_non_independent_replication")
+        elif dataset is not None and is_independent_replication is None and not has_explicit_indep:
+            leakage_checks["explicit_replication_declared"] = False
+
+        if not leakage_checks["no_same_dataset_only"] or not leakage_checks["no_duplicate_dataset_hash"]:
+            replication_status = "same_dataset"
+        elif not leakage_checks["no_high_sample_overlap"]:
+            replication_status = "overlapping_samples"
+        elif has_explicit_indep and len(unique_datasets) >= 2:
+            replication_status = "verified_independent"
+        elif dataset is not None or len(unique_hashes) >= 2:
+            replication_status = "different_content_unverified"
+        else:
+            replication_status = "unverified"
 
         metrics["unique_datasets"] = float(len(unique_datasets))
         metrics["unique_hashes"] = float(len(unique_hashes))
@@ -286,19 +370,25 @@ class ValidationEngine:
             is_eligible=is_eligible,
         )
 
-        # Conservative lifecycle promotion
+        # Conservative lifecycle promotion: requires explicit independent replication & non-overlapping hashes
         pattern.lifecycle.evaluation_state = EvaluationState.EVALUATED
         pattern.confidence = conf
         hash_ok = len(unique_hashes) >= 2 if unique_hashes else len(unique_datasets) >= 2
         if (
             is_eligible
+            and replication_status == "verified_independent"
             and len(unique_datasets) >= 2
             and hash_ok
             and has_explicit_indep
             and leakage_checks["no_same_dataset_only"]
             and leakage_checks["no_duplicate_dataset_hash"]
+            and leakage_checks["no_high_sample_overlap"]
         ):
             pattern.lifecycle.verification_state = VerificationState.VERIFIED
+            pattern.evidence.independent_replications = max(
+                pattern.evidence.independent_replications,
+                max(1, len(unique_datasets) - 1),
+            )
         elif is_eligible:
             pattern.lifecycle.verification_state = VerificationState.PRELIMINARY
         elif contra_cnt > 0:
@@ -306,23 +396,35 @@ class ValidationEngine:
         else:
             pattern.lifecycle.verification_state = VerificationState.UNVERIFIED
 
+        ds_id_out = dataset.dataset_id if dataset else (replication.dataset_id if replication else "aggregated_evidence")
+        ds_hash_out = dataset.dataset_hash if dataset else (replication.dataset_hash if replication else "")
+
         return EvaluationRecord(
             pattern_id=pattern.pattern_id,
             pattern_version=pattern.version,
-            dataset_id=dataset.dataset_id if dataset else "aggregated_evidence",
-            dataset_hash=dataset.dataset_hash if dataset else "",
+            dataset_id=ds_id_out,
+            dataset_hash=ds_hash_out,
             is_eligible=is_eligible,
             passed_gates=passed_gates,
             failed_gates=failed_gates,
             metrics=metrics,
             leakage_checks=leakage_checks,
             confidence_dimensions=conf,
+            replication_status=replication_status,
             reproducibility_config={
                 "seed": seed,
                 "n_bootstrap": n_bootstrap,
                 "n_permutations": n_permutations,
-                "correction_method": correction_method,
+                "requested_correction": correction_method,
+                "correction_applied": correction_applied,
+                "correction_note": correction_note,
+                "p_value_aggregation": p_value_aggregation,
+                "alpha": alpha,
+                "source_id": source_id or (dataset.source_id if dataset else ""),
                 "cohort_id": cohort_id,
+                "collection_period": collection_period,
+                "independence_method": independence_method,
+                "independence_justification": independence_justification,
             },
         )
 

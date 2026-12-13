@@ -1,4 +1,4 @@
-"""FastAPI REST API with fail-closed auth, strict RBAC, tenant isolation, size limits, and bounded rate limiting."""
+"""FastAPI REST API with fail-closed auth, strict RBAC, SQL-level tenant isolation, streamed size limits, and replication endpoints."""
 
 from __future__ import annotations
 
@@ -8,9 +8,20 @@ from collections import OrderedDict
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from upi.core.models import Modality, PatternDefinition, PatternPack, VisibilityTier
+from upi._version import __version__
+from upi.core.models import (
+    EvaluationRequest,
+    EvidenceBundle,
+    EvidenceClassification,
+    EvidencePolarity,
+    Modality,
+    PatternDefinition,
+    PatternPack,
+    ReplicationEvidence,
+    VisibilityTier,
+)
 from upi.core.serialization import export_envelope_json_schema
 from upi.sdk.engine import PatternEngine
 
@@ -24,6 +35,7 @@ class DiscoverRequest(BaseModel):
     data: Any
     modality: Modality = Modality.TABULAR
     domain: str = "general"
+    source_id: str = ""
     algorithms: list[str] | None = None
     register_candidates: bool = True
 
@@ -54,12 +66,47 @@ class ScanOccurrencesRequest(BaseModel):
     domain: str = "general"
 
 
+class APIEvaluationRequest(EvaluationRequest):
+    """REST payload for pattern evaluation with optional dataset payload or replication declaration."""
+
+    data: Any = None
+    modality: Modality = Modality.TABULAR
+    domain: str | None = None
+
+
+class APIReplicationRequest(BaseModel):
+    """REST payload for submitting independent replication evidence (with optional inline data or summary stats)."""
+
+    replication: ReplicationEvidence
+    data: Any = None
+    modality: Modality = Modality.TABULAR
+    domain: str | None = None
+    polarity: EvidencePolarity = EvidencePolarity.POSITIVE
+    sample_count: int = Field(default=0, ge=0)
+    positive_matches: int = Field(default=0, ge=0)
+    negative_matches: int = Field(default=0, ge=0)
+    effect_size: float | None = None
+    p_value: float | None = Field(default=None, ge=0.0, le=1.0)
+    methodology: str = "independent_replication"
+    evidence_classification: EvidenceClassification = EvidenceClassification.OBSERVATIONAL_ASSOCIATION
+    notes: str = ""
+
+
+class ApplicabilityCheckRequest(BaseModel):
+    domain: str | None = None
+    modality: Modality | None = None
+    features: list[str] | None = None
+    observation: dict[str, Any] | None = None
+    sample_count: int | None = None
+
+
 def create_app(
     engine: PatternEngine | None = None,
     *,
     api_keys: dict[str, str | dict[str, str]] | None = None,
     allow_unauthenticated_local: bool = False,
     require_signed_packs: bool = True,
+    trusted_key_pems: list[bytes | str] | None = None,
     rate_limit_per_min: int = 120,
     max_request_bytes: int = 2_000_000,
     max_rate_limit_keys: int = 10_000,
@@ -69,12 +116,16 @@ def create_app(
     Fails closed when `api_keys` is omitted unless `allow_unauthenticated_local=True` is explicitly set.
     """
     eng = engine or PatternEngine(":memory:")
+    for pem in trusted_key_pems or []:
+        pem_bytes = pem.encode("utf-8") if isinstance(pem, str) else pem
+        eng.packs.trusted_keys.register_key(pem_bytes)
+
     key_roles = api_keys or {}
     req_timestamps: OrderedDict[str, list[float]] = OrderedDict()
 
     app = FastAPI(
         title="Universal Pattern Intelligence (UPI) API",
-        version="0.2.0",
+        version=__version__,
         description="Model-agnostic, LLM-independent API for discovering, validating, exchanging, and reusing machine-discovered patterns.",
     )
 
@@ -83,6 +134,15 @@ def create_app(
         cl = request.headers.get("content-length")
         if cl and cl.isdigit() and int(cl) > max_request_bytes:
             return Response(content='{"detail":"Payload too large"}', status_code=413, media_type="application/json")
+        if request.method in ("POST", "PUT", "PATCH"):
+            total = 0
+            chunks: list[bytes] = []
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > max_request_bytes:
+                    return Response(content='{"detail":"Payload too large"}', status_code=413, media_type="application/json")
+                chunks.append(chunk)
+            request._body = b"".join(chunks)
         return await call_next(request)
 
     def require_auth(request: Request, x_api_key: str | None = Header(default=None)) -> AuthContext:
@@ -115,6 +175,9 @@ def create_app(
             return AuthContext(role=entry.get("role", "reader"), tenant_id=entry.get("tenant_id", "default"))
         return AuthContext(role=entry, tenant_id="default")
 
+    def _viewer_tenant(auth: AuthContext) -> str | None:
+        return None if auth.role in ("admin", "local-admin") else auth.tenant_id
+
     def _can_access(pat: PatternDefinition, auth: AuthContext) -> bool:
         if auth.role in ("admin", "local-admin"):
             return True
@@ -136,7 +199,7 @@ def create_app(
 
     @app.get("/health")
     def health() -> dict[str, str]:
-        return {"status": "ok", "service": "upi-engine", "version": "0.2.0"}
+        return {"status": "ok", "service": "upi-engine", "version": __version__}
 
     @app.get("/schema/envelope")
     def envelope_schema() -> dict[str, Any]:
@@ -148,9 +211,17 @@ def create_app(
         modality: str | None = None,
         verification_state: str | None = None,
         limit: int = 100,
+        offset: int = 0,
         auth: AuthContext = Depends(require_auth),
     ) -> list[dict[str, Any]]:
-        pats = eng.list_patterns(domain=domain, modality=modality, verification_state=verification_state, limit=limit)
+        pats = eng.list_patterns(
+            domain=domain,
+            modality=modality,
+            verification_state=verification_state,
+            viewer_tenant_id=_viewer_tenant(auth),
+            limit=limit,
+            offset=offset,
+        )
         return [p.model_dump(mode="json") for p in pats if _can_access(p, auth)]
 
     @app.post("/patterns", status_code=status.HTTP_201_CREATED)
@@ -182,11 +253,44 @@ def create_app(
         return eng.explain(pattern_id).model_dump(mode="json")
 
     @app.get("/patterns/{pattern_id}/scorecard")
+    @app.get("/v1/patterns/{pattern_id}/scorecard")
     def pattern_scorecard(pattern_id: str, auth: AuthContext = Depends(require_auth)) -> dict[str, Any]:
         pat = eng.get_pattern(pattern_id)
         if not pat or not _can_access(pat, auth):
             raise HTTPException(status_code=404, detail="Pattern not found.")
         return eng.scorecard(pattern_id).model_dump(mode="json")
+
+    @app.get("/patterns/{pattern_id}/evidence")
+    @app.get("/v1/patterns/{pattern_id}/evidence")
+    def pattern_evidence(pattern_id: str, auth: AuthContext = Depends(require_auth)) -> list[dict[str, Any]]:
+        pat = eng.get_pattern(pattern_id)
+        if not pat or not _can_access(pat, auth):
+            raise HTTPException(status_code=404, detail="Pattern not found.")
+        return [e.model_dump(mode="json") for e in eng.storage.list_evidence(pattern_id)]
+
+    @app.post("/v1/patterns/{pattern_id}/applicability")
+    def pattern_applicability(
+        pattern_id: str,
+        req: ApplicabilityCheckRequest,
+        auth: AuthContext = Depends(require_auth),
+    ) -> dict[str, Any]:
+        pat = eng.get_pattern(pattern_id)
+        if not pat or not _can_access(pat, auth):
+            raise HTTPException(status_code=404, detail="Pattern not found.")
+        app_rep = eng.check_applicability(
+            pattern_id,
+            domain=req.domain,
+            modality=req.modality,
+            features=req.features,
+            observation=req.observation,
+            sample_count=req.sample_count,
+        )
+        compat_rep = eng.check_detector_compatibility(
+            pattern_id,
+            target_modality=req.modality,
+            available_features=req.features,
+        )
+        return {"applicability": app_rep.model_dump(mode="json"), "detector_compatibility": compat_rep.model_dump(mode="json")}
 
     @app.get("/patterns/{pattern_id}/jsonld")
     def export_jsonld(pattern_id: str, auth: AuthContext = Depends(require_auth)) -> dict[str, Any]:
@@ -249,8 +353,10 @@ def create_app(
     def install_pack_endpoint(pack: PatternPack, auth: AuthContext = Depends(require_auth)) -> dict[str, Any]:
         _require_maintainer(auth)
         for pat in pack.patterns:
-            if pat.visibility != VisibilityTier.PUBLIC:
+            if pat.visibility != VisibilityTier.PUBLIC and pat.tenant_id == "default":
                 pat.tenant_id = auth.tenant_id
+            elif pat.visibility != VisibilityTier.PUBLIC and pat.tenant_id != auth.tenant_id and auth.role not in ("admin", "local-admin"):
+                raise HTTPException(status_code=403, detail="Cannot install private pack belonging to another tenant.")
         try:
             cnt = eng.packs.install_pack(
                 pack,
@@ -265,7 +371,7 @@ def create_app(
     @app.post("/discover")
     def discover(req: DiscoverRequest, auth: AuthContext = Depends(require_auth)) -> dict[str, Any]:
         _require_writer(auth)
-        ds = eng.ingest(req.data, modality=req.modality, domain=req.domain)
+        ds = eng.ingest(req.data, modality=req.modality, domain=req.domain, source_id=req.source_id)
         cands = eng.discover(ds, algorithms=req.algorithms)
         if req.register_candidates:
             for c in cands:
@@ -279,17 +385,85 @@ def create_app(
         }
 
     @app.post("/evaluate/{pattern_id}")
-    def evaluate_pattern(pattern_id: str, auth: AuthContext = Depends(require_auth)) -> dict[str, Any]:
+    @app.post("/v1/patterns/{pattern_id}/evaluations")
+    def evaluate_pattern(
+        pattern_id: str,
+        req: APIEvaluationRequest | None = None,
+        auth: AuthContext = Depends(require_auth),
+    ) -> dict[str, Any]:
         _require_writer(auth)
         pat = eng.get_pattern(pattern_id)
         if not pat or not _can_access(pat, auth):
             raise HTTPException(status_code=404, detail="Pattern not found.")
-        rec = eng.evaluate(pat)
+        ds = None
+        if req is not None and req.data is not None:
+            ds = eng.ingest(
+                req.data,
+                modality=req.modality,
+                domain=req.domain or pat.context.domain,
+                dataset_id=req.dataset_id,
+                source_id=req.source_id,
+            )
+        rec = eng.evaluate(pat, dataset=ds, request=req)
+        return rec.model_dump(mode="json")
+
+    @app.post("/v1/patterns/{pattern_id}/replications", status_code=status.HTTP_201_CREATED)
+    def submit_replication(
+        pattern_id: str,
+        req: APIReplicationRequest,
+        auth: AuthContext = Depends(require_auth),
+    ) -> dict[str, Any]:
+        _require_writer(auth)
+        pat = eng.get_pattern(pattern_id)
+        if not pat or not _can_access(pat, auth):
+            raise HTTPException(status_code=404, detail="Pattern not found.")
+        rep = req.replication
+        ds = None
+        if req.data is not None:
+            ds = eng.ingest(
+                req.data,
+                modality=req.modality,
+                domain=req.domain or pat.context.domain,
+                dataset_id=rep.dataset_id,
+                source_id=rep.source_id,
+            )
+        if req.sample_count > 0 or req.effect_size is not None or req.p_value is not None:
+            bundle = EvidenceBundle(
+                pattern_id=pattern_id,
+                pattern_version=pat.version,
+                polarity=req.polarity,
+                dataset_id=rep.dataset_id,
+                dataset_hash=ds.dataset_hash if ds else rep.dataset_hash,
+                source_id=rep.source_id,
+                is_independent_replication=rep.is_independent_replication,
+                cohort_id=rep.cohort_id,
+                collection_period=rep.collection_period,
+                independence_method=rep.independence_method,
+                independence_justification=rep.independence_justification,
+                shared_sample_overlap_ratio=float(rep.sample_overlap_ratio or 0.0),
+                evaluation_conditions=rep.evaluation_conditions,
+                sample_count=req.sample_count,
+                positive_matches=req.positive_matches,
+                negative_matches=req.negative_matches,
+                effect_size=req.effect_size,
+                p_value=req.p_value,
+                methodology=req.methodology,
+                evidence_classification=req.evidence_classification,
+                notes=req.notes,
+            )
+            eng.add_evidence(bundle)
+        rec = eng.evaluate(pat, dataset=ds, replication=rep)
         return rec.model_dump(mode="json")
 
     @app.post("/search")
     def search_patterns(req: SearchRequest, auth: AuthContext = Depends(require_auth)) -> list[dict[str, Any]]:
-        matches = eng.search(req.query, matching=req.matching, domain=req.domain, top_k=req.top_k)
+        matches = eng.search(
+            req.query,
+            matching=req.matching,
+            domain=req.domain,
+            viewer_tenant_id=_viewer_tenant(auth),
+            top_k=req.top_k,
+        )
         return [m.model_dump(mode="json") for m in matches if _can_access(m.pattern, auth)]
 
     @app.post("/contradictions")

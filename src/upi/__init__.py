@@ -1,18 +1,22 @@
 """Universal Pattern Intelligence (UPI) - Machine-Discovered Knowledge Infrastructure."""
 
+from upi._version import __version__
 from upi.core.models import (
     ApplicabilityProfile,
     ConfidenceDimensions,
     ContextSpec,
+    DetectorCompatibilityReport,
     DetectorImplementation,
     DiscoveryState,
     EvaluationRecord,
+    EvaluationRequest,
     EvaluationState,
     EvidenceBundle,
     EvidenceClassification,
     LifecycleSpec,
     Modality,
     OutcomeSpec,
+    PatternApplicabilityReport,
     PatternDefinition,
     PatternFamily,
     PatternOccurrence,
@@ -20,6 +24,7 @@ from upi.core.models import (
     PatternRelationship,
     PatternVersion,
     RelationshipType,
+    ReplicationEvidence,
     RepresentationBundle,
     StructureSpec,
     VerificationState,
@@ -27,21 +32,22 @@ from upi.core.models import (
 )
 from upi.sdk.engine import PatternEngine
 
-__version__ = "0.2.0"
-
 __all__ = [
     "ApplicabilityProfile",
     "ConfidenceDimensions",
     "ContextSpec",
+    "DetectorCompatibilityReport",
     "DetectorImplementation",
     "DiscoveryState",
     "EvaluationRecord",
+    "EvaluationRequest",
     "EvaluationState",
     "EvidenceBundle",
     "EvidenceClassification",
     "LifecycleSpec",
     "Modality",
     "OutcomeSpec",
+    "PatternApplicabilityReport",
     "PatternDefinition",
     "PatternEngine",
     "PatternFamily",
@@ -50,6 +56,7 @@ __all__ = [
     "PatternRelationship",
     "PatternVersion",
     "RelationshipType",
+    "ReplicationEvidence",
     "RepresentationBundle",
     "StructureSpec",
     "VerificationState",

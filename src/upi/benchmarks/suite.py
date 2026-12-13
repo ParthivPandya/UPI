@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from upi._version import __version__
 from upi.core.models import Modality, PatternDefinition, PatternFamily, PatternOccurrence
 from upi.sdk.engine import PatternEngine
 
@@ -39,15 +40,17 @@ def _benchmark_industrial_timeseries(seed: int = 42) -> dict[str, Any]:
     ds_val = eng.ingest(base_val, modality=Modality.TIME_SERIES, domain="industrial_vibration", dataset_id="ind-plant-b")
     eval_rec = eng.evaluate(motif_cands[0], dataset=ds_val, is_independent_replication=True, seed=seed) if motif_cands else None
 
-    # Project C (cross-project target classification with unaligned motifs in 48-sample windows)
+    # Project C (cross-project walk-forward target classification with phase-shifted distractor vs motif)
+    distractor = np.cos(np.linspace(0, 5 * np.pi, 16)) * 2.5
     X_rows, y_rows = [], []
-    for i in range(80):
-        sig = rng.normal(0.0, 0.5, size=48)
+    for i in range(140):
+        sig = rng.normal(0.0, 0.4, size=48)
+        offset = int(rng.integers(0, 32))
         if i % 2 == 0:
-            offset = int(rng.integers(0, 32))
-            sig[offset : offset + 16] += motif * 1.2
+            sig[offset : offset + 16] += motif * 1.5
             y_rows.append(1)
         else:
+            sig[offset : offset + 16] += distractor * 1.5
             y_rows.append(0)
         X_rows.append(sig)
 
@@ -58,6 +61,7 @@ def _benchmark_industrial_timeseries(seed: int = 42) -> dict[str, Any]:
             np.asarray(y_rows),
             target_domain="industrial_pump_plant_c",
             task_type="classification",
+            cv_strategy="walk_forward",
             seed=seed,
         )
         if motif_cands
@@ -360,7 +364,9 @@ def _benchmark_quality_memory_and_drift(seed: int = 42) -> dict[str, Any]:
 
     return {
         "domain": "quality_efficiency_and_lifecycle",
-        "hypotheses_tested": 231,
+        "hypotheses_tested": int(assocs[0].pattern.evidence.statistical_assessments.get("hypothesis_count", 462))
+        if assocs
+        else 462,
         "discovery_precision": round(prec, 4),
         "discovery_recall": round(rec, 4),
         "discovery_f1": round(f1, 4),
@@ -418,7 +424,7 @@ def _benchmark_scale_and_occurrences() -> dict[str, Any]:
 def run_all_benchmarks(seed: int = 42) -> dict[str, Any]:
     """Execute all 3 independent domain benchmarks + leakage-free public comparison + quality/memory + scale benchmark."""
     return {
-        "upi_version": "0.2.0",
+        "upi_version": __version__,
         "seed": seed,
         "domains": [
             _benchmark_industrial_timeseries(seed=seed),

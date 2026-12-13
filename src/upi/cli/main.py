@@ -89,16 +89,58 @@ def inspect(
 @app.command()
 def validate(
     pattern_id: str = typer.Argument(..., help="Pattern ID to validate"),
+    dataset: Path | None = typer.Option(None, help="Optional replication dataset file (.csv, .json, .npy)"),
+    modality: str = typer.Option("tabular", help="Modality when --dataset is passed"),
+    domain: str = typer.Option("general", help="Target domain when --dataset is passed"),
+    independent: bool = typer.Option(False, help="Explicitly declare independent replication"),
+    overlap: float = typer.Option(0.0, help="Declared shared sample overlap ratio [0.0..1.0]"),
+    source_id: str = typer.Option("", help="Replication dataset source ID"),
+    cohort_id: str = typer.Option("", help="Replication cohort ID"),
+    correction: str = typer.Option("benjamini_hochberg", help="benjamini_hochberg | bonferroni"),
     db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
 ) -> None:
-    """Run statistical and evidence gate validation on a registered pattern."""
+    """Run statistical, replication, and evidence gate validation on a registered pattern."""
     eng = _get_engine(db)
     pat = eng.get_pattern(pattern_id)
     if not pat:
         console.print(f"[red]Pattern not found:[/red] {pattern_id}")
         raise typer.Exit(code=1)
-    rec = eng.evaluate(pat)
+    ds = eng.ingest(dataset, modality=modality, domain=domain, source_id=source_id) if dataset else None
+    rec = eng.evaluate(
+        pat,
+        dataset=ds,
+        is_independent_replication=True if independent else None,
+        shared_sample_overlap_ratio=overlap,
+        source_id=source_id,
+        cohort_id=cohort_id,
+        correction_method=correction,
+    )
     console.print_json(rec.model_dump_json())
+
+
+@app.command()
+def applicability(
+    pattern_id: str = typer.Argument(..., help="Pattern ID to check"),
+    domain: str = typer.Option("general", help="Target domain"),
+    modality: str = typer.Option("tabular", help="Target modality"),
+    features: str = typer.Option("", help="Comma-separated available feature names"),
+    samples: int = typer.Option(50, help="Available target sample count"),
+    db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
+) -> None:
+    """Check target-domain applicability and detector compatibility without evaluating similarity blindly."""
+    eng = _get_engine(db)
+    feat_list = [f.strip() for f in features.split(",") if f.strip()] if features else None
+    try:
+        app_rep = eng.check_applicability(
+            pattern_id, domain=domain, modality=modality, features=feat_list, sample_count=samples
+        )
+        comp_rep = eng.check_detector_compatibility(
+            pattern_id, target_modality=modality, available_features=feat_list
+        )
+    except KeyError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    console.print_json(json.dumps({"applicability": app_rep.model_dump(mode="json"), "compatibility": comp_rep.model_dump(mode="json")}))
 
 
 @app.command()

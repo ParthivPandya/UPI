@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
 from collections.abc import Iterator
@@ -56,11 +57,13 @@ class DatasetBundle(BaseModel):
     dataset_hash: str
     modality: Modality
     domain: str = "general"
+    source_id: str = ""
     source_uri: str = "memory"
     ingested_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     pii_redacted: bool = False
     quality: DataQualityReport = Field(default_factory=DataQualityReport)
     schema_info: dict[str, Any] = Field(default_factory=dict)
+    row_fingerprints: list[str] = Field(default_factory=list)
     provenance: dict[str, Any] = Field(default_factory=dict)
     data: Any = None
 
@@ -76,6 +79,7 @@ class UniversalIngestionEngine:
         domain: str = "general",
         dataset_id: str | None = None,
         dataset_version: str = "1.0.0",
+        source_id: str = "",
         missing_strategy: str = "drop_or_impute",
         redact_pii: bool = False,
         target_column: str | None = None,
@@ -98,6 +102,7 @@ class UniversalIngestionEngine:
             raw, mod, missing_strategy=missing_strategy, redact_pii=redact_pii, target_column=target_column
         )
         ds_hash = self._compute_hash(normalized, mod)
+        row_fps = self._compute_row_fingerprints(normalized, mod)
         ds_id = dataset_id or f"ds-{mod.value}-{ds_hash[:10]}"
 
         return DatasetBundle(
@@ -106,11 +111,14 @@ class UniversalIngestionEngine:
             dataset_hash=ds_hash,
             modality=mod,
             domain=domain,
+            source_id=source_id,
             source_uri=source_uri,
             pii_redacted=redact_pii,
             quality=quality,
             schema_info=schema_info,
+            row_fingerprints=row_fps,
             provenance={
+                "source_id": source_id,
                 "source_uri": source_uri,
                 "missing_strategy": missing_strategy,
                 "pii_redacted": redact_pii,
@@ -418,3 +426,43 @@ class UniversalIngestionEngine:
         if mod == Modality.MULTIMODAL and isinstance(data, dict):
             return canonical_json_hash({k: v.dataset_hash for k, v in data.items()})
         return canonical_json_hash(data)
+
+    @staticmethod
+    def _compute_row_fingerprints(data: Any, mod: Modality, *, max_rows: int = 2000) -> list[str]:
+        """Compute compact per-row/window SHA-256 prefixes to detect partial sample overlap across hashes."""
+        fps: list[str] = []
+        if isinstance(data, pd.DataFrame):
+            cols = [str(c) for c in data.columns]
+            for row in data.itertuples(index=False, name=None):
+                payload = json.dumps({"cols": cols, "vals": [round(float(v), 6) if isinstance(v, (int, float, np.floating, np.integer)) else str(v) for v in row]}, sort_keys=True)
+                fps.append(hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16])
+                if len(fps) >= max_rows:
+                    break
+        elif isinstance(data, np.ndarray):
+            if data.ndim == 1 and len(data) >= 8:
+                step = max(1, len(data) // min(200, len(data)))
+                w = min(8, len(data))
+                for i in range(0, len(data) - w + 1, step):
+                    vals = [round(float(x), 6) for x in data[i : i + w]]
+                    fps.append(hashlib.sha256(json.dumps(vals).encode("utf-8")).hexdigest()[:16])
+                    if len(fps) >= max_rows:
+                        break
+            else:
+                for row in np.atleast_2d(data):
+                    vals = [round(float(x), 6) for x in np.ravel(row)]
+                    fps.append(hashlib.sha256(json.dumps(vals).encode("utf-8")).hexdigest()[:16])
+                    if len(fps) >= max_rows:
+                        break
+        elif isinstance(data, list) and mod in (Modality.TEXT, Modality.DOCUMENT):
+            for item in data[:max_rows]:
+                fps.append(hashlib.sha256(json.dumps(item, default=str, sort_keys=True).encode("utf-8")).hexdigest()[:16])
+        return fps
+
+
+def compute_sample_overlap_ratio(fps_a: list[str], fps_b: list[str]) -> float:
+    """Estimate sample overlap ratio between two datasets using row-identity fingerprints."""
+    sa = set(fps_a)
+    sb = set(fps_b)
+    if not sa or not sb:
+        return 0.0
+    return round(len(sa & sb) / max(1, min(len(sa), len(sb))), 4)

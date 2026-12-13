@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 
@@ -70,6 +71,8 @@ class PatternDNAEngine:
             struct_tokens.extend(f"seq:{s}" for s in seq)
         structural = SignatureEntry(
             version="1.0.0",
+            algorithm_id="upi.dna.structural.v1",
+            config_hash=canonical_json_hash({"dim": "structural", "fields": ["tokens", "symbolic", "hierarchy"]}),
             present=bool(struct_tokens or rep.symbolic or rep.graph),
             fingerprint=canonical_json_hash(
                 {"tokens": struct_tokens, "symbolic": rep.symbolic, "hierarchy": st.hierarchy}
@@ -90,6 +93,8 @@ class PatternDNAEngine:
         sem_vec = [float(x) for x in rep.embedding] if rep.embedding else []
         semantic = SignatureEntry(
             version="1.0.0",
+            algorithm_id="upi.dna.semantic.v1",
+            config_hash=canonical_json_hash({"dim": "semantic", "fields": ["tokens", "embedding"]}),
             present=bool(sem_tokens or sem_vec or rep.semantic),
             fingerprint=canonical_json_hash({"tokens": sem_tokens, "semantic": rep.semantic}),
             tokens=sem_tokens,
@@ -110,6 +115,8 @@ class PatternDNAEngine:
             temp_tokens.append(f"subtype:{temp_data['pattern_subtype']}")
         temporal = SignatureEntry(
             version="1.0.0",
+            algorithm_id="upi.dna.temporal.v1",
+            config_hash=canonical_json_hash({"dim": "temporal", "fields": ["shape_vector", "period", "sequences"]}),
             present=bool(temp_vec or temp_tokens or temp_data),
             fingerprint=canonical_json_hash({"temporal": temp_data, "sequences": st.sequences}),
             tokens=sorted(set(temp_tokens)),
@@ -124,6 +131,8 @@ class PatternDNAEngine:
         stat_tokens = [f"stat:{k}" for k in stat_keys]
         statistical = SignatureEntry(
             version="1.0.0",
+            algorithm_id="upi.dna.statistical.v1",
+            config_hash=canonical_json_hash({"dim": "statistical", "fields": ["numerical_features", "assessments"]}),
             present=bool(stat_vec or pattern.evidence.statistical_assessments),
             fingerprint=canonical_json_hash(
                 {"features": num_feats, "assessments": pattern.evidence.statistical_assessments}
@@ -146,6 +155,8 @@ class PatternDNAEngine:
                     rel_tokens.append(f"{edge[0]}--{edge[1]}")
         relational = SignatureEntry(
             version="1.0.0",
+            algorithm_id="upi.dna.relational.v1",
+            config_hash=canonical_json_hash({"dim": "relational", "fields": ["relationships", "graph_edges"]}),
             present=bool(rel_tokens or rep.graph),
             fingerprint=canonical_json_hash({"relationships": rel_tokens, "graph": rep.graph}),
             tokens=sorted(set(rel_tokens)),
@@ -163,6 +174,8 @@ class PatternDNAEngine:
         )
         context = SignatureEntry(
             version="1.0.0",
+            algorithm_id="upi.dna.context.v1",
+            config_hash=canonical_json_hash({"dim": "context", "fields": ["domain", "modality", "conditions"]}),
             present=True,
             fingerprint=canonical_json_hash(ctx.model_dump(mode="json")),
             tokens=ctx_tokens,
@@ -178,6 +191,8 @@ class PatternDNAEngine:
         out_tokens.extend(f"dist:{k}" for k in sorted(out.outcome_distribution.keys()))
         outcome = SignatureEntry(
             version="1.0.0",
+            algorithm_id="upi.dna.outcome.v1",
+            config_hash=canonical_json_hash({"dim": "outcome", "fields": ["observed", "expected", "distribution"]}),
             present=bool(out_tokens or out.outcome_distribution),
             fingerprint=canonical_json_hash(out.model_dump(mode="json")),
             tokens=sorted(set(out_tokens)),
@@ -191,6 +206,8 @@ class PatternDNAEngine:
             mod_tokens.extend(f"mm:{k}" for k in sorted(rep.multimodal.keys()))
         modality = SignatureEntry(
             version="1.0.0",
+            algorithm_id="upi.dna.modality.v1",
+            config_hash=canonical_json_hash({"dim": "modality", "fields": ["modality", "family", "multimodal"]}),
             present=True,
             fingerprint=canonical_json_hash(
                 {"modality": ctx.modality.value, "family": pattern.pattern_family.value, "mm": rep.multimodal}
@@ -217,19 +234,24 @@ class PatternDNAEngine:
         dna_b: PatternDNA,
         domain_weights: dict[str, float] | None = None,
         match_threshold: float = 0.6,
+        min_coverage: float = 0.5,
     ) -> DNAComparisonResult:
-        """Compare two PatternDNA instances across all present dimensions with explanations."""
+        """Compare two PatternDNA instances across present dimensions with explicit coverage and uncertainty."""
         dim_scores: dict[str, float] = {}
         matching: list[str] = []
         mismatching: list[str] = []
+        present_dims: list[str] = []
+        missing_dims: list[str] = []
         limitations: list[str] = []
 
         for dim in self.DIMENSIONS:
             sig_a: SignatureEntry = getattr(dna_a, dim)
             sig_b: SignatureEntry = getattr(dna_b, dim)
             if not (sig_a.present and sig_b.present):
+                missing_dims.append(dim)
                 limitations.append(f"Dimension '{dim}' missing in one or both patterns.")
                 continue
+            present_dims.append(dim)
 
             scores_parts: list[float] = []
             if sig_a.tokens or sig_b.tokens:
@@ -256,7 +278,13 @@ class PatternDNAEngine:
                 mismatching.append(dim)
 
         context_diffs = self._context_differences(dna_a, dna_b)
+        domain_match = dna_a.context.metadata.get("domain") == dna_b.context.metadata.get("domain")
+        modality_match = dna_a.context.metadata.get("modality") == dna_b.context.metadata.get("modality")
 
+        coverage = round(len(present_dims) / len(self.DIMENSIONS), 4)
+        min_cov_met = coverage >= min_coverage
+
+        raw_composite: float | None = None
         composite: float | None = None
         if dim_scores:
             weights = domain_weights or {}
@@ -267,9 +295,22 @@ class PatternDNAEngine:
                 weighted_sum += w * sc
                 total_w += w
             if total_w > 0:
-                composite = round(weighted_sum / total_w, 4)
+                raw_composite = round(weighted_sum / total_w, 4)
+                # Penalize composite similarity when dimension coverage falls below min_coverage
+                cov_factor = 1.0 if min_cov_met else (coverage / max(1e-6, min_coverage))
+                composite = round(raw_composite * cov_factor, 4)
 
-        explanation_parts = []
+        if not min_cov_met:
+            uncertainty = "high"
+            limitations.append(
+                f"Low DNA dimension coverage ({coverage:.2f} < {min_coverage:.2f}); similarity penalized and uncertain."
+            )
+        elif coverage >= 0.75 and domain_match and modality_match:
+            uncertainty = "low"
+        else:
+            uncertainty = "medium"
+
+        explanation_parts = [f"Coverage {len(present_dims)}/{len(self.DIMENSIONS)} dimensions ({coverage:.2f}, uncertainty={uncertainty})."]
         if matching:
             explanation_parts.append(f"Matched on {', '.join(matching)}.")
         if mismatching:
@@ -281,13 +322,57 @@ class PatternDNAEngine:
             source_pattern_id=dna_a.pattern_id,
             target_pattern_id=dna_b.pattern_id,
             dimension_scores=dim_scores,
+            raw_composite_score=raw_composite,
             composite_score=composite,
+            dimension_coverage=coverage,
+            min_coverage_met=min_cov_met,
+            uncertainty=uncertainty,
+            present_dimensions=present_dims,
+            missing_dimensions=missing_dims,
+            domain_match=domain_match,
+            modality_match=modality_match,
             matching_dimensions=matching,
             mismatching_dimensions=mismatching,
             context_differences=context_diffs,
             confidence_limitations=limitations,
-            explanation=" ".join(explanation_parts) or "Insufficient overlapping DNA dimensions.",
+            explanation=" ".join(explanation_parts),
         )
+
+    def benchmark_calibration(
+        self,
+        labelled_pairs: list[tuple[PatternDefinition, PatternDefinition, str]],
+        *,
+        candidate_thresholds: tuple[float, ...] = (0.5, 0.6, 0.7, 0.8),
+    ) -> dict[str, Any]:
+        """Evaluate DNA discrimination on labelled pairs ('same', 'related', 'unrelated', 'conflicting', 'sparse')."""
+        by_label: dict[str, list[float]] = {}
+        eval_rows: list[tuple[str, float]] = []
+        for pa, pb, label in labelled_pairs:
+            res = self.compare(self.generate(pa), self.generate(pb))
+            sc = float(res.composite_score or 0.0)
+            by_label.setdefault(label, []).append(sc)
+            eval_rows.append((label, sc))
+
+        best_th = candidate_thresholds[0]
+        best_acc = -1.0
+        for th in candidate_thresholds:
+            correct = sum(
+                1
+                for lbl, sc in eval_rows
+                if ((lbl in ("same", "related") and sc >= th) or (lbl in ("unrelated", "conflicting", "sparse") and sc < th))
+            )
+            acc = correct / max(1, len(eval_rows))
+            if acc > best_acc:
+                best_acc = acc
+                best_th = th
+
+        mean_by_label = {k: round(sum(v) / max(1, len(v)), 4) for k, v in by_label.items()}
+        return {
+            "recommended_threshold": best_th,
+            "calibration_accuracy": round(best_acc, 4),
+            "mean_scores_by_label": mean_by_label,
+            "pair_count": len(eval_rows),
+        }
 
     @staticmethod
     def _context_differences(dna_a: PatternDNA, dna_b: PatternDNA) -> list[str]:

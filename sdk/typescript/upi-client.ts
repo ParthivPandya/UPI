@@ -1,18 +1,111 @@
 /**
- * Minimal typed TypeScript SDK client for the Universal Pattern Intelligence (UPI) REST API.
+ * Full-featured typed TypeScript SDK client for the Universal Pattern Intelligence (UPI) REST API.
+ * Written cleanly for both `tsc` compilation and Node.js native `--experimental-strip-types`.
  */
+
 export interface UPIPattern {
   pattern_id: string;
   name: string;
   pattern_family: string;
   pattern_type: string;
   version: string;
+  visibility?: string;
+  tenant_id?: string;
   context: { domain: string; modality: string };
-  lifecycle: { verification_state: string; discovery_state: string };
+  lifecycle: { verification_state: string; discovery_state: string; evaluation_state?: string };
+}
+
+export interface ReplicationEvidencePayload {
+  dataset_id: string;
+  dataset_hash?: string;
+  source_id?: string;
+  cohort_id?: string;
+  collection_period?: string;
+  sample_overlap_ratio?: number;
+  independence_method?: "none" | "self_declared" | "verified_cohort" | "verified_split_archive" | "external_audit";
+  independence_justification?: string;
+  is_independent_replication: boolean;
+  evaluation_conditions?: Record<string, unknown>;
+}
+
+export interface EvaluationRequestPayload {
+  dataset_id?: string;
+  replication?: ReplicationEvidencePayload;
+  is_independent_replication?: boolean;
+  shared_sample_overlap_ratio?: number;
+  source_id?: string;
+  cohort_id?: string;
+  correction_method?: "benjamini_hochberg" | "bonferroni";
+  hypothesis_count?: number;
+  data?: unknown;
+  modality?: string;
+  domain?: string;
+  seed?: number;
+}
+
+export interface PatternScorecard {
+  pattern_id: string;
+  name: string;
+  version: string;
+  verification_state: string;
+  evidence_classification: string;
+  unique_datasets: number;
+  unique_dataset_hashes: number;
+  independent_replications: number;
+  positive_evidence_count: number;
+  negative_evidence_count: number;
+  boundary_evidence_count: number;
+  contradictory_evidence_count: number;
+  latest_raw_p_value?: number | null;
+  latest_adjusted_p_value?: number | null;
+  latest_effect_size?: number | null;
+  failed_gates: string[];
+  known_limitations: string[];
+}
+
+export interface UPIClientOptions {
+  apiKey?: string;
+  timeoutMs?: number;
+  retries?: number;
+  apiVersion?: string;
+}
+
+export class UPIError extends Error {
+  status: number;
+  endpoint: string;
+  detail: string;
+
+  constructor(status: number, endpoint: string, detail: string) {
+    super(`UPI API error ${status} on ${endpoint}: ${detail}`);
+    this.name = "UPIError";
+    this.status = status;
+    this.endpoint = endpoint;
+    this.detail = detail;
+  }
 }
 
 export class UPIClient {
-  constructor(private readonly baseUrl: string, private readonly apiKey?: string) {}
+  private readonly baseUrl: string;
+  private readonly apiKey?: string;
+  private readonly timeoutMs: number;
+  private readonly retries: number;
+  private readonly apiVersion: string;
+
+  constructor(baseUrl: string, apiKeyOrOptions?: string | UPIClientOptions) {
+    this.baseUrl = baseUrl.replace(/\/+$/, "");
+    if (typeof apiKeyOrOptions === "string") {
+      this.apiKey = apiKeyOrOptions;
+      this.timeoutMs = 15000;
+      this.retries = 2;
+      this.apiVersion = "v1";
+    } else {
+      const opts = apiKeyOrOptions ?? {};
+      this.apiKey = opts.apiKey;
+      this.timeoutMs = opts.timeoutMs ?? 15000;
+      this.retries = opts.retries ?? 2;
+      this.apiVersion = opts.apiVersion ?? "v1";
+    }
+  }
 
   private headers(): Record<string, string> {
     const h: Record<string, string> = { "Content-Type": "application/json" };
@@ -20,34 +113,147 @@ export class UPIClient {
     return h;
   }
 
-  async health(): Promise<{ status: string; version: string }> {
-    const res = await fetch(`${this.baseUrl}/health`);
-    return res.json();
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    let lastErr: unknown;
+    const isIdempotent = !init.method || init.method === "GET";
+    const maxAttempts = isIdempotent ? this.retries + 1 : 1;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+      try {
+        const res = await fetch(`${this.baseUrl}${path}`, {
+          ...init,
+          headers: { ...this.headers(), ...(init.headers as Record<string, string> | undefined) },
+          signal: init.signal ?? controller.signal,
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          let detail = text;
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed && typeof parsed.detail === "string") detail = parsed.detail;
+          } catch {
+            // keep raw text
+          }
+          const retryable = isIdempotent && [429, 502, 503, 504].includes(res.status);
+          if (retryable && attempt + 1 < maxAttempts) continue;
+          throw new UPIError(res.status, path, detail);
+        }
+        return (await res.json()) as T;
+      } catch (err) {
+        lastErr = err;
+        if (err instanceof UPIError || attempt + 1 >= maxAttempts) throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw lastErr;
   }
 
-  async listPatterns(): Promise<UPIPattern[]> {
-    const res = await fetch(`${this.baseUrl}/patterns`, { headers: this.headers() });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
+  async health(): Promise<{ status: string; service: string; version: string }> {
+    return this.request("/health");
   }
 
-  async discover(data: unknown, modality = "tabular", domain = "general") {
-    const res = await fetch(`${this.baseUrl}/discover`, {
+  async listPatterns(params?: {
+    domain?: string;
+    modality?: string;
+    verification_state?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<UPIPattern[]> {
+    const qs = new URLSearchParams();
+    if (params?.domain) qs.set("domain", params.domain);
+    if (params?.modality) qs.set("modality", params.modality);
+    if (params?.verification_state) qs.set("verification_state", params.verification_state);
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+    const q = qs.toString() ? `?${qs.toString()}` : "";
+    return this.request(`/patterns${q}`);
+  }
+
+  async registerPattern(pattern: Partial<UPIPattern> & Record<string, unknown>): Promise<UPIPattern> {
+    return this.request("/patterns", { method: "POST", body: JSON.stringify(pattern) });
+  }
+
+  async getPattern(patternId: string): Promise<UPIPattern> {
+    return this.request(`/patterns/${encodeURIComponent(patternId)}`);
+  }
+
+  async explainPattern(patternId: string): Promise<Record<string, unknown>> {
+    return this.request(`/patterns/${encodeURIComponent(patternId)}/explain`);
+  }
+
+  async getScorecard(patternId: string): Promise<PatternScorecard> {
+    return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/scorecard`);
+  }
+
+  async getEvidence(patternId: string): Promise<Record<string, unknown>[]> {
+    return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/evidence`);
+  }
+
+  async discover(data: unknown, modality = "tabular", domain = "general", sourceId = ""): Promise<Record<string, unknown>> {
+    return this.request("/discover", {
       method: "POST",
-      headers: this.headers(),
-      body: JSON.stringify({ data, modality, domain }),
+      body: JSON.stringify({ data, modality, domain, source_id: sourceId }),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
   }
 
-  async search(query: string | Record<string, unknown>, matching = "hybrid") {
-    const res = await fetch(`${this.baseUrl}/search`, {
+  async evaluatePattern(patternId: string, req: EvaluationRequestPayload): Promise<Record<string, unknown>> {
+    return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/evaluations`, {
       method: "POST",
-      headers: this.headers(),
-      body: JSON.stringify({ query, matching }),
+      body: JSON.stringify(req),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
+  }
+
+  async submitReplication(
+    patternId: string,
+    payload: {
+      replication: ReplicationEvidencePayload;
+      data?: unknown;
+      modality?: string;
+      domain?: string;
+      sample_count?: number;
+      effect_size?: number;
+      p_value?: number;
+      notes?: string;
+    }
+  ): Promise<Record<string, unknown>> {
+    return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/replications`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async checkApplicability(
+    patternId: string,
+    req: { domain?: string; modality?: string; features?: string[]; observation?: Record<string, unknown>; sample_count?: number }
+  ): Promise<Record<string, unknown>> {
+    return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/applicability`, {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+  }
+
+  async search(query: string | Record<string, unknown>, matching = "hybrid", domain = "general", topK = 10): Promise<unknown[]> {
+    return this.request("/search", {
+      method: "POST",
+      body: JSON.stringify({ query, matching, domain, top_k: topK }),
+    });
+  }
+
+  async listPacks(): Promise<Record<string, unknown>[]> {
+    return this.request("/packs");
+  }
+
+  async getPack(packId: string, version = "latest"): Promise<Record<string, unknown>> {
+    return this.request(`/packs/${encodeURIComponent(packId)}/${encodeURIComponent(version)}`);
+  }
+
+  async installPack(packPayload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request("/packs", {
+      method: "POST",
+      body: JSON.stringify(packPayload),
+    });
   }
 }

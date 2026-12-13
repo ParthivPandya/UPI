@@ -11,6 +11,8 @@ class SignatureEntry(BaseModel):
     """Independently versioned signature for one Pattern DNA dimension."""
 
     version: str = "1.0.0"
+    algorithm_id: str = "upi.dna.encoder.v1"
+    config_hash: str = ""
     present: bool = False
     fingerprint: str = ""
     tokens: list[str] = Field(default_factory=list)
@@ -35,12 +37,20 @@ class PatternDNA(BaseModel):
 
 
 class DNAComparisonResult(BaseModel):
-    """Explainable multi-dimensional DNA comparison—never a blind single universal score."""
+    """Explainable multi-dimensional DNA comparison with coverage, uncertainty, and mismatch tracking."""
 
     source_pattern_id: str
     target_pattern_id: str
     dimension_scores: dict[str, float] = Field(default_factory=dict)
+    raw_composite_score: float | None = None
     composite_score: float | None = None
+    dimension_coverage: float = 0.0
+    min_coverage_met: bool = False
+    uncertainty: str = "high"  # low | medium | high
+    present_dimensions: list[str] = Field(default_factory=list)
+    missing_dimensions: list[str] = Field(default_factory=list)
+    domain_match: bool = True
+    modality_match: bool = True
     matching_dimensions: list[str] = Field(default_factory=list)
     mismatching_dimensions: list[str] = Field(default_factory=list)
     context_differences: list[str] = Field(default_factory=list)

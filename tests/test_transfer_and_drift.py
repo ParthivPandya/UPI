@@ -38,13 +38,13 @@ def test_transfer_positive_and_negative_detection():
     assert rep_pos.verdict == "positive_transfer"
     assert rep_pos.negative_transfer_detected is False
 
-    # Negative transfer target: adversarial misleading feature function
-    X_neg = rng.normal(0, 1, size=(60, 4))
+    # Negative transfer target: statistically significant degradation from adversarial noise features
+    X_neg = rng.normal(0, 1, size=(140, 4))
     y_neg = (X_neg[:, 0] > 0).astype(int)
 
     def bad_feature(X, _p):
-        # High-dimensional pure noise features that degrade linear classifier generalization
-        return rng.normal(0, 5.0, size=(len(X), 25))
+        # High-dimensional noise features that reliably degrade linear classifier generalization across folds
+        return rng.normal(0, 5.0, size=(len(X), 60))
 
     rep_neg = eng.evaluate_transfer(
         "P-MOTIF", X_neg, y_neg, target_domain="incompatible_domain", pattern_feature_fn=bad_feature, seed=42

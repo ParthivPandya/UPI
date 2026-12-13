@@ -29,7 +29,13 @@ def main() -> None:
     ds2 = engine.ingest(val_signal, modality=Modality.TIME_SERIES, domain="industrial_vibration", dataset_id="pump-sensor-2")
 
     for c in candidates:
-        rec = engine.evaluate(c, dataset=ds2)
+        rec = engine.evaluate(
+            c,
+            dataset=ds2,
+            is_independent_replication=True,
+            source_id="plant_b_pump_line",
+            cohort_id="pump_cohort_2",
+        )
         print(f"{c.pattern.pattern_id} | {c.pattern.name} | state={c.pattern.lifecycle.verification_state.value} | eligible={rec.is_eligible}")
 
 

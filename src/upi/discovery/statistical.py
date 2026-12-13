@@ -59,13 +59,16 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
         corr_thresh = float(kwargs.get("corr_threshold", self.parameters["corr_threshold"]))
         p_thresh = float(kwargs.get("p_threshold", self.parameters["p_threshold"]))
         correction = str(kwargs.get("correction_method", "benjamini_hochberg"))
+        assoc_metric = str(kwargs.get("association_metric", "both"))
         include_unadjusted = bool(kwargs.get("include_unadjusted", False))
         seed = int(kwargs.get("seed", 42))
         candidates: list[DiscoveryCandidate] = []
         det = self.metadata()
 
         # 1. Pairwise correlation & monotonic dependence discovery WITH mandatory multiple-testing correction
+        # If testing both Pearson and Spearman per pair, both tests enter the hypothesis family (2 * n_pairs)
         pair_results: list[dict[str, Any]] = []
+        hyp_pvals: list[float] = []
         for i in range(len(num_cols)):
             for j in range(i + 1, len(num_cols)):
                 col1, col2 = num_cols[i], num_cols[j]
@@ -74,36 +77,68 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
                 y = df[col2].to_numpy(dtype=float)
                 if np.std(x) == 0 or np.std(y) == 0:
                     continue
-                r, p_val = stats.pearsonr(x, y)
-                rho, sp_p = stats.spearmanr(x, y)
-                use_pearson = abs(r) >= abs(rho)
-                best_r = float(r) if use_pearson else float(rho)
-                best_p = float(p_val) if use_pearson else float(sp_p)
-                pair_results.append(
-                    {
-                        "c1": c1,
-                        "c2": c2,
-                        "r": float(r),
-                        "rho": float(rho),
-                        "best_r": best_r,
-                        "raw_p": best_p,
-                        "metric": "pearson" if use_pearson else "spearman",
-                    }
-                )
+                if assoc_metric == "pearson":
+                    r, p_val = stats.pearsonr(x, y)
+                    hyp_idx = len(hyp_pvals)
+                    hyp_pvals.append(float(p_val))
+                    pair_results.append(
+                        {"c1": c1, "c2": c2, "r": float(r), "rho": float(r), "best_r": float(r), "raw_p": float(p_val), "metric": "pearson", "hyp_idx": hyp_idx}
+                    )
+                elif assoc_metric == "spearman":
+                    rho, sp_p = stats.spearmanr(x, y)
+                    hyp_idx = len(hyp_pvals)
+                    hyp_pvals.append(float(sp_p))
+                    pair_results.append(
+                        {"c1": c1, "c2": c2, "r": float(rho), "rho": float(rho), "best_r": float(rho), "raw_p": float(sp_p), "metric": "spearman", "hyp_idx": hyp_idx}
+                    )
+                else:
+                    r, p_val = stats.pearsonr(x, y)
+                    rho, sp_p = stats.spearmanr(x, y)
+                    idx_p = len(hyp_pvals)
+                    hyp_pvals.append(float(p_val))
+                    idx_s = len(hyp_pvals)
+                    hyp_pvals.append(float(sp_p))
+                    pair_results.append(
+                        {
+                            "c1": c1,
+                            "c2": c2,
+                            "r": float(r),
+                            "rho": float(rho),
+                            "p_pearson": float(p_val),
+                            "p_spearman": float(sp_p),
+                            "idx_p": idx_p,
+                            "idx_s": idx_s,
+                        }
+                    )
 
         if pair_results:
-            raw_pvals = [pr["raw_p"] for pr in pair_results]
-            m_hyp = len(raw_pvals)
-            adj_pvals = (
-                bonferroni_adjust(raw_pvals)
+            m_hyp = len(hyp_pvals)
+            adj_all = (
+                bonferroni_adjust(hyp_pvals)
                 if correction == "bonferroni"
-                else benjamini_hochberg_adjust(raw_pvals)
+                else benjamini_hochberg_adjust(hyp_pvals)
             )
-            for pr, adj_p in zip(pair_results, adj_pvals):
-                fdr_accepted = adj_p <= p_thresh
-                if abs(pr["best_r"]) >= corr_thresh and (fdr_accepted or (include_unadjusted and pr["raw_p"] <= p_thresh)):
-                    c1, c2 = pr["c1"], pr["c2"]
+            for pr in pair_results:
+                if "hyp_idx" in pr:
+                    adj_p = adj_all[pr["hyp_idx"]]
+                    raw_p = pr["raw_p"]
                     best_r = pr["best_r"]
+                    metric = pr["metric"]
+                else:
+                    adj_p_pear = adj_all[pr["idx_p"]]
+                    adj_p_spear = adj_all[pr["idx_s"]]
+                    use_pear = abs(pr["r"]) >= abs(pr["rho"])
+                    adj_p = adj_p_pear if use_pear else adj_p_spear
+                    raw_p = pr["p_pearson"] if use_pear else pr["p_spearman"]
+                    best_r = pr["r"] if use_pear else pr["rho"]
+                    metric = "pearson" if use_pear else "spearman"
+                pr["best_r"] = best_r
+                pr["raw_p"] = raw_p
+                pr["metric"] = metric
+
+                fdr_accepted = adj_p <= p_thresh
+                if abs(best_r) >= corr_thresh and (fdr_accepted or (include_unadjusted and raw_p <= p_thresh)):
+                    c1, c2 = pr["c1"], pr["c2"]
                     pat_id = new_pattern_id("UPI-STAT")
                     direction = "positive" if best_r > 0 else "negative"
                     pattern = PatternDefinition(

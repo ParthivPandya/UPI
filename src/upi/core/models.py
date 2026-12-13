@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -176,6 +176,8 @@ class EvidenceSummary(BaseModel):
     independent_replications: int = 0
     dataset_refs: list[str] = Field(default_factory=list)
     dataset_hashes: list[str] = Field(default_factory=list)
+    source_ids: list[str] = Field(default_factory=list)
+    row_fingerprints: list[str] = Field(default_factory=list)
     sample_count: int = 0
     statistical_assessments: dict[str, Any] = Field(default_factory=dict)
     validation_methodology: str = "unvalidated"
@@ -277,9 +279,11 @@ class EvidenceBundle(BaseModel):
     dataset_id: str
     dataset_hash: str = ""
     split_name: str = "validation"
+    source_id: str = ""
     is_independent_replication: bool = False
     cohort_id: str = ""
     collection_period: str = ""
+    independence_method: str = "none"
     independence_justification: str = ""
     shared_sample_overlap_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
     evaluation_conditions: dict[str, Any] = Field(default_factory=dict)
@@ -351,6 +355,84 @@ class EvaluationRecord(BaseModel):
     confidence_dimensions: ConfidenceDimensions = Field(default_factory=ConfidenceDimensions)
     created_at: datetime = Field(default_factory=utc_now)
     reproducibility_config: dict[str, Any] = Field(default_factory=dict)
+    replication_status: str = "unverified"  # unverified | same_dataset | overlapping_samples | different_content_unverified | verified_independent
+
+
+class ReplicationEvidence(BaseModel):
+    """Structured declaration of independent replication and sample-overlap provenance."""
+
+    dataset_id: str
+    dataset_hash: str = ""
+    source_id: str = ""
+    cohort_id: str = ""
+    collection_period: str = ""
+    row_fingerprints: list[str] = Field(default_factory=list)
+    sample_overlap_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
+    independence_method: Literal[
+        "none", "self_declared", "verified_cohort", "verified_split_archive", "external_audit"
+    ] = "none"
+    independence_justification: str = ""
+    is_independent_replication: bool = False
+    evaluation_conditions: dict[str, Any] = Field(default_factory=dict)
+    source_provenance: list[str] = Field(default_factory=list)
+
+
+class EvaluationRequest(BaseModel):
+    """Typed validation request shared across Python SDK, CLI, and REST API."""
+
+    dataset_id: str | None = None
+    replication: ReplicationEvidence | None = None
+    is_independent_replication: bool | None = None
+    shared_sample_overlap_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
+    source_id: str = ""
+    cohort_id: str = ""
+    collection_period: str = ""
+    independence_method: Literal[
+        "none", "self_declared", "verified_cohort", "verified_split_archive", "external_audit"
+    ] = "none"
+    independence_justification: str = ""
+    group_column: str | None = None
+    correction_method: Literal["benjamini_hochberg", "bonferroni"] = "benjamini_hochberg"
+    hypothesis_count: int | None = Field(default=None, ge=1)
+    family_p_values: list[float] | None = None
+    p_value_aggregation: Literal["fisher", "stouffer"] = "fisher"
+    alpha: float = Field(default=0.05, gt=0.0, le=1.0)
+    seed: int = 42
+
+
+class DetectorCompatibilityReport(BaseModel):
+    """Contract verifying whether a target environment can execute or validate a pattern's detector."""
+
+    pattern_id: str
+    detector_id: str | None = None
+    algorithm_id: str
+    algorithm_version: str
+    required_modality: Modality
+    target_modality: Modality | None = None
+    compatible: bool
+    executable_scanner_supported: bool = True
+    missing_features: list[str] = Field(default_factory=list)
+    schema_issues: list[str] = Field(default_factory=list)
+    reasons: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class PatternApplicabilityReport(BaseModel):
+    """Explicit target-dataset applicability check distinguishing similarity from domain/schema fit."""
+
+    pattern_id: str
+    target_domain: str
+    target_modality: str
+    applicable: bool
+    coverage_score: float = Field(ge=0.0, le=1.0)
+    domain_match: bool
+    modality_match: bool
+    sample_size_sufficient: bool = True
+    missing_features: list[str] = Field(default_factory=list)
+    out_of_bounds_features: dict[str, dict[str, float]] = Field(default_factory=dict)
+    exclusions_triggered: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    recommendation: str = ""
 
 
 class PatternVersion(BaseModel):

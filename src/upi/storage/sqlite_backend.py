@@ -258,6 +258,7 @@ class SQLiteStorageBackend(StorageBackend):
         verification_state: str | None = None,
         visibility: str | None = None,
         tenant_id: str | None = None,
+        viewer_tenant_id: str | None = None,
         query: str | None = None,
         include_archived: bool = False,
         limit: int = 100,
@@ -273,6 +274,7 @@ class SQLiteStorageBackend(StorageBackend):
               AND (? IS NULL OR verification_state = ?)
               AND (? IS NULL OR visibility = ?)
               AND (? IS NULL OR tenant_id = ?)
+              AND (? IS NULL OR visibility = 'public' OR tenant_id = ?)
               AND (? IS NULL OR name LIKE ? OR payload_json LIKE ?)
             ORDER BY updated_at DESC LIMIT ? OFFSET ?
         """
@@ -284,6 +286,7 @@ class SQLiteStorageBackend(StorageBackend):
             verification_state, verification_state,
             visibility, visibility,
             tenant_id, tenant_id,
+            viewer_tenant_id, viewer_tenant_id,
             like, like, like,
             limit, offset,
         ]
@@ -297,14 +300,15 @@ class SQLiteStorageBackend(StorageBackend):
         *,
         domain: str | None = None,
         modality: str | None = None,
+        viewer_tenant_id: str | None = None,
         limit: int = 20,
     ) -> list[tuple[PatternDefinition, float]]:
-        """Database-side pre-filtered lexical search with BM25-style TF relevance ranking (never hardcoded 1.0)."""
+        """Database-side pre-filtered lexical search with tenant isolation BEFORE ranking & LIMIT."""
         import re
 
         terms = [t.lower() for t in re.findall(r"[a-zA-Z0-9_]{2,}", query)]
         if not terms:
-            pats = self.list_patterns(domain=domain, modality=modality, limit=limit)
+            pats = self.list_patterns(domain=domain, modality=modality, viewer_tenant_id=viewer_tenant_id, limit=limit)
             return [(p, 0.5) for p in pats]
 
         sql_terms = sorted(dict.fromkeys(terms), key=len, reverse=True)[:6]
@@ -313,6 +317,7 @@ class SQLiteStorageBackend(StorageBackend):
             WHERE deprecated = 0
               AND (? IS NULL OR domain = ?)
               AND (? IS NULL OR modality = ?)
+              AND (? IS NULL OR visibility = 'public' OR tenant_id = ?)
               AND (
                    (? IS NOT NULL AND (LOWER(name) LIKE ? OR LOWER(payload_json) LIKE ?))
                 OR (? IS NOT NULL AND (LOWER(name) LIKE ? OR LOWER(payload_json) LIKE ?))
@@ -323,7 +328,7 @@ class SQLiteStorageBackend(StorageBackend):
               )
             LIMIT ?
         """
-        params: list[Any] = [domain, domain, modality, modality]
+        params: list[Any] = [domain, domain, modality, modality, viewer_tenant_id, viewer_tenant_id]
         for idx in range(6):
             if idx < len(sql_terms):
                 pat = f"%{sql_terms[idx]}%"

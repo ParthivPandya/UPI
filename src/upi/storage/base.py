@@ -44,6 +44,7 @@ class StorageBackend(ABC):
         verification_state: str | None = None,
         visibility: str | None = None,
         tenant_id: str | None = None,
+        viewer_tenant_id: str | None = None,
         query: str | None = None,
         include_archived: bool = False,
         limit: int = 100,

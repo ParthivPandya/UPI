@@ -214,6 +214,7 @@ class PostgreSQLStorageBackend(StorageBackend):
         verification_state: str | None = None,
         visibility: str | None = None,
         tenant_id: str | None = None,
+        viewer_tenant_id: str | None = None,
         query: str | None = None,
         include_archived: bool = False,
         limit: int = 100,
@@ -231,6 +232,7 @@ class PostgreSQLStorageBackend(StorageBackend):
                   AND (%s IS NULL OR verification_state = %s)
                   AND (%s IS NULL OR visibility = %s)
                   AND (%s IS NULL OR tenant_id = %s)
+                  AND (%s IS NULL OR visibility = 'public' OR tenant_id = %s)
                   AND (%s IS NULL OR name ILIKE %s OR payload_json::text ILIKE %s)
                 ORDER BY updated_at DESC LIMIT %s OFFSET %s
                 """,
@@ -242,6 +244,7 @@ class PostgreSQLStorageBackend(StorageBackend):
                     verification_state, verification_state,
                     visibility, visibility,
                     tenant_id, tenant_id,
+                    viewer_tenant_id, viewer_tenant_id,
                     like, like, like,
                     limit, offset,
                 ),

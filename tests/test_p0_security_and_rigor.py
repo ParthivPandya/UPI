@@ -48,7 +48,7 @@ def test_bh_fdr_gates_random_noise_and_batch_validation():
     if corr_unadj:
         c0 = corr_unadj[0]
         assert c0.pattern.evidence.statistical_assessments["fdr_accepted"] is False
-        assert int(c0.pattern.evidence.statistical_assessments["hypothesis_count"]) == 595
+        assert int(c0.pattern.evidence.statistical_assessments["hypothesis_count"]) == 1190
         rec = ValidationEngine().evaluate(c0.pattern)
         assert not rec.is_eligible
         assert "discovery_fdr_rejected" in rec.failed_gates

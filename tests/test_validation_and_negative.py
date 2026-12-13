@@ -54,11 +54,38 @@ def test_noise_and_same_dataset_never_verified():
     assert rec_same.leakage_checks["no_same_dataset_only"] is False
     assert assoc.pattern.lifecycle.verification_state != VerificationState.VERIFIED
 
-    # Independent second dataset -> now VERIFIED
+    # New dataset hash WITHOUT explicit independence stays PRELIMINARY (never inferred silently)
     x2 = rng.normal(0, 1, 60)
-    ds_ind = eng.ingest(pd.DataFrame({"a": x2, "b": 2.0 * x2}), modality=Modality.TABULAR, domain="real", dataset_id="ds-ind")
-    rec_ind = eng.evaluate(assoc, dataset=ds_ind, seed=123)
+    ds_prelim = eng.ingest(
+        pd.DataFrame({"a": x2, "b": 2.0 * x2}),
+        modality=Modality.TABULAR,
+        domain="real",
+        dataset_id="ds-prelim",
+        source_id="plant-unknown",
+    )
+    rec_unverified_rep = eng.evaluate(assoc, dataset=ds_prelim, seed=123)
+    assert rec_unverified_rep.replication_status == "different_content_unverified"
+    assert assoc.pattern.lifecycle.verification_state != VerificationState.VERIFIED
+
+    # Explicit independent replication on a fresh unseen cohort -> now VERIFIED
+    x3 = rng.normal(0, 1, 60)
+    ds_ind = eng.ingest(
+        pd.DataFrame({"a": x3, "b": 2.0 * x3}),
+        modality=Modality.TABULAR,
+        domain="real",
+        dataset_id="ds-ind",
+        source_id="plant-b",
+    )
+    rec_ind = eng.evaluate(
+        assoc,
+        dataset=ds_ind,
+        is_independent_replication=True,
+        source_id="plant-b",
+        cohort_id="cohort-2",
+        seed=123,
+    )
     assert rec_ind.is_eligible is True
+    assert rec_ind.replication_status == "verified_independent"
     assert assoc.pattern.lifecycle.verification_state == VerificationState.VERIFIED
 
 

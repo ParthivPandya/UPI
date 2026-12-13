@@ -12,13 +12,18 @@ from upi.contradiction.engine import ContradictionAnalysis, ContradictionEngine
 from upi.core.migrations import migrate_envelope
 from upi.core.models import (
     ApplicabilityProfile,
+    DetectorCompatibilityReport,
     EvaluationRecord,
+    EvaluationRequest,
     EvidenceBundle,
     Modality,
+    PatternApplicabilityReport,
     PatternDefinition,
+    PatternFamily,
     PatternOccurrence,
     PatternPack,
     PatternVersion,
+    ReplicationEvidence,
 )
 from upi.core.serialization import to_json_ld, to_prov_o, to_rdf_turtle, to_shacl_turtle
 from upi.discovery.base import DiscoveryCandidate
@@ -32,7 +37,7 @@ from upi.explanation.scorecard import PatternScorecard, build_scorecard
 from upi.ingestion.engine import DatasetBundle, UniversalIngestionEngine
 from upi.matching.engine import HybridMatchingEngine, MatchResult
 from upi.matching.scanner import OccurrenceScanner
-from upi.packs.manager import PatternPackManager
+from upi.packs.manager import PatternPackManager, TrustedKeyStore
 from upi.storage.base import StorageBackend
 from upi.storage.sqlite_backend import SQLiteStorageBackend
 from upi.transfer.engine import CompatibilityReport, TransferabilityEngine, TransferExperimentReport
@@ -73,6 +78,7 @@ class PatternEngine:
         modality: Modality | str = Modality.TABULAR,
         domain: str = "general",
         dataset_id: str | None = None,
+        source_id: str = "",
         redact_pii: bool = False,
         target_column: str | None = None,
     ) -> DatasetBundle:
@@ -81,6 +87,7 @@ class PatternEngine:
             modality=modality,
             domain=domain,
             dataset_id=dataset_id,
+            source_id=source_id,
             redact_pii=redact_pii,
             target_column=target_column,
         )
@@ -128,14 +135,43 @@ class PatternEngine:
         candidate: DiscoveryCandidate | PatternDefinition,
         *,
         dataset: DatasetBundle | None = None,
+        request: EvaluationRequest | None = None,
+        replication: ReplicationEvidence | None = None,
         is_independent_replication: bool | None = None,
-        shared_sample_overlap_ratio: float = 0.0,
+        shared_sample_overlap_ratio: float | None = None,
+        source_id: str = "",
         cohort_id: str = "",
+        collection_period: str = "",
+        independence_method: str = "none",
+        independence_justification: str = "",
         group_column: str | None = None,
         correction_method: str = "benjamini_hochberg",
         hypothesis_count: int | None = None,
+        family_p_values: list[float] | None = None,
+        p_value_aggregation: str = "fisher",
+        alpha: float = 0.05,
         seed: int = 42,
     ) -> EvaluationRecord:
+        if request is not None:
+            replication = replication or request.replication
+            if is_independent_replication is None:
+                is_independent_replication = request.is_independent_replication
+            if shared_sample_overlap_ratio is None:
+                shared_sample_overlap_ratio = request.shared_sample_overlap_ratio
+            source_id = source_id or request.source_id
+            cohort_id = cohort_id or request.cohort_id
+            collection_period = collection_period or request.collection_period
+            if independence_method == "none":
+                independence_method = request.independence_method
+            independence_justification = independence_justification or request.independence_justification
+            group_column = group_column or request.group_column
+            correction_method = request.correction_method
+            hypothesis_count = hypothesis_count or request.hypothesis_count
+            family_p_values = family_p_values or request.family_p_values
+            p_value_aggregation = request.p_value_aggregation
+            alpha = request.alpha
+            seed = request.seed
+
         pattern = candidate.pattern if isinstance(candidate, DiscoveryCandidate) else candidate
         evidences = self.storage.list_evidence(pattern.pattern_id)
         if isinstance(candidate, DiscoveryCandidate) and candidate.initial_evidence is not None:
@@ -144,12 +180,20 @@ class PatternEngine:
             pattern,
             dataset=dataset,
             existing_evidence=evidences,
+            replication=replication,
             is_independent_replication=is_independent_replication,
             shared_sample_overlap_ratio=shared_sample_overlap_ratio,
+            source_id=source_id,
             cohort_id=cohort_id,
+            collection_period=collection_period,
+            independence_method=independence_method,
+            independence_justification=independence_justification,
             group_column=group_column,
             correction_method=correction_method,
             hypothesis_count=hypothesis_count,
+            family_p_values=family_p_values,
+            p_value_aggregation=p_value_aggregation,
+            alpha=alpha,
             seed=seed,
         )
         if dataset is not None and record.is_eligible:
@@ -158,6 +202,11 @@ class PatternEngine:
                 pattern.evidence.dataset_hashes = sorted(
                     set(pattern.evidence.dataset_hashes + [dataset.dataset_hash])
                 )
+            if dataset.source_id:
+                pattern.evidence.source_ids = sorted(set(pattern.evidence.source_ids + [dataset.source_id]))
+            if dataset.row_fingerprints:
+                combined_fps = list(dict.fromkeys(pattern.evidence.row_fingerprints + dataset.row_fingerprints))
+                pattern.evidence.row_fingerprints = combined_fps[:500]
         if self.storage.get_pattern(pattern.pattern_id) is not None:
             self.storage.add_evaluation(record)
             self.storage.save_pattern(pattern, operation="evaluate", rationale="Updated lifecycle after evaluation")
@@ -236,19 +285,30 @@ class PatternEngine:
         matching: str = "hybrid",
         domain: str | None = None,
         modality: Modality | str | None = None,
+        viewer_tenant_id: str | None = None,
         top_k: int = 10,
         candidate_limit: int = 2000,
     ) -> list[MatchResult]:
         mod_str = modality.value if isinstance(modality, Modality) else modality
         if isinstance(input_data, str):
             by_id = self.storage.get_pattern(input_data)
-            if by_id is not None:
-                cands = self.storage.list_patterns(domain=domain, modality=mod_str, limit=candidate_limit)
+            if by_id is not None and (
+                viewer_tenant_id is None
+                or by_id.visibility.value == "public"
+                or by_id.tenant_id == viewer_tenant_id
+            ):
+                cands = self.storage.list_patterns(
+                    domain=domain, modality=mod_str, viewer_tenant_id=viewer_tenant_id, limit=candidate_limit
+                )
                 return self.matching.search(by_id, cands, strategy=matching, top_k=top_k)
             if hasattr(self.storage, "search_patterns_ranked"):
-                ranked = self.storage.search_patterns_ranked(input_data, domain=domain, modality=mod_str, limit=top_k)
+                ranked = self.storage.search_patterns_ranked(
+                    input_data, domain=domain, modality=mod_str, viewer_tenant_id=viewer_tenant_id, limit=top_k
+                )
             else:
-                pats = self.storage.list_patterns(domain=domain, modality=mod_str, query=input_data, limit=top_k)
+                pats = self.storage.list_patterns(
+                    domain=domain, modality=mod_str, viewer_tenant_id=viewer_tenant_id, query=input_data, limit=top_k
+                )
                 ranked = [(p, 0.5) for p in pats]
             return [
                 MatchResult(
@@ -261,12 +321,179 @@ class PatternEngine:
                 )
                 for p, sc in ranked
             ]
-        all_patterns = self.storage.list_patterns(domain=domain, modality=mod_str, limit=candidate_limit)
+        all_patterns = self.storage.list_patterns(
+            domain=domain, modality=mod_str, viewer_tenant_id=viewer_tenant_id, limit=candidate_limit
+        )
         if isinstance(input_data, PatternDefinition):
             return self.matching.search(input_data, all_patterns, strategy=matching, top_k=top_k)
         if isinstance(input_data, dict):
             return self.matching.match_observation(input_data, all_patterns, domain=domain or "general")[:top_k]
         raise TypeError(f"Unsupported search input type: {type(input_data).__name__}")
+
+    def check_detector_compatibility(
+        self,
+        pattern_id: str,
+        *,
+        target_dataset: DatasetBundle | None = None,
+        target_modality: Modality | str | None = None,
+        available_features: list[str] | None = None,
+    ) -> DetectorCompatibilityReport:
+        """Verify whether this runtime and target schema satisfy the pattern's detector contract."""
+        pat = self.storage.get_pattern(pattern_id)
+        if not pat:
+            raise KeyError(f"Pattern not found: {pattern_id}")
+
+        det_id = pat.representations.detector_id
+        det = self.storage.get_detector(det_id) if det_id else None
+        req_mod = pat.context.modality
+        tgt_mod = Modality(target_modality) if isinstance(target_modality, str) else target_modality
+        if tgt_mod is None and target_dataset is not None:
+            tgt_mod = target_dataset.modality
+
+        missing_feats: list[str] = []
+        schema_issues: list[str] = []
+        reasons: list[str] = []
+        warnings: list[str] = []
+
+        if tgt_mod is not None and tgt_mod != req_mod:
+            schema_issues.append(f"Modality mismatch: detector requires '{req_mod.value}', target is '{tgt_mod.value}'.")
+
+        req_feats = list(pat.structure.attributes)
+        if available_features is not None:
+            avail = set(available_features)
+            missing_feats = [f for f in req_feats if f not in avail]
+        elif target_dataset is not None and hasattr(target_dataset.data, "columns"):
+            avail = set(map(str, target_dataset.data.columns))
+            missing_feats = [f for f in req_feats if f not in avail]
+
+        if missing_feats:
+            schema_issues.append(f"Missing required attributes: {', '.join(missing_feats)}.")
+
+        if det is None and pat.algorithm_id != "manual":
+            warnings.append(f"DetectorImplementation '{det_id or pat.algorithm_id}' metadata not stored locally; falling back to OccurrenceScanner.")
+
+        scanner_supported = (
+            pat.pattern_type == "time_series_motif"
+            or pat.pattern_type == "bivariate_association"
+            or pat.pattern_family in (PatternFamily.SEQUENTIAL, PatternFamily.SOFTWARE, PatternFamily.STATISTICAL, PatternFamily.TEMPORAL)
+        )
+        if not scanner_supported:
+            warnings.append("Generic OccurrenceScanner fallback only; verify pattern-specific parameters.")
+
+        compatible = len(schema_issues) == 0
+        if compatible:
+            reasons.append(f"Detector '{pat.algorithm_id}@{pat.algorithm_version}' compatible with target schema.")
+
+        return DetectorCompatibilityReport(
+            pattern_id=pat.pattern_id,
+            detector_id=det_id,
+            algorithm_id=pat.algorithm_id,
+            algorithm_version=pat.algorithm_version,
+            required_modality=req_mod,
+            target_modality=tgt_mod,
+            compatible=compatible,
+            executable_scanner_supported=scanner_supported,
+            missing_features=missing_feats,
+            schema_issues=schema_issues,
+            reasons=reasons,
+            warnings=warnings,
+        )
+
+    def check_applicability(
+        self,
+        pattern_id: str,
+        *,
+        domain: str | None = None,
+        modality: Modality | str | None = None,
+        features: list[str] | None = None,
+        observation: dict[str, Any] | None = None,
+        sample_count: int | None = None,
+        target_dataset: DatasetBundle | None = None,
+    ) -> PatternApplicabilityReport:
+        """Compute explicit target-context applicability without conflating similarity with validity."""
+        pat = self.storage.get_pattern(pattern_id)
+        if not pat:
+            raise KeyError(f"Pattern not found: {pattern_id}")
+
+        prof = self.storage.get_applicability(pattern_id)
+        tgt_domain = domain or (target_dataset.domain if target_dataset else pat.context.domain)
+        tgt_mod_val = Modality(modality) if isinstance(modality, str) else (
+            modality or (target_dataset.modality if target_dataset else pat.context.modality)
+        )
+        n_samples = sample_count if sample_count is not None else (
+            target_dataset.quality.sample_count if target_dataset else None
+        )
+
+        valid_domains = (prof.valid_domains if prof and prof.valid_domains else [pat.context.domain])
+        valid_mods = (prof.valid_modalities if prof and prof.valid_modalities else [pat.context.modality])
+        req_feats = (prof.required_features if prof and prof.required_features else pat.structure.attributes)
+
+        domain_match = tgt_domain in valid_domains
+        modality_match = tgt_mod_val in valid_mods
+        min_n = prof.min_sample_size if prof else 20
+        sample_ok = n_samples is None or n_samples >= min_n
+
+        avail_set: set[str] | None = None
+        if features is not None:
+            avail_set = set(features)
+        elif observation is not None:
+            avail_set = set(observation.keys())
+        elif target_dataset is not None and hasattr(target_dataset.data, "columns"):
+            avail_set = set(map(str, target_dataset.data.columns))
+
+        missing_feats = [f for f in req_feats if avail_set is not None and f not in avail_set]
+        out_of_bounds: dict[str, dict[str, float]] = {}
+        if observation is not None and prof is not None:
+            for feat, (lo, hi) in prof.numeric_bounds.items():
+                if feat in observation and isinstance(observation[feat], (int, float)):
+                    v = float(observation[feat])
+                    if v < lo or v > hi:
+                        out_of_bounds[feat] = {"value": v, "min": lo, "max": hi}
+
+        exclusions = list(prof.exclusions if prof else pat.context.exclusions)
+        warnings: list[str] = []
+        if not domain_match:
+            warnings.append(f"Target domain '{tgt_domain}' differs from validated domain(s) {valid_domains}; run cross-domain transfer evaluation.")
+        if not modality_match:
+            warnings.append(f"Target modality '{tgt_mod_val.value}' outside {[m.value for m in valid_mods]}.")
+        if not sample_ok:
+            warnings.append(f"Sample count {n_samples} < minimum required {min_n}.")
+        if missing_feats:
+            warnings.append(f"Missing required features: {', '.join(missing_feats)}.")
+        if out_of_bounds:
+            warnings.append(f"Numeric bounds violated for: {', '.join(out_of_bounds.keys())}.")
+
+        checks = [
+            domain_match,
+            modality_match,
+            sample_ok,
+            len(missing_feats) == 0,
+            len(out_of_bounds) == 0,
+        ]
+        coverage = round(sum(1 for c in checks if c) / len(checks), 4)
+        applicable = modality_match and sample_ok and not missing_feats and not out_of_bounds and (domain_match or len(req_feats) == 0)
+        if applicable and not domain_match:
+            recommendation = "transfer_validation_required"
+        elif applicable:
+            recommendation = "applicable_validate_locally"
+        else:
+            recommendation = "not_applicable_or_missing_requirements"
+
+        return PatternApplicabilityReport(
+            pattern_id=pat.pattern_id,
+            target_domain=tgt_domain,
+            target_modality=tgt_mod_val.value,
+            applicable=applicable,
+            coverage_score=coverage,
+            domain_match=domain_match,
+            modality_match=modality_match,
+            sample_size_sufficient=sample_ok,
+            missing_features=missing_feats,
+            out_of_bounds_features=out_of_bounds,
+            exclusions_triggered=exclusions if not domain_match else [],
+            warnings=warnings,
+            recommendation=recommendation,
+        )
 
     def evaluate_applicability(
         self,
@@ -355,10 +582,20 @@ class PatternEngine:
         *,
         target_domain: str = "target",
         task_type: Literal["auto", "classification", "regression"] = "auto",
+        cv_strategy: Literal[
+            "auto", "stratified", "kfold", "group", "walk_forward", "purged_walk_forward"
+        ] = "auto",
+        eval_metric: str = "auto",
         feature_indices: list[int] | None = None,
         groups: np.ndarray | None = None,
         pattern_feature_fn: Any = None,
+        pattern_feature_transformer: Any = None,
         n_splits: int = 5,
+        purge_samples: int = 0,
+        embargo_samples: int = 0,
+        alpha: float = 0.05,
+        min_effect_margin: float = 0.01,
+        equivalence_margin: float = 0.02,
         seed: int = 42,
     ) -> TransferExperimentReport:
         pat = self.storage.get_pattern(pattern_id)
@@ -370,10 +607,18 @@ class PatternEngine:
             y_target,
             target_domain=target_domain,
             task_type=task_type,
+            cv_strategy=cv_strategy,
+            eval_metric=eval_metric,
             feature_indices=feature_indices,
             groups=groups,
             pattern_feature_fn=pattern_feature_fn,
+            pattern_feature_transformer=pattern_feature_transformer,
             n_splits=n_splits,
+            purge_samples=purge_samples,
+            embargo_samples=embargo_samples,
+            alpha=alpha,
+            min_effect_margin=min_effect_margin,
+            equivalence_margin=equivalence_margin,
             seed=seed,
         )
 
@@ -432,8 +677,10 @@ class PatternEngine:
         *,
         signing_secret: str | None = None,
         ed25519_public_pem: bytes | None = None,
+        trusted_keys: TrustedKeyStore | None = None,
         require_signature: bool = True,
         allow_unsigned_local: bool = False,
+        allow_downgrade: bool = False,
     ) -> int:
         pack = self.packs.load_pack(pack_path)
         return self.packs.install_pack(
@@ -441,8 +688,10 @@ class PatternEngine:
             self.storage,
             signing_secret=signing_secret,
             ed25519_public_pem=ed25519_public_pem,
+            trusted_keys=trusted_keys,
             require_signature=require_signature,
             allow_unsigned_local=allow_unsigned_local,
+            allow_downgrade=allow_downgrade,
         )
 
     def export_json_ld(self, pattern_id: str) -> dict[str, Any]:

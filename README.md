@@ -79,6 +79,7 @@ pip install "upi-engine[postgres]"  # PostgreSQL + pgvector backend
 pip install "upi-engine[duckdb]"    # DuckDB fast occurrence analytics
 pip install "upi-engine[mcp]"       # FastMCP server for AI agents
 pip install "upi-engine[ml]"        # PyTorch tensor adapter
+pip install "upi-engine[s3]"        # S3-compatible artifact storage adapter (boto3)
 pip install "upi-engine[dev]"       # pytest, ruff, bandit, httpx (from source)
 ```
 
@@ -87,7 +88,7 @@ pip install "upi-engine[dev]"       # pytest, ruff, bandit, httpx (from source)
 ```python
 import numpy as np
 import pandas as pd
-from upi import Modality, PatternEngine
+from upi import Modality, PatternEngine, ReplicationEvidence
 
 engine = PatternEngine()  # Local-first SQLite (:memory: or "upi_registry.db")
 
@@ -96,27 +97,45 @@ rng = np.random.default_rng(42)
 x = rng.normal(0, 1, 80)
 df_train = pd.DataFrame({"load": x, "latency": 2.0 * x + rng.normal(0, 0.2, 80)})
 
-ds_train = engine.ingest(df_train, modality=Modality.TABULAR, domain="systems_telemetry", dataset_id="train-1")
+ds_train = engine.ingest(df_train, modality=Modality.TABULAR, domain="systems_telemetry", dataset_id="train-1", source_id="cluster-a")
 candidates = engine.discover(ds_train, algorithms=["statistical"])
 
 for cand in candidates:
     engine.register(cand)
 
-# 2. Validate on an independent replication dataset (never trust discovery split alone)
+# 2. Validate with explicit independent replication (never inferred from hash alone)
 x_val = rng.normal(0, 1, 80)
 ds_val = engine.ingest(
     pd.DataFrame({"load": x_val, "latency": 2.0 * x_val + rng.normal(0, 0.2, 80)}),
     modality=Modality.TABULAR,
     domain="systems_telemetry",
     dataset_id="val-2",
+    source_id="cluster-b",
 )
 
 assoc = next(c for c in candidates if c.pattern.pattern_type == "bivariate_association")
-report = engine.evaluate(assoc, dataset=ds_val, is_independent_replication=True, seed=42)
+rep = ReplicationEvidence(
+    dataset_id=ds_val.dataset_id,
+    dataset_hash=ds_val.dataset_hash,
+    source_id="cluster-b",
+    cohort_id="prod-cohort-2",
+    independence_method="verified_cohort",
+    is_independent_replication=True,
+)
+report = engine.evaluate(assoc, dataset=ds_val, replication=rep, seed=42)
 
 print("State:", assoc.pattern.lifecycle.verification_state.value)  # verified
-print("Eligible:", report.is_eligible, "FDR p-value:", report.metrics.get("adjusted_p_value"))
+print("Replication:", report.replication_status, "FDR p-value:", report.metrics.get("adjusted_p_value"))
 print("W3C PROV-O entities:", list(engine.export_prov_o(assoc.pattern.pattern_id)["entity"].keys()))
+```
+
+### 3. Two-Project Cross-Repository Workflow (`Project A → UPI → Project B`)
+
+Run two separate project workflows with isolated SQLite registries exchanging Ed25519-signed packs, detector compatibility checks, applicability validation, and walk-forward transfer verification:
+
+```bash
+python examples/cross_project_workflow/project_a_publisher/publish_patterns.py --exchange-dir ./upi_exchange
+python examples/cross_project_workflow/project_b_consumer/consume_and_validate.py --exchange-dir ./upi_exchange
 ```
 
 ### 3. Install Curated, Ed25519-Signed Starter Pattern Packs
@@ -139,7 +158,8 @@ upi install packs/systems.telemetry-patterns@1.0.0.upipack.json --public-key pac
 upi discover data.csv --modality tabular --domain telemetry
 upi search telemetry
 upi inspect <PATTERN_ID>
-upi validate <PATTERN_ID>
+upi validate <PATTERN_ID> --dataset val.csv --independent --source-id plant-b
+upi applicability <PATTERN_ID> --domain telemetry --modality tabular
 upi compare <PATTERN_A> <PATTERN_B>
 upi export <PATTERN_ID> --format provo    # json | jsonld | provo
 upi publish my.pack --name "My Pack"
@@ -159,7 +179,7 @@ upi serve --port 8000
 docker compose up --build
 ```
 
-Key endpoints (fail-closed by default unless bound to loopback via `upi serve`; enforces RBAC & tenant isolation): `GET /health`, `GET /schema/envelope`, `POST /discover`, `POST /evaluate/{id}`, `POST /search`, `POST /occurrences/scan`, `POST /contradictions`, `POST /compose`, `GET /patterns/{id}/scorecard`, `GET /patterns/{id}/explain`, `GET /patterns/{id}/jsonld`, `GET /patterns/{id}/provo`, `GET /patterns/{id}/turtle`, `GET /patterns/{id}/shacl`, `GET /packs`, `GET /packs/{pack_id}/{version}`, `POST /packs`.
+Key endpoints (fail-closed by default unless bound to loopback via `upi serve`; enforces RBAC & SQL-level tenant filtering): `GET /health`, `GET /schema/envelope`, `POST /discover`, `POST /v1/patterns/{id}/evaluations`, `POST /v1/patterns/{id}/replications`, `POST /v1/patterns/{id}/applicability`, `GET /v1/patterns/{id}/evidence`, `GET /v1/patterns/{id}/scorecard`, `POST /search`, `POST /occurrences/scan`, `POST /contradictions`, `POST /compose`, `GET /patterns/{id}/explain`, `GET /patterns/{id}/jsonld`, `GET /patterns/{id}/provo`, `GET /patterns/{id}/turtle`, `GET /patterns/{id}/shacl`, `GET /packs`, `GET /packs/{pack_id}/{version}`, `POST /packs`.
 
 ### MCP Server for AI Agents
 
@@ -175,16 +195,22 @@ Exposes tools: `upi_search_patterns`, `upi_explain_pattern`, `upi_discover_tabul
 
 ## 📊 Reproducible Benchmarks
 
-Run the full suite yourself anytime via `upi benchmark`:
+Run the benchmark suite or standalone environment + ablation runner (provenance in [benchmarks/manifest.json](benchmarks/manifest.json)):
 
-| Benchmark Suite | Verified Metrics (`seed=42`, `upi-engine v0.2.0`) |
+```bash
+upi benchmark
+python scripts/run_reproducible_benchmarks.py --seed 42
+```
+
+| Benchmark Suite | Verified Metrics (`seed=42`, `upi-engine v0.3.0`) |
 |---|---|
-| `industrial_time_series` | Discovered `4` patterns (`motif_found=true`), independent non-overlapping `eval_effect_size=0.386` (`adj_p=0.049505`), cross-plant transfer `0.8875 → 0.9500` (`+0.0625`, `PR-AUC 0.9380 → 0.9837`, `Brier 0.0972 → 0.0397`), runtime `295.08 ms` |
-| `software_and_event_sequences` | Discovered `15` sequential + `2` Python AST patterns, `top_sequence_verified="verified"` (`eval_support=0.6667`), runtime `26.73 ms` |
-| `structured_tabular_and_graph` | Discovered `5` tabular + `2` graph patterns, association `verified` (`adj_p=0.014925`), ranked search latency `2.591 ms` |
-| `public_uci_comparison_leakage_free` *(Wine & Breast Cancer, seeds 42/43/44)* | Fold-isolated CV: Baseline `0.9851 ± 0.0139` vs. PCA `0.9833` vs. Vector Cosine `0.9851` vs. UPI `0.9814 ± 0.0166`; Wine→Breast Cancer flagged `neutral` (`delta=-0.007`) |
-| `quality_and_lifecycle` | 22-col / `231` hypotheses BH FDR Precision `1.0`, Recall `1.0`, F1 `1.0`, FDR `0.0`; supervised/semi-supervised few-shot `0.9259` vs baseline `0.9259`; Drift Delay `0` samples; Peak Memory `1401.99 KB` |
-| `scale_and_occurrences` | Batch-inserted `25,000` decoupled occurrences in `348.0 ms`, `4` concurrent paginated queries in `6.819 ms` |
+| `industrial_time_series` *(Synthetic)* | Discovered `4` patterns (`motif_found=true`), independent `eval_effect_size=0.386` (`adj_p=0.049505`); `walk_forward` Plant A→C transfer `0.6957 → 0.9739` (`+0.2783`, `95% CI [+0.0572, +0.4993]`, `p=0.025021`, `positive_transfer`, `PR-AUC 0.8501 → 0.9942`, `Brier 0.1917 → 0.0301`) |
+| `walk_forward_ablation` *(Synthetic)* | Baseline `0.6957` vs. Unvalidated Noise `0.6000` (`delta=-0.0957`, `inconclusive`) vs. UPI Motif `0.9739` (`+0.2783`, `positive_transfer`) |
+| `software_and_event_sequences` | Discovered `15` sequential + `2` Python AST patterns, `top_sequence_verified="verified"` (`eval_support=0.6667`), runtime `54.94 ms` |
+| `structured_tabular_and_graph` | Discovered `5` tabular + `2` graph patterns, association `verified` (`adj_p=0.02985`), SQL-ranked search `5.315 ms` |
+| `public_uci_comparison_leakage_free` *(Real Public Data, seeds 42/43/44)* | Fold-isolated CV: Baseline `0.9851 ± 0.0139` vs. PCA `0.9833` vs. Vector Cosine `0.9851` vs. UPI `0.9814 ± 0.0166`; Wine→Breast Cancer flagged `inconclusive` (`delta=-0.007`) |
+| `quality_and_lifecycle` | 24-col / `552` Pearson+Spearman hypotheses BH FDR Precision `1.0`, Recall `1.0`, F1 `1.0`, FDR `0.0`; supervised/semi-supervised few-shot `0.9259` vs baseline `0.9259`; Drift Delay `0` samples; Peak Memory `1484.37 KB` |
+| `scale_and_occurrences` | Batch-inserted `25,000` decoupled occurrences in `735.9 ms`, `4` concurrent paginated queries in `7.661 ms` |
 
 ---
 
@@ -192,12 +218,13 @@ Run the full suite yourself anytime via `upi benchmark`:
 
 ```text
 UPI/
-├── .github/workflows/          # Multi-Python CI (3.11–3.14) & PyPI release
+├── .github/workflows/          # Multi-Python CI (3.11–3.14), TS SDK, clean wheel install & PyPI release
+├── benchmarks/                 # Dataset provenance, licenses & split manifest
 ├── docs/                       # Full architecture, specs, benchmarks, ADRs & RFC template
-├── examples/                   # 6 runnable domain & ML/streaming/MCP examples
+├── examples/                   # 6 domain/ML examples + separate cross-project A → B workflow
 ├── packs/                      # 3 Ed25519-signed starter Pattern Packs + public key
-├── scripts/                    # Starter pack builder script
-├── sdk/typescript/             # Typed TypeScript REST client
+├── scripts/                    # Starter pack builder & standalone reproducible benchmark runner
+├── sdk/typescript/             # Full typed TypeScript REST client + Node tests
 ├── src/upi/
 │   ├── core/                   # Universal Pattern Envelope, JSON Schema, JSON-LD, PROV-O, RDF/SHACL, migrations
 │   ├── dna/                    # 8-dimension Pattern DNA & domain/learned similarity
@@ -216,7 +243,7 @@ UPI/
 │   ├── privacy/                # Laplace differential privacy & federated DP aggregation
 │   ├── adapters/               # Scikit-learn, PyTorch, MLflow, River, STUMPY, OpenML & Hugging Face loaders
 │   ├── sdk/, api/, cli/, mcp/, ui/, benchmarks/
-└── tests/                      # 42 automated unit, integration, security, concurrency & negative tests
+└── tests/                      # 50 automated unit, integration, security, cross-project & README tests
 ```
 
 ---

@@ -1,0 +1,41 @@
+{
+  "manifest_version": "1.0.0",
+  "upi_version": "0.3.0",
+  "datasets": [
+    {
+      "id": "uci_wine",
+      "origin": "real_public_bundled_sklearn",
+      "loader": "sklearn.datasets.load_wine",
+      "source_url": "https://archive.ics.uci.edu/dataset/109/wine",
+      "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
+      "split_protocol": "Stratified 5-fold CV (fold-isolated discovery, zero test-fold leakage) across seeds [42, 43, 44]"
+    },
+    {
+      "id": "uci_breast_cancer",
+      "origin": "real_public_bundled_sklearn",
+      "loader": "sklearn.datasets.load_breast_cancer",
+      "source_url": "https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic",
+      "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
+      "split_protocol": "Cross-domain negative/neutral transfer target on first 13 aligned dimensions"
+    },
+    {
+      "id": "industrial_vibration_plant_abc",
+      "origin": "synthetic_deterministic",
+      "generator": "upi.benchmarks.suite._benchmark_industrial_timeseries",
+      "license": "Apache-2.0",
+      "split_protocol": "Plant A discovery (180 samples) -> Plant B independent replication (180 samples) -> Plant C walk-forward transfer (140 windows)"
+    },
+    {
+      "id": "null_noise_fdr_22cols",
+      "origin": "synthetic_deterministic",
+      "generator": "upi.benchmarks.suite._benchmark_quality_memory_and_drift",
+      "license": "Apache-2.0",
+      "split_protocol": "2 true linear pairs + 20 Gaussian noise cols (231 pairs / 462 Pearson+Spearman tests), BH FDR at alpha=0.05"
+    }
+  ],
+  "ablations": [
+    "baseline_linear_from_scratch",
+    "unvalidated_noise_feature_augmentation",
+    "upi_validated_pattern_transfer"
+  ]
+}

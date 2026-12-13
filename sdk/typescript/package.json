@@ -1,0 +1,12 @@
+{
+  "name": "@upi-engine/client",
+  "version": "0.3.0",
+  "description": "Typed TypeScript/JavaScript SDK client for the Universal Pattern Intelligence (UPI) REST API.",
+  "type": "module",
+  "main": "./upi-client.ts",
+  "types": "./upi-client.ts",
+  "scripts": {
+    "test": "node --experimental-strip-types --test ./upi-client.test.mjs"
+  },
+  "license": "Apache-2.0"
+}

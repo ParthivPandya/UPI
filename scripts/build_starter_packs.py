@@ -33,7 +33,7 @@ def main() -> None:
     ds2 = eng1.ingest(s2, modality=Modality.TIME_SERIES, domain="industrial_vibration", dataset_id="ind-s2")
     for c in cands1:
         eng1.register(c)
-        eng1.evaluate(c, dataset=ds2, seed=42)
+        eng1.evaluate(c, dataset=ds2, is_independent_replication=True, source_id="industrial_val_2", seed=42)
     p1 = eng1.packs.create_pack(
         "industrial.vibration-motifs",
         "Industrial Vibration Motifs & Periodicity",
@@ -77,7 +77,7 @@ def main() -> None:
     ds_tab2 = eng3.ingest(pd.DataFrame({"cpu_load": x2, "latency_ms": 2.0 * x2 + rng.normal(0, 0.2, 80)}), modality=Modality.TABULAR, domain="systems_telemetry", dataset_id="sys-2")
     for c in c_tab:
         eng3.register(c)
-        eng3.evaluate(c, dataset=ds_tab2, seed=42)
+        eng3.evaluate(c, dataset=ds_tab2, is_independent_replication=True, source_id="systems_val_2", seed=42)
     p3 = eng3.packs.create_pack(
         "systems.telemetry-patterns",
         "Systems Telemetry Associations & Regimes",
