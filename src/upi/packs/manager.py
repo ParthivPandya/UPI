@@ -1,4 +1,4 @@
-"""Safe, signed Pattern Pack creation, Ed25519/HMAC verification, dependency resolution, and registry publishing."""
+"""Safe, signed Pattern Pack creation, Ed25519/HMAC verification, TrustedKeyStore, dependency resolution, and anti-rollback."""
 
 from __future__ import annotations
 
@@ -32,8 +32,38 @@ def generate_ed25519_keypair() -> tuple[bytes, bytes]:
     return priv_pem, pub_pem
 
 
+def compute_key_id(public_pem: bytes) -> str:
+    """Compute a deterministic key identifier from an Ed25519 public key PEM."""
+    return f"ed25519-{hashlib.sha256(public_pem).hexdigest()[:16]}"
+
+
+def _parse_semver(ver: str) -> tuple[int, ...]:
+    return tuple(int(p) if p.isdigit() else 0 for p in ver.split("."))
+
+
+class TrustedKeyStore:
+    """Stores trusted publisher public keys indexed by key_id."""
+
+    def __init__(self, initial_keys: dict[str, bytes] | None = None) -> None:
+        self._keys: dict[str, bytes] = dict(initial_keys or {})
+
+    def register_key(self, public_pem: bytes, key_id: str | None = None) -> str:
+        kid = key_id or compute_key_id(public_pem)
+        self._keys[kid] = public_pem
+        return kid
+
+    def get_key(self, key_id: str) -> bytes | None:
+        return self._keys.get(key_id)
+
+    def list_key_ids(self) -> list[str]:
+        return sorted(self._keys.keys())
+
+
 class PatternPackManager:
-    """Creates, signs (HMAC-SHA256 or Ed25519), verifies, publishes, installs, and uninstalls JSON-only Pattern Packs."""
+    """Creates, signs (HMAC-SHA256 or Ed25519), verifies, publishes, installs, updates, and uninstalls JSON-only Pattern Packs."""
+
+    def __init__(self, trusted_keys: TrustedKeyStore | None = None) -> None:
+        self.trusted_keys = trusted_keys or TrustedKeyStore()
 
     def create_pack(
         self,
@@ -47,8 +77,10 @@ class PatternPackManager:
         license_name: str = "Apache-2.0",
         dependencies: list[str] | None = None,
         relationships: list[PatternRelationship] | None = None,
+        benchmark_summary: dict[str, Any] | None = None,
         signing_secret: str | None = None,
         ed25519_private_pem: bytes | None = None,
+        signing_key_id: str | None = None,
     ) -> PatternPack:
         pack = PatternPack(
             pack_id=pack_id,
@@ -60,31 +92,48 @@ class PatternPackManager:
             dependencies=dependencies or [],
             patterns=patterns,
             relationships=relationships or [],
+            benchmark_summary=benchmark_summary or {},
         )
-        pack.content_sha256 = self.compute_digest(pack)
         if ed25519_private_pem is not None:
             key = load_pem_private_key(ed25519_private_pem, password=None)
             if not isinstance(key, Ed25519PrivateKey):
                 raise TypeError("Expected Ed25519 private key.")
-            sig_bytes = key.sign(pack.content_sha256.encode("utf-8"))
+            pub_pem = key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+            pack.signing_key_id = signing_key_id or compute_key_id(pub_pem)
             pack.signature_algorithm = "Ed25519"
+            pack.content_sha256 = self.compute_digest(pack)
+            sig_bytes = key.sign(pack.content_sha256.encode("utf-8"))
             pack.signature = base64.b64encode(sig_bytes).decode("ascii")
         elif signing_secret:
+            pack.signing_key_id = signing_key_id or "hmac-shared"
             pack.signature_algorithm = "HMAC-SHA256"
+            pack.content_sha256 = self.compute_digest(pack)
             pack.signature = hmac.new(
                 signing_secret.encode("utf-8"),
                 pack.content_sha256.encode("utf-8"),
                 hashlib.sha256,
             ).hexdigest()
+        else:
+            pack.content_sha256 = self.compute_digest(pack)
         return pack
 
     @staticmethod
     def compute_digest(pack: PatternPack) -> str:
+        """Canonicalize and hash ALL security-relevant pack fields including author, license, dependencies, and metadata."""
         payload = {
+            "pack_format_version": pack.pack_format_version,
             "pack_id": pack.pack_id,
+            "name": pack.name,
             "version": pack.version,
+            "description": pack.description,
+            "author": pack.author,
+            "license": pack.license,
+            "dependencies": list(pack.dependencies),
             "patterns": [p.model_dump(mode="json") for p in pack.patterns],
             "relationships": [r.model_dump(mode="json") for r in pack.relationships],
+            "benchmark_summary": pack.benchmark_summary,
+            "signing_key_id": pack.signing_key_id,
+            "signature_algorithm": pack.signature_algorithm,
         }
         return canonical_json_hash(payload)
 
@@ -94,24 +143,31 @@ class PatternPackManager:
         *,
         signing_secret: str | None = None,
         ed25519_public_pem: bytes | None = None,
+        trusted_keys: TrustedKeyStore | None = None,
     ) -> tuple[bool, str]:
         expected_digest = self.compute_digest(pack)
-        if pack.content_sha256 and pack.content_sha256 != expected_digest:
-            return False, "Content SHA-256 mismatch (pack tampered or corrupted)."
+        if not pack.content_sha256 or pack.content_sha256 != expected_digest:
+            return False, "Content SHA-256 missing or mismatch (pack or metadata tampered/corrupted)."
         if pack.signature:
             if pack.signature_algorithm == "Ed25519":
-                if ed25519_public_pem is None:
-                    return False, "Pack is Ed25519-signed, but no public key was provided."
-                pub = load_pem_public_key(ed25519_public_pem)
+                pub_pem = ed25519_public_pem
+                if pub_pem is None and pack.signing_key_id:
+                    store = trusted_keys or self.trusted_keys
+                    pub_pem = store.get_key(pack.signing_key_id)
+                if pub_pem is None:
+                    return False, f"Pack is Ed25519-signed (key_id={pack.signing_key_id}), but no trusted public key was provided."
+                pub = load_pem_public_key(pub_pem)
                 if not isinstance(pub, Ed25519PublicKey):
                     return False, "Invalid Ed25519 public key."
+                if pack.signing_key_id and compute_key_id(pub_pem) != pack.signing_key_id:
+                    return False, f"Signing key_id mismatch (expected {compute_key_id(pub_pem)}, got {pack.signing_key_id})."
                 try:
                     pub.verify(base64.b64decode(pack.signature), expected_digest.encode("utf-8"))
                 except (InvalidSignature, ValueError, TypeError, KeyError):
                     return False, "Invalid Ed25519 signature."
-            else:
+            elif pack.signature_algorithm == "HMAC-SHA256":
                 if not signing_secret:
-                    return False, "Pack is signed, but no signing_secret was provided for verification."
+                    return False, "Pack is HMAC-signed, but no signing_secret was provided for verification."
                 expected_sig = hmac.new(
                     signing_secret.encode("utf-8"),
                     expected_digest.encode("utf-8"),
@@ -119,6 +175,8 @@ class PatternPackManager:
                 ).hexdigest()
                 if not hmac.compare_digest(pack.signature, expected_sig):
                     return False, "Invalid HMAC-SHA256 signature."
+            else:
+                return False, f"Unsupported or missing signature_algorithm: {pack.signature_algorithm}"
         return True, "Pack integrity and signature verified."
 
     def export_pack(self, pack: PatternPack, output_path: str | Path) -> Path:
@@ -131,6 +189,27 @@ class PatternPackManager:
         raw = Path(input_path).read_text(encoding="utf-8")
         return PatternPack.model_validate_json(raw)
 
+    @staticmethod
+    def _check_dependencies(pack: PatternPack, storage: StorageBackend) -> None:
+        installed: dict[str, str] = {}
+        for p in storage.list_packs():
+            if p.pack_id not in installed or _parse_semver(p.version) > _parse_semver(installed[p.pack_id]):
+                installed[p.pack_id] = p.version
+        for dep in pack.dependencies:
+            if ">=" in dep:
+                dep_id, min_ver = [x.strip() for x in dep.split(">=", 1)]
+                if dep_id not in installed:
+                    raise ValueError(f"Missing dependency '{dep_id}' (requires >={min_ver}).")
+                if _parse_semver(installed[dep_id]) < _parse_semver(min_ver):
+                    raise ValueError(f"Dependency '{dep_id}' version {installed[dep_id]} < required {min_ver}.")
+            elif "==" in dep:
+                dep_id, req_ver = [x.strip() for x in dep.split("==", 1)]
+                if dep_id not in installed or installed[dep_id] != req_ver:
+                    raise ValueError(f"Dependency '{dep_id}' requires =={req_ver} (found {installed.get(dep_id)}).")
+            else:
+                if dep not in installed:
+                    raise ValueError(f"Missing pack dependency: {dep}")
+
     def install_pack(
         self,
         pack: PatternPack,
@@ -138,18 +217,36 @@ class PatternPackManager:
         *,
         signing_secret: str | None = None,
         ed25519_public_pem: bytes | None = None,
-        require_signature: bool = False,
+        trusted_keys: TrustedKeyStore | None = None,
+        require_signature: bool = True,
+        allow_unsigned_local: bool = False,
+        allow_downgrade: bool = False,
     ) -> int:
-        if require_signature and not pack.signature:
-            raise ValueError("Pack installation rejected: signature required.")
-        ok, msg = self.verify_pack(pack, signing_secret=signing_secret, ed25519_public_pem=ed25519_public_pem)
+        enforce_sig = require_signature and not allow_unsigned_local
+        if enforce_sig and not pack.signature:
+            raise ValueError(
+                "Pack installation rejected: cryptographic signature required "
+                "(pass allow_unsigned_local=True only for trusted local development)."
+            )
+        ok, msg = self.verify_pack(
+            pack,
+            signing_secret=signing_secret,
+            ed25519_public_pem=ed25519_public_pem,
+            trusted_keys=trusted_keys,
+        )
         if not ok:
             raise ValueError(f"Pack verification failed: {msg}")
-        # Check dependencies
-        installed_ids = {p.pack_id for p in storage.list_packs()}
-        missing_deps = [dep for dep in pack.dependencies if dep not in installed_ids]
-        if missing_deps:
-            raise ValueError(f"Missing pack dependencies: {', '.join(missing_deps)}")
+
+        # Anti-rollback check against highest installed semver for this pack_id
+        same_packs = [p for p in storage.list_packs() if p.pack_id == pack.pack_id]
+        if same_packs and not allow_downgrade:
+            latest_installed = max(same_packs, key=lambda p: _parse_semver(p.version))
+            if _parse_semver(pack.version) < _parse_semver(latest_installed.version):
+                raise ValueError(
+                    f"Rollback rejected for '{pack.pack_id}': installed {latest_installed.version} > incoming {pack.version}."
+                )
+
+        self._check_dependencies(pack, storage)
 
         storage.save_pack(pack)
         for pat in pack.patterns:
@@ -157,7 +254,10 @@ class PatternPackManager:
         for rel in pack.relationships:
             storage.add_relationship(rel)
         storage.append_audit_log(
-            "pack_manager", "install_pack", pack.pack_id, {"version": pack.version, "count": len(pack.patterns)}
+            "pack_manager",
+            "install_pack",
+            pack.pack_id,
+            {"version": pack.version, "count": len(pack.patterns), "signed": bool(pack.signature)},
         )
         return len(pack.patterns)
 
@@ -172,9 +272,27 @@ class PatternPackManager:
         storage.append_audit_log("pack_manager", "uninstall_pack", pack_id, {"archived_patterns": archived})
         return archived
 
-    def publish_to_directory(self, pack: PatternPack, registry_dir: str | Path) -> Path:
-        """Publish a verified pack into a local or shared filesystem registry directory."""
-        ok, msg = self.verify_pack(pack) if not pack.signature else (True, "signed")
+    def publish_to_directory(
+        self,
+        pack: PatternPack,
+        registry_dir: str | Path,
+        *,
+        signing_secret: str | None = None,
+        ed25519_public_pem: bytes | None = None,
+        trusted_keys: TrustedKeyStore | None = None,
+        require_signature: bool = True,
+        allow_unsigned_local: bool = False,
+    ) -> Path:
+        """Cryptographically verify and publish a pack into a local or shared filesystem registry directory."""
+        enforce_sig = require_signature and not allow_unsigned_local
+        if enforce_sig and not pack.signature:
+            raise ValueError("Publishing rejected: signature required (or pass allow_unsigned_local=True).")
+        ok, msg = self.verify_pack(
+            pack,
+            signing_secret=signing_secret,
+            ed25519_public_pem=ed25519_public_pem,
+            trusted_keys=trusted_keys,
+        )
         if not ok:
             raise ValueError(f"Cannot publish invalid pack: {msg}")
         dest = Path(registry_dir) / f"{pack.pack_id}@{pack.version}.upipack.json"
@@ -197,6 +315,7 @@ class PatternPackManager:
                         "version": pack.version,
                         "pattern_count": len(pack.patterns),
                         "signed": bool(pack.signature),
+                        "signing_key_id": pack.signing_key_id,
                         "path": str(f),
                     }
                 )
@@ -208,19 +327,31 @@ class PatternPackManager:
         registry_dir: str | Path,
         storage: StorageBackend,
         *,
+        signing_secret: str | None = None,
         ed25519_public_pem: bytes | None = None,
+        trusted_keys: TrustedKeyStore | None = None,
+        require_signature: bool = True,
+        allow_unsigned_local: bool = False,
     ) -> tuple[bool, str]:
-        """Update an installed pack from a registry directory if a newer version is available."""
+        """Update an installed pack from a registry directory if a newer verified version is available."""
         installed = storage.get_pack(pack_id)
         candidates = [c for c in self.search_directory(registry_dir, pack_id) if c["pack_id"] == pack_id]
         if not candidates:
             return False, f"No pack named '{pack_id}' found in {registry_dir}."
-        candidates.sort(key=lambda c: tuple(int(x) if x.isdigit() else 0 for x in c["version"].split(".")), reverse=True)
+        candidates.sort(key=lambda c: _parse_semver(c["version"]), reverse=True)
         latest_meta = candidates[0]
-        if installed and installed.version == latest_meta["version"]:
+        if installed and _parse_semver(latest_meta["version"]) <= _parse_semver(installed.version):
             return False, f"Pack '{pack_id}' is already at latest version {installed.version}."
         latest_pack = self.load_pack(latest_meta["path"])
-        cnt = self.install_pack(latest_pack, storage, ed25519_public_pem=ed25519_public_pem)
+        cnt = self.install_pack(
+            latest_pack,
+            storage,
+            signing_secret=signing_secret,
+            ed25519_public_pem=ed25519_public_pem,
+            trusted_keys=trusted_keys,
+            require_signature=require_signature,
+            allow_unsigned_local=allow_unsigned_local,
+        )
         return True, f"Updated '{pack_id}' to v{latest_pack.version} ({cnt} patterns)."
 
 

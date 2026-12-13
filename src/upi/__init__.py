@@ -9,6 +9,7 @@ from upi.core.models import (
     EvaluationRecord,
     EvaluationState,
     EvidenceBundle,
+    EvidenceClassification,
     LifecycleSpec,
     Modality,
     OutcomeSpec,
@@ -26,7 +27,7 @@ from upi.core.models import (
 )
 from upi.sdk.engine import PatternEngine
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ApplicabilityProfile",
@@ -37,6 +38,7 @@ __all__ = [
     "EvaluationRecord",
     "EvaluationState",
     "EvidenceBundle",
+    "EvidenceClassification",
     "LifecycleSpec",
     "Modality",
     "OutcomeSpec",

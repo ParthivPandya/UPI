@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
@@ -28,6 +28,7 @@ from upi.dna.models import DNAComparisonResult, PatternDNA
 from upi.drift.monitor import DriftMonitor, DriftReport
 from upi.evolution.engine import PatternEvolutionEngine
 from upi.explanation.engine import PatternExplanation, PatternExplanationEngine
+from upi.explanation.scorecard import PatternScorecard, build_scorecard
 from upi.ingestion.engine import DatasetBundle, UniversalIngestionEngine
 from upi.matching.engine import HybridMatchingEngine, MatchResult
 from upi.matching.scanner import OccurrenceScanner
@@ -127,17 +128,59 @@ class PatternEngine:
         candidate: DiscoveryCandidate | PatternDefinition,
         *,
         dataset: DatasetBundle | None = None,
+        is_independent_replication: bool | None = None,
+        shared_sample_overlap_ratio: float = 0.0,
+        cohort_id: str = "",
+        group_column: str | None = None,
+        correction_method: str = "benjamini_hochberg",
+        hypothesis_count: int | None = None,
         seed: int = 42,
     ) -> EvaluationRecord:
         pattern = candidate.pattern if isinstance(candidate, DiscoveryCandidate) else candidate
         evidences = self.storage.list_evidence(pattern.pattern_id)
         if isinstance(candidate, DiscoveryCandidate) and candidate.initial_evidence is not None:
             evidences = [candidate.initial_evidence] + evidences
-        record = self.validation.evaluate(pattern, dataset=dataset, existing_evidence=evidences, seed=seed)
+        record = self.validation.evaluate(
+            pattern,
+            dataset=dataset,
+            existing_evidence=evidences,
+            is_independent_replication=is_independent_replication,
+            shared_sample_overlap_ratio=shared_sample_overlap_ratio,
+            cohort_id=cohort_id,
+            group_column=group_column,
+            correction_method=correction_method,
+            hypothesis_count=hypothesis_count,
+            seed=seed,
+        )
+        if dataset is not None and record.is_eligible:
+            pattern.evidence.dataset_refs = sorted(set(pattern.evidence.dataset_refs + [dataset.dataset_id]))
+            if dataset.dataset_hash:
+                pattern.evidence.dataset_hashes = sorted(
+                    set(pattern.evidence.dataset_hashes + [dataset.dataset_hash])
+                )
         if self.storage.get_pattern(pattern.pattern_id) is not None:
             self.storage.add_evaluation(record)
             self.storage.save_pattern(pattern, operation="evaluate", rationale="Updated lifecycle after evaluation")
         return record
+
+    def evaluate_batch(
+        self,
+        candidates: list[DiscoveryCandidate | PatternDefinition],
+        *,
+        dataset: DatasetBundle | None = None,
+        correction_method: str = "benjamini_hochberg",
+        alpha: float = 0.05,
+        seed: int = 42,
+    ) -> list[EvaluationRecord]:
+        patterns = [c.pattern if isinstance(c, DiscoveryCandidate) else c for c in candidates]
+        records = self.validation.evaluate_batch(
+            patterns, dataset=dataset, correction_method=correction_method, alpha=alpha, seed=seed
+        )
+        for pat, rec in zip(patterns, records):
+            if self.storage.get_pattern(pat.pattern_id) is not None:
+                self.storage.add_evaluation(rec)
+                self.storage.save_pattern(pat, operation="evaluate", rationale="Batch FDR evaluation")
+        return records
 
     # --- Engine 5: Registry ---
     def register(
@@ -191,31 +234,38 @@ class PatternEngine:
         input_data: PatternDefinition | dict[str, Any] | str,
         *,
         matching: str = "hybrid",
-        domain: str = "general",
+        domain: str | None = None,
+        modality: Modality | str | None = None,
         top_k: int = 10,
+        candidate_limit: int = 2000,
     ) -> list[MatchResult]:
-        all_patterns = self.storage.list_patterns(limit=500)
-        if isinstance(input_data, PatternDefinition):
-            return self.matching.search(input_data, all_patterns, strategy=matching, top_k=top_k)
-        if isinstance(input_data, dict):
-            return self.matching.match_observation(input_data, all_patterns, domain=domain)[:top_k]
+        mod_str = modality.value if isinstance(modality, Modality) else modality
         if isinstance(input_data, str):
-            # Text/name query fallback + hybrid DNA if pattern_id
             by_id = self.storage.get_pattern(input_data)
             if by_id is not None:
-                return self.matching.search(by_id, all_patterns, strategy=matching, top_k=top_k)
-            found = self.storage.list_patterns(query=input_data, limit=top_k)
+                cands = self.storage.list_patterns(domain=domain, modality=mod_str, limit=candidate_limit)
+                return self.matching.search(by_id, cands, strategy=matching, top_k=top_k)
+            if hasattr(self.storage, "search_patterns_ranked"):
+                ranked = self.storage.search_patterns_ranked(input_data, domain=domain, modality=mod_str, limit=top_k)
+            else:
+                pats = self.storage.list_patterns(domain=domain, modality=mod_str, query=input_data, limit=top_k)
+                ranked = [(p, 0.5) for p in pats]
             return [
                 MatchResult(
                     pattern=p,
-                    strategy="text_query",
-                    score=1.0,
+                    strategy="lexical_ranked",
+                    score=sc,
                     classification="similar",
                     applicable=False,
-                    reasons=[f"Matched text query '{input_data}'."],
+                    reasons=[f"Matched lexical query '{input_data}' (relevance={sc:.4f})."],
                 )
-                for p in found
+                for p, sc in ranked
             ]
+        all_patterns = self.storage.list_patterns(domain=domain, modality=mod_str, limit=candidate_limit)
+        if isinstance(input_data, PatternDefinition):
+            return self.matching.search(input_data, all_patterns, strategy=matching, top_k=top_k)
+        if isinstance(input_data, dict):
+            return self.matching.match_observation(input_data, all_patterns, domain=domain or "general")[:top_k]
         raise TypeError(f"Unsupported search input type: {type(input_data).__name__}")
 
     def evaluate_applicability(
@@ -304,14 +354,27 @@ class PatternEngine:
         y_target: np.ndarray,
         *,
         target_domain: str = "target",
+        task_type: Literal["auto", "classification", "regression"] = "auto",
+        feature_indices: list[int] | None = None,
+        groups: np.ndarray | None = None,
         pattern_feature_fn: Any = None,
+        n_splits: int = 5,
         seed: int = 42,
     ) -> TransferExperimentReport:
         pat = self.storage.get_pattern(pattern_id)
         if not pat:
             raise KeyError(f"Pattern not found: {pattern_id}")
         return self.transfer.evaluate_transfer(
-            pat, X_target, y_target, target_domain=target_domain, pattern_feature_fn=pattern_feature_fn, seed=seed
+            pat,
+            X_target,
+            y_target,
+            target_domain=target_domain,
+            task_type=task_type,
+            feature_indices=feature_indices,
+            groups=groups,
+            pattern_feature_fn=pattern_feature_fn,
+            n_splits=n_splits,
+            seed=seed,
         )
 
     def explain(self, pattern_id: str) -> PatternExplanation:
@@ -321,6 +384,17 @@ class PatternEngine:
         evs = self.storage.list_evidence(pattern_id)
         evals = self.storage.list_evaluations(pattern_id)
         return self.explanation.explain_pattern(pat, evidences=evs, latest_eval=evals[-1] if evals else None)
+
+    def scorecard(self, pattern_id: str) -> PatternScorecard:
+        """Build a transparent quality, replication, and negative-evidence scorecard for a pattern."""
+        pat = self.storage.get_pattern(pattern_id)
+        if not pat:
+            raise KeyError(f"Pattern not found: {pattern_id}")
+        return build_scorecard(
+            pat,
+            self.storage.list_evidence(pattern_id),
+            self.storage.list_evaluations(pattern_id),
+        )
 
     def check_input_drift(self, reference: np.ndarray, current: np.ndarray) -> DriftReport:
         return self.drift.detect_input_drift(reference, current)
@@ -334,6 +408,7 @@ class PatternEngine:
         *,
         pattern_ids: list[str] | None = None,
         signing_secret: str | None = None,
+        ed25519_private_pem: bytes | None = None,
     ) -> PatternPack:
         pats = (
             [self.storage.get_pattern(pid) for pid in pattern_ids]
@@ -341,13 +416,34 @@ class PatternEngine:
             else self.storage.list_patterns(limit=500)
         )
         valid_pats = [p for p in pats if p is not None]
-        pack = self.packs.create_pack(pack_id, name, valid_pats, signing_secret=signing_secret)
+        pack = self.packs.create_pack(
+            pack_id,
+            name,
+            valid_pats,
+            signing_secret=signing_secret,
+            ed25519_private_pem=ed25519_private_pem,
+        )
         self.packs.export_pack(pack, output_path)
         return pack
 
-    def install_pack(self, pack_path: str | Path, *, signing_secret: str | None = None) -> int:
+    def install_pack(
+        self,
+        pack_path: str | Path,
+        *,
+        signing_secret: str | None = None,
+        ed25519_public_pem: bytes | None = None,
+        require_signature: bool = True,
+        allow_unsigned_local: bool = False,
+    ) -> int:
         pack = self.packs.load_pack(pack_path)
-        return self.packs.install_pack(pack, self.storage, signing_secret=signing_secret)
+        return self.packs.install_pack(
+            pack,
+            self.storage,
+            signing_secret=signing_secret,
+            ed25519_public_pem=ed25519_public_pem,
+            require_signature=require_signature,
+            allow_unsigned_local=allow_unsigned_local,
+        )
 
     def export_json_ld(self, pattern_id: str) -> dict[str, Any]:
         pat = self.storage.get_pattern(pattern_id)

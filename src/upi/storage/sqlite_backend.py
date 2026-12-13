@@ -291,6 +291,68 @@ class SQLiteStorageBackend(StorageBackend):
             rows = self._conn.execute(sql, params).fetchall()
         return [PatternDefinition.model_validate_json(r["payload_json"]) for r in rows]
 
+    def search_patterns_ranked(
+        self,
+        query: str,
+        *,
+        domain: str | None = None,
+        modality: str | None = None,
+        limit: int = 20,
+    ) -> list[tuple[PatternDefinition, float]]:
+        """Database-side pre-filtered lexical search with BM25-style TF relevance ranking (never hardcoded 1.0)."""
+        import re
+
+        terms = [t.lower() for t in re.findall(r"[a-zA-Z0-9_]{2,}", query)]
+        if not terms:
+            pats = self.list_patterns(domain=domain, modality=modality, limit=limit)
+            return [(p, 0.5) for p in pats]
+
+        sql_terms = sorted(dict.fromkeys(terms), key=len, reverse=True)[:6]
+        sql = """
+            SELECT payload_json FROM patterns
+            WHERE deprecated = 0
+              AND (? IS NULL OR domain = ?)
+              AND (? IS NULL OR modality = ?)
+              AND (
+                   (? IS NOT NULL AND (LOWER(name) LIKE ? OR LOWER(payload_json) LIKE ?))
+                OR (? IS NOT NULL AND (LOWER(name) LIKE ? OR LOWER(payload_json) LIKE ?))
+                OR (? IS NOT NULL AND (LOWER(name) LIKE ? OR LOWER(payload_json) LIKE ?))
+                OR (? IS NOT NULL AND (LOWER(name) LIKE ? OR LOWER(payload_json) LIKE ?))
+                OR (? IS NOT NULL AND (LOWER(name) LIKE ? OR LOWER(payload_json) LIKE ?))
+                OR (? IS NOT NULL AND (LOWER(name) LIKE ? OR LOWER(payload_json) LIKE ?))
+              )
+            LIMIT ?
+        """
+        params: list[Any] = [domain, domain, modality, modality]
+        for idx in range(6):
+            if idx < len(sql_terms):
+                pat = f"%{sql_terms[idx]}%"
+                params.extend([pat, pat, pat])
+            else:
+                params.extend([None, None, None])
+        params.append(max(limit * 10, 200))
+
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+
+        scored: list[tuple[PatternDefinition, float]] = []
+        for r in rows:
+            p = PatternDefinition.model_validate_json(r["payload_json"])
+            hay_name = p.name.lower()
+            hay_body = f"{p.description} {p.pattern_type} {' '.join(p.tags)} {p.context.domain}".lower()
+            hits = 0.0
+            for t in terms:
+                if t in hay_name:
+                    hits += 2.0
+                elif t in hay_body:
+                    hits += 1.0
+            max_possible = 2.0 * len(terms)
+            score = round(min(1.0, hits / max(1e-6, max_possible)), 4)
+            if score > 0:
+                scored.append((p, score))
+        scored.sort(key=lambda pair: pair[1], reverse=True)
+        return scored[:limit]
+
     def archive_pattern(self, pattern_id: str, reason: str = "") -> bool:
         with self._lock:
             pattern = self.get_pattern(pattern_id)

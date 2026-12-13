@@ -10,7 +10,7 @@
   "patterns": [
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-3E2D6B237207",
+      "pattern_id": "UPI-NOVEL-CF21C70EE487",
       "name": "Multivariate anomaly signature (4 instances)",
       "description": "Outlier regime identified by IsolationForest.",
       "pattern_family": "statistical",
@@ -18,8 +18,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-12T19:04:07.313688Z",
-      "updated_at": "2026-12-12T19:04:07.313699Z",
+      "created_at": "2026-12-13T06:36:30.046240Z",
+      "updated_at": "2026-12-13T06:36:30.046244Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -62,7 +62,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-CBCFC76C6D07"
+        "detector_id": "UPI-DET-899829905E4E"
       },
       "outcomes": {
         "observed_outcome": null,
@@ -73,7 +73,8 @@
         "uncertainty": null,
         "outcome_distribution": {},
         "associated_conditions": {},
-        "is_causal_claim": false
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
       },
       "evidence": {
         "positive_count": 0,
@@ -82,7 +83,12 @@
         "contradictory_count": 0,
         "independent_replications": 0,
         "dataset_refs": [
-          "sys-1"
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
         ],
         "sample_count": 0,
         "statistical_assessments": {},
@@ -114,7 +120,7 @@
         "uncertainty": 0.0044,
         "provenance_quality": 1.0,
         "calculation_notes": {
-          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
           "replication_strength": "min(1.0, 2 unique datasets / 3)",
           "sample_coverage": "min(1.0, 80 samples / 100)",
           "uncertainty": "1 - |effect_size|",
@@ -123,7 +129,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-ANOM-20A37C11AEE4",
+        "pattern_id": "UPI-ANOM-349C870EB59D",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -206,7 +212,7 @@
         "outcome": {
           "version": "1.0.0",
           "present": false,
-          "fingerprint": "17b7978e0063e094a20876e637481c2908365227d9ba473c08a479fa3980f484",
+          "fingerprint": "199df71853a8b54a6320496b79300c44191aba3340c0332b054eadcc96a9795a",
           "tokens": [],
           "numeric_vector": [],
           "metadata": {
@@ -231,12 +237,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-ANOM-20A37C11AEE4"
+        "previous_candidate_id": "UPI-ANOM-349C870EB59D"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-CDD4EE4D7D51",
+      "pattern_id": "UPI-NOVEL-BDD28393A652",
       "name": "Statistical regime cluster #2",
       "description": "Dense multivariate regime covering 40/80 observations.",
       "pattern_family": "statistical",
@@ -244,8 +250,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-12T19:04:06.824602Z",
-      "updated_at": "2026-12-12T19:04:06.824605Z",
+      "created_at": "2026-12-13T06:36:29.684152Z",
+      "updated_at": "2026-12-13T06:36:29.684154Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -290,7 +296,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-CBCFC76C6D07"
+        "detector_id": "UPI-DET-899829905E4E"
       },
       "outcomes": {
         "observed_outcome": "regime_2",
@@ -301,7 +307,8 @@
         "uncertainty": null,
         "outcome_distribution": {},
         "associated_conditions": {},
-        "is_causal_claim": false
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
       },
       "evidence": {
         "positive_count": 0,
@@ -310,7 +317,12 @@
         "contradictory_count": 0,
         "independent_replications": 0,
         "dataset_refs": [
-          "sys-1"
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
         ],
         "sample_count": 0,
         "statistical_assessments": {},
@@ -342,7 +354,7 @@
         "uncertainty": 0.0044,
         "provenance_quality": 1.0,
         "calculation_notes": {
-          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
           "replication_strength": "min(1.0, 2 unique datasets / 3)",
           "sample_coverage": "min(1.0, 80 samples / 100)",
           "uncertainty": "1 - |effect_size|",
@@ -351,7 +363,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-CLST-D37EF07FC3DA",
+        "pattern_id": "UPI-CLST-044EAF73C120",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -436,7 +448,7 @@
         "outcome": {
           "version": "1.0.0",
           "present": true,
-          "fingerprint": "563cd5417d3a328ae9f5cc4aed9b374ab7a10aebea94b22aae5bd0ebb58a46b4",
+          "fingerprint": "a85e02ea93cfd5005838ed9bf741246060a2e3a140c62860176f784ae87fd271",
           "tokens": [
             "observed:regime_2"
           ],
@@ -464,12 +476,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-CLST-D37EF07FC3DA"
+        "previous_candidate_id": "UPI-CLST-044EAF73C120"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-F877A0B5BB8E",
+      "pattern_id": "UPI-NOVEL-7D2D560EFEA4",
       "name": "Statistical regime cluster #1",
       "description": "Dense multivariate regime covering 15/80 observations.",
       "pattern_family": "statistical",
@@ -477,8 +489,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-12T19:04:06.824017Z",
-      "updated_at": "2026-12-12T19:04:06.824020Z",
+      "created_at": "2026-12-13T06:36:29.683625Z",
+      "updated_at": "2026-12-13T06:36:29.683627Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -523,7 +535,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-CBCFC76C6D07"
+        "detector_id": "UPI-DET-899829905E4E"
       },
       "outcomes": {
         "observed_outcome": "regime_1",
@@ -534,7 +546,8 @@
         "uncertainty": null,
         "outcome_distribution": {},
         "associated_conditions": {},
-        "is_causal_claim": false
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
       },
       "evidence": {
         "positive_count": 0,
@@ -543,7 +556,12 @@
         "contradictory_count": 0,
         "independent_replications": 0,
         "dataset_refs": [
-          "sys-1"
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
         ],
         "sample_count": 0,
         "statistical_assessments": {},
@@ -575,7 +593,7 @@
         "uncertainty": 0.0044,
         "provenance_quality": 1.0,
         "calculation_notes": {
-          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
           "replication_strength": "min(1.0, 2 unique datasets / 3)",
           "sample_coverage": "min(1.0, 80 samples / 100)",
           "uncertainty": "1 - |effect_size|",
@@ -584,7 +602,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-CLST-EEDFCCD03AAB",
+        "pattern_id": "UPI-CLST-1A52FA6EC79E",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -669,7 +687,7 @@
         "outcome": {
           "version": "1.0.0",
           "present": true,
-          "fingerprint": "95b92651c4795c86235c94767910c98ec4993a9031979c77e0e4678228969c7a",
+          "fingerprint": "a6a6036ce8c27b23ef573033d9e2cfdf35de9e96894171a0dd7554af9f417d11",
           "tokens": [
             "observed:regime_1"
           ],
@@ -697,12 +715,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-CLST-EEDFCCD03AAB"
+        "previous_candidate_id": "UPI-CLST-1A52FA6EC79E"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-C05AC9F896DA",
+      "pattern_id": "UPI-NOVEL-DEAB6EE5D66E",
       "name": "Statistical regime cluster #0",
       "description": "Dense multivariate regime covering 25/80 observations.",
       "pattern_family": "statistical",
@@ -710,8 +728,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-12T19:04:06.823054Z",
-      "updated_at": "2026-12-12T19:04:06.823065Z",
+      "created_at": "2026-12-13T06:36:29.683083Z",
+      "updated_at": "2026-12-13T06:36:29.683087Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -756,7 +774,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-CBCFC76C6D07"
+        "detector_id": "UPI-DET-899829905E4E"
       },
       "outcomes": {
         "observed_outcome": "regime_0",
@@ -767,7 +785,8 @@
         "uncertainty": null,
         "outcome_distribution": {},
         "associated_conditions": {},
-        "is_causal_claim": false
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
       },
       "evidence": {
         "positive_count": 0,
@@ -776,7 +795,12 @@
         "contradictory_count": 0,
         "independent_replications": 0,
         "dataset_refs": [
-          "sys-1"
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
         ],
         "sample_count": 0,
         "statistical_assessments": {},
@@ -808,7 +832,7 @@
         "uncertainty": 0.0044,
         "provenance_quality": 1.0,
         "calculation_notes": {
-          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
           "replication_strength": "min(1.0, 2 unique datasets / 3)",
           "sample_coverage": "min(1.0, 80 samples / 100)",
           "uncertainty": "1 - |effect_size|",
@@ -817,7 +841,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-CLST-254CFD5C5CF9",
+        "pattern_id": "UPI-CLST-DD9C569249E4",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -902,7 +926,7 @@
         "outcome": {
           "version": "1.0.0",
           "present": true,
-          "fingerprint": "f881fbcdd4663fe8611fc8c7bed30a98b4a8764cbb856bd4f6e804850dddcecc",
+          "fingerprint": "080634953212d1d032dd6a1ae77f51635f79c89ac0927bf277b3abef39e64d92",
           "tokens": [
             "observed:regime_0"
           ],
@@ -930,21 +954,21 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-CLST-254CFD5C5CF9"
+        "previous_candidate_id": "UPI-CLST-DD9C569249E4"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-3A55C4D45B34",
+      "pattern_id": "UPI-NOVEL-9C891AAC2179",
       "name": "Positive association: cpu_load <-> latency_ms",
-      "description": "Statistical positive association between 'cpu_load' and 'latency_ms' (r=0.995, p=1.28e-79).",
+      "description": "Statistical positive pearson association between 'cpu_load' and 'latency_ms' (r=0.995, raw_p=1.28e-79, adj_p=0.00e+00, m=1).",
       "pattern_family": "statistical",
       "pattern_type": "bivariate_association",
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-12T19:04:03.234693Z",
-      "updated_at": "2026-12-12T19:04:03.234699Z",
+      "created_at": "2026-12-13T06:36:26.651243Z",
+      "updated_at": "2026-12-13T06:36:26.651247Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -992,6 +1016,7 @@
       "representations": {
         "symbolic": {
           "type": "correlation",
+          "metric": "pearson",
           "features": [
             "cpu_load",
             "latency_ms"
@@ -1001,14 +1026,16 @@
         "numerical_features": {
           "pearson_r": 0.9949426288076004,
           "spearman_rho": 0.9913736521331458,
-          "p_value": 1.2793868380800944e-79
+          "raw_p_value": 1.2793868380800944e-79,
+          "adjusted_p_value": 0.0,
+          "p_value": 0.0
         },
         "temporal": null,
         "graph": null,
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-CBCFC76C6D07"
+        "detector_id": "UPI-DET-899829905E4E"
       },
       "outcomes": {
         "observed_outcome": "positive_covarying",
@@ -1019,7 +1046,8 @@
         "uncertainty": 0.05,
         "outcome_distribution": {},
         "associated_conditions": {},
-        "is_causal_claim": false
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
       },
       "evidence": {
         "positive_count": 0,
@@ -1028,10 +1056,21 @@
         "contradictory_count": 0,
         "independent_replications": 0,
         "dataset_refs": [
-          "sys-1"
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
         ],
         "sample_count": 0,
-        "statistical_assessments": {},
+        "statistical_assessments": {
+          "raw_p_value": 1.2793868380800944e-79,
+          "adjusted_p_value": 0.0,
+          "correction_method": "benjamini_hochberg",
+          "hypothesis_count": 1,
+          "fdr_accepted": true
+        },
         "validation_methodology": "unvalidated",
         "source_provenance": [],
         "known_limitations": []
@@ -1060,7 +1099,7 @@
         "uncertainty": 0.0044,
         "provenance_quality": 1.0,
         "calculation_notes": {
-          "statistical_confidence": "1 - p_value (p=0.004975)",
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
           "replication_strength": "min(1.0, 2 unique datasets / 3)",
           "sample_coverage": "min(1.0, 80 samples / 100)",
           "uncertainty": "1 - |effect_size|",
@@ -1069,12 +1108,12 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-STAT-B30058FCF786",
+        "pattern_id": "UPI-STAT-66DD4F156BB1",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
           "present": true,
-          "fingerprint": "4ed58d92203056d19e624388712aa600306bdee299aba22437cc735978d5c28d",
+          "fingerprint": "d7517acd91a892508fcee7a0a257e4aff593f8783a9f29bfbea92a4a201f6082",
           "tokens": [
             "corr(cpu_load, latency_ms) = 0.995",
             "cpu_load",
@@ -1113,21 +1152,27 @@
         "statistical": {
           "version": "1.0.0",
           "present": true,
-          "fingerprint": "96c8f4b281fc2270a7ca59c187b594bfcb0d977f3ed7948247e886fe9d9e3bc1",
+          "fingerprint": "739a0d95b755f8f67aa67e2a12202c04412e2a6869d101306190de2ddb319d29",
           "tokens": [
+            "stat:adjusted_p_value",
             "stat:p_value",
             "stat:pearson_r",
+            "stat:raw_p_value",
             "stat:spearman_rho"
           ],
           "numeric_vector": [
-            1.2793868380800944e-79,
+            0.0,
+            0.0,
             0.9949426288076004,
+            1.2793868380800944e-79,
             0.9913736521331458
           ],
           "metadata": {
             "feature_names": [
+              "adjusted_p_value",
               "p_value",
               "pearson_r",
+              "raw_p_value",
               "spearman_rho"
             ]
           }
@@ -1160,7 +1205,7 @@
         "outcome": {
           "version": "1.0.0",
           "present": true,
-          "fingerprint": "982058e9acce8d3d179839857b7d6f187051c41485059c43488a216830c17796",
+          "fingerprint": "0d91e7ad80433c1da466f31ab2bcce2194296510ad032f87b289bf5307b6354e",
           "tokens": [
             "observed:positive_covarying"
           ],
@@ -1188,14 +1233,17 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-STAT-B30058FCF786"
+        "previous_candidate_id": "UPI-STAT-66DD4F156BB1"
       }
     }
   ],
   "relationships": [],
   "benchmark_summary": {},
-  "content_sha256": "f5ea831c2a84923a98483d79ed08423c58624dbd2e5d52a828a15c39a35c45f2",
-  "signature": "OrQuihZj6RfeNyCT8mD/iohCqoWgYZ5XlMf7EDfH3WkD+2EwEKk7Sw8itp13XrirJBaE3L9PXISSB60ewe03DA==",
+  "reviews": [],
+  "download_count": 0,
+  "content_sha256": "d528f5fd4a8b1b45081eb1f2374fbadd99f494710e21b76f49c7a7abe74f4594",
+  "signing_key_id": "ed25519-edc67b73e690b218",
+  "signature": "3vk9y3e3vAxOZwtQfOn/GrBbizjH73ktAoeRbMY8SW3pMgMBQCwaYmYKffRh95OCwOTCaXJYI3b2m8TVgvVPBQ==",
   "signature_algorithm": "Ed25519",
-  "created_at": "2026-12-12T19:04:09.703278Z"
+  "created_at": "2026-12-13T06:36:30.889896Z"
 }

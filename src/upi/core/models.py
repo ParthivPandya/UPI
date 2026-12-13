@@ -103,6 +103,13 @@ class EvidencePolarity(str, Enum):
     CONTRADICTORY = "contradictory"
 
 
+class EvidenceClassification(str, Enum):
+    OBSERVATIONAL_ASSOCIATION = "observational_association"
+    PREDICTIVE_RELATIONSHIP = "predictive_relationship"
+    CAUSAL_HYPOTHESIS = "causal_hypothesis"
+    EXPERIMENTALLY_SUPPORTED_CAUSAL = "experimentally_supported_causal"
+
+
 class StructureSpec(BaseModel):
     """Abstract structural specification of a pattern."""
 
@@ -145,7 +152,7 @@ class RepresentationBundle(BaseModel):
 
 
 class OutcomeSpec(BaseModel):
-    """Observed and expected outcomes with explicit uncertainty."""
+    """Observed and expected outcomes with explicit uncertainty and evidence classification."""
 
     observed_outcome: Any = None
     expected_outcome: Any = None
@@ -156,6 +163,7 @@ class OutcomeSpec(BaseModel):
     outcome_distribution: dict[str, float] = Field(default_factory=dict)
     associated_conditions: dict[str, Any] = Field(default_factory=dict)
     is_causal_claim: bool = False  # Correlation != causation guard
+    evidence_classification: EvidenceClassification = EvidenceClassification.OBSERVATIONAL_ASSOCIATION
 
 
 class EvidenceSummary(BaseModel):
@@ -167,6 +175,7 @@ class EvidenceSummary(BaseModel):
     contradictory_count: int = 0
     independent_replications: int = 0
     dataset_refs: list[str] = Field(default_factory=list)
+    dataset_hashes: list[str] = Field(default_factory=list)
     sample_count: int = 0
     statistical_assessments: dict[str, Any] = Field(default_factory=dict)
     validation_methodology: str = "unvalidated"
@@ -269,15 +278,26 @@ class EvidenceBundle(BaseModel):
     dataset_hash: str = ""
     split_name: str = "validation"
     is_independent_replication: bool = False
+    cohort_id: str = ""
+    collection_period: str = ""
+    independence_justification: str = ""
+    shared_sample_overlap_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    evaluation_conditions: dict[str, Any] = Field(default_factory=dict)
     sample_count: int = Field(ge=0)
     positive_matches: int = Field(default=0, ge=0)
     negative_matches: int = Field(default=0, ge=0)
     effect_size: float | None = None
     p_value: float | None = Field(default=None, ge=0.0, le=1.0)
+    raw_p_value: float | None = Field(default=None, ge=0.0, le=1.0)
+    adjusted_p_value: float | None = Field(default=None, ge=0.0, le=1.0)
+    correction_method: str | None = None
+    hypothesis_count: int = 1
+    fdr_accepted: bool | None = None
     ci_lower: float | None = None
     ci_upper: float | None = None
     notes: str = ""
     methodology: str = "empirical_evaluation"
+    evidence_classification: EvidenceClassification = EvidenceClassification.OBSERVATIONAL_ASSOCIATION
     created_at: datetime = Field(default_factory=utc_now)
     provenance: dict[str, Any] = Field(default_factory=dict)
 
@@ -387,6 +407,7 @@ class PatternPack(BaseModel):
     reviews: list[PatternReview] = Field(default_factory=list)
     download_count: int = 0
     content_sha256: str = ""
+    signing_key_id: str | None = None
     signature: str | None = None
     signature_algorithm: str | None = None
     created_at: datetime = Field(default_factory=utc_now)

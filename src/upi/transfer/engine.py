@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field
 from scipy import stats
 from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.model_selection import KFold, StratifiedKFold
+from sklearn.metrics import average_precision_score, brier_score_loss
+from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 
 from upi.core.models import PatternDefinition
@@ -40,17 +41,23 @@ class TransferExperimentReport(BaseModel):
     pattern_assisted_mean: float
     pattern_assisted_std: float
     performance_delta: float
+    delta_ci_lower: float | None = None
+    delta_ci_upper: float | None = None
     p_value: float
+    significance_test: str = "nadeau_bengio_corrected_t"
+    extra_metrics: dict[str, float] = Field(default_factory=dict)
     verdict: str  # positive_transfer | neutral | negative_transfer
     negative_transfer_detected: bool
     explanation: str
+    limitations: list[str] = Field(default_factory=list)
     reproducibility_seed: int = 42
 
 
 class TransferabilityEngine:
     """
     Evaluates whether patterns discovered in one domain help another domain
-    using controlled baseline comparisons and explicit negative-transfer detection.
+    using controlled baseline comparisons, explicit task typing, Nadeau-Bengio
+    fold-corrected t-tests, and negative-transfer detection.
     """
 
     def assess_compatibility(
@@ -97,6 +104,9 @@ class TransferabilityEngine:
         y_target: np.ndarray,
         *,
         target_domain: str = "target",
+        task_type: Literal["auto", "classification", "regression"] = "auto",
+        feature_indices: list[int] | None = None,
+        groups: np.ndarray | None = None,
         pattern_feature_fn: Any = None,
         n_splits: int = 5,
         seed: int = 42,
@@ -105,32 +115,55 @@ class TransferabilityEngine:
         Run a controlled k-fold experiment:
           - Baseline: model trained from scratch on X_target
           - Assisted: model trained on X_target + pattern-derived signal
-        Detects positive transfer, neutral, or negative transfer.
+        Uses Nadeau-Bengio corrected resampled t-test for overlapping CV folds.
         """
         X = np.asarray(X_target, dtype=float)
         y = np.asarray(y_target)
-        unique_y = np.unique(y)
-        is_clf = len(unique_y) <= 10 and np.all(np.equal(np.mod(unique_y, 1), 0))
+        limitations: list[str] = []
 
-        # Construct pattern-derived feature(s)
-        if pattern_feature_fn is not None:
-            pat_feat = np.asarray(pattern_feature_fn(X, pattern), dtype=float).reshape(len(X), -1)
+        if task_type == "classification":
+            is_clf = True
+        elif task_type == "regression":
+            is_clf = False
         else:
-            pat_feat = self._default_pattern_feature(X, pattern)
+            unique_y = np.unique(y)
+            is_clf = len(unique_y) <= 10 and np.all(np.equal(np.mod(unique_y, 1), 0))
+            limitations.append("task_type='auto' inferred; pass explicit task_type for integer-valued regression.")
+
+        X_mapped = X[:, feature_indices] if feature_indices else X
+        if pattern_feature_fn is not None:
+            pat_feat = np.asarray(pattern_feature_fn(X_mapped, pattern), dtype=float).reshape(len(X), -1)
+        else:
+            pat_feat = self._default_pattern_feature(X_mapped, pattern)
 
         X_aug = np.hstack([X, pat_feat])
 
-        if is_clf:
-            cv = StratifiedKFold(n_splits=min(n_splits, max(2, len(y) // 4)), shuffle=True, random_state=seed)
+        k_folds = min(n_splits, max(2, len(y) // 4))
+        if groups is not None:
+            cv: Any = GroupKFold(n_splits=min(k_folds, len(np.unique(groups))))
+            split_iter = cv.split(X, y, groups=groups)
+            metric_name = "accuracy" if is_clf else "r2"
+        elif is_clf:
+            cv = StratifiedKFold(n_splits=k_folds, shuffle=True, random_state=seed)
+            split_iter = cv.split(X, y)
             metric_name = "accuracy"
         else:
-            cv = KFold(n_splits=min(n_splits, max(2, len(y) // 4)), shuffle=True, random_state=seed)
+            cv = KFold(n_splits=k_folds, shuffle=True, random_state=seed)
+            split_iter = cv.split(X, y)
             metric_name = "r2"
 
         base_scores: list[float] = []
         aug_scores: list[float] = []
+        pr_aucs_base: list[float] = []
+        pr_aucs_aug: list[float] = []
+        briers_base: list[float] = []
+        briers_aug: list[float] = []
+        train_test_ratios: list[float] = []
 
-        for train_idx, test_idx in cv.split(X, y):
+        binary_clf = is_clf and len(np.unique(y)) == 2
+
+        for train_idx, test_idx in split_iter:
+            train_test_ratios.append(len(test_idx) / max(1, len(train_idx)))
             scaler_b = StandardScaler()
             Xb_tr = scaler_b.fit_transform(X[train_idx])
             Xb_te = scaler_b.transform(X[test_idx])
@@ -151,17 +184,43 @@ class TransferabilityEngine:
             base_scores.append(float(mb.score(Xb_te, y[test_idx])))
             aug_scores.append(float(ma.score(Xa_te, y[test_idx])))
 
+            if binary_clf:
+                pb = mb.predict_proba(Xb_te)[:, 1]
+                pa = ma.predict_proba(Xa_te)[:, 1]
+                pr_aucs_base.append(float(average_precision_score(y[test_idx], pb)))
+                pr_aucs_aug.append(float(average_precision_score(y[test_idx], pa)))
+                briers_base.append(float(brier_score_loss(y[test_idx], pb)))
+                briers_aug.append(float(brier_score_loss(y[test_idx], pa)))
+
         b_mean = float(np.mean(base_scores))
         b_std = float(np.std(base_scores))
         a_mean = float(np.mean(aug_scores))
         a_std = float(np.std(aug_scores))
-        delta = a_mean - b_mean
+        diffs = np.asarray(aug_scores) - np.asarray(base_scores)
+        delta = float(np.mean(diffs))
 
-        if len(base_scores) >= 2 and not np.allclose(base_scores, aug_scores):
-            _, p_val = stats.ttest_rel(aug_scores, base_scores)
-            p_val = float(p_val) if np.isfinite(p_val) else 1.0
+        # Nadeau & Bengio (2003) corrected resampled t-test accounting for overlapping CV training folds
+        k = len(diffs)
+        ci_lo: float | None = None
+        ci_hi: float | None = None
+        if k >= 2 and float(np.var(diffs, ddof=1)) > 1e-12:
+            ratio = float(np.mean(train_test_ratios))
+            var_corr = (1.0 / k + ratio) * float(np.var(diffs, ddof=1))
+            se_corr = float(np.sqrt(var_corr))
+            t_stat = delta / max(1e-12, se_corr)
+            p_val = float(2.0 * stats.t.sf(abs(t_stat), df=k - 1))
+            t_crit = float(stats.t.ppf(0.975, df=k - 1))
+            ci_lo = round(delta - t_crit * se_corr, 4)
+            ci_hi = round(delta + t_crit * se_corr, 4)
         else:
             p_val = 1.0
+
+        extra: dict[str, float] = {}
+        if pr_aucs_base:
+            extra["baseline_pr_auc"] = round(float(np.mean(pr_aucs_base)), 4)
+            extra["assisted_pr_auc"] = round(float(np.mean(pr_aucs_aug)), 4)
+            extra["baseline_brier"] = round(float(np.mean(briers_base)), 4)
+            extra["assisted_brier"] = round(float(np.mean(briers_aug)), 4)
 
         if delta < -0.01:
             verdict = "negative_transfer"
@@ -175,7 +234,7 @@ class TransferabilityEngine:
             neg = False
             expl = (
                 f"Positive transfer observed: pattern assistance improved {metric_name} by {delta:+.4f} "
-                f"({b_mean:.4f} -> {a_mean:.4f}, p={p_val:.4f})."
+                f"({b_mean:.4f} -> {a_mean:.4f}, corrected p={p_val:.4f})."
             )
         else:
             verdict = "neutral"
@@ -195,10 +254,14 @@ class TransferabilityEngine:
             pattern_assisted_mean=round(a_mean, 4),
             pattern_assisted_std=round(a_std, 4),
             performance_delta=round(delta, 4),
+            delta_ci_lower=ci_lo,
+            delta_ci_upper=ci_hi,
             p_value=round(p_val, 6),
+            extra_metrics=extra,
             verdict=verdict,
             negative_transfer_detected=neg,
             explanation=expl,
+            limitations=limitations,
             reproducibility_seed=seed,
         )
 
@@ -209,7 +272,6 @@ class TransferabilityEngine:
             shape = np.asarray(pattern.representations.temporal["shape_vector"], dtype=float)
             w = len(shape)
             if X.shape[1] >= w:
-                # Sliding min distance to motif shape across each row
                 dists = []
                 for row in X:
                     best = np.inf

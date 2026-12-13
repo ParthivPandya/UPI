@@ -151,10 +151,18 @@ def install(
     pack_path: Path = typer.Argument(..., help="Path to .upipack.json file"),
     db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
     secret: str | None = typer.Option(None, help="Optional HMAC signing secret"),
+    public_key: Path | None = typer.Option(None, help="Ed25519 public key PEM path"),
+    allow_unsigned_local: bool = typer.Option(False, help="Allow unsigned packs for local development only"),
 ) -> None:
     """Verify and install a Pattern Pack into the local registry."""
     eng = _get_engine(db)
-    count = eng.install_pack(pack_path, signing_secret=secret)
+    pub_bytes = public_key.read_bytes() if public_key else None
+    count = eng.install_pack(
+        pack_path,
+        signing_secret=secret,
+        ed25519_public_pem=pub_bytes,
+        allow_unsigned_local=allow_unsigned_local,
+    )
     console.print(f"[green]Installed {count} pattern(s) from {pack_path}.[/green]")
 
 
@@ -163,13 +171,30 @@ def publish(
     pack_id: str = typer.Argument(..., help="Pack ID to create and publish"),
     name: str = typer.Option(..., help="Pack display name"),
     registry_dir: Path = typer.Option(Path("./upi_packs"), help="Target registry directory"),
+    private_key: Path | None = typer.Option(None, help="Ed25519 private key PEM path for signing"),
+    allow_unsigned_local: bool = typer.Option(False, help="Allow unsigned packs for local development only"),
     db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
 ) -> None:
     """Bundle local patterns into a signed/hashed Pattern Pack and publish to a registry directory."""
     eng = _get_engine(db)
     pats = eng.list_patterns(limit=500)
-    pack = eng.packs.create_pack(pack_id, name, pats)
-    dest = eng.packs.publish_to_directory(pack, registry_dir)
+    priv_bytes = private_key.read_bytes() if private_key else None
+    pack = eng.packs.create_pack(pack_id, name, pats, ed25519_private_pem=priv_bytes)
+    pub_bytes = None
+    if priv_bytes is not None:
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_pem_private_key
+
+        pub_bytes = (
+            load_pem_private_key(priv_bytes, password=None)
+            .public_key()
+            .public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+        )
+    dest = eng.packs.publish_to_directory(
+        pack,
+        registry_dir,
+        ed25519_public_pem=pub_bytes,
+        allow_unsigned_local=allow_unsigned_local,
+    )
     console.print(f"[green]Published {len(pats)} pattern(s) to {dest}[/green]")
 
 
@@ -188,11 +213,20 @@ def uninstall(
 def update(
     pack_id: str = typer.Argument(..., help="Pack ID to update from registry directory"),
     registry_dir: Path = typer.Option(Path("./packs"), help="Registry directory"),
+    public_key: Path | None = typer.Option(None, help="Ed25519 public key PEM path"),
+    allow_unsigned_local: bool = typer.Option(False, help="Allow unsigned packs for local development only"),
     db: str = typer.Option("upi_registry.db", help="SQLite registry path"),
 ) -> None:
     """Update an installed Pattern Pack to the latest version available in a registry directory."""
     eng = _get_engine(db)
-    updated, msg = eng.packs.update_pack(pack_id, registry_dir, eng.storage)
+    pub_bytes = public_key.read_bytes() if public_key else None
+    updated, msg = eng.packs.update_pack(
+        pack_id,
+        registry_dir,
+        eng.storage,
+        ed25519_public_pem=pub_bytes,
+        allow_unsigned_local=allow_unsigned_local,
+    )
     color = "green" if updated else "yellow"
     console.print(f"[{color}]{msg}[/{color}]")
 
@@ -236,7 +270,10 @@ def serve(
     from upi.api.app import create_app
 
     eng = _get_engine(db)
-    fastapi_app = create_app(eng)
+    fastapi_app = create_app(
+        eng,
+        allow_unauthenticated_local=host in ("127.0.0.1", "localhost", "::1"),
+    )
     uvicorn.run(fastapi_app, host=host, port=port)
 
 

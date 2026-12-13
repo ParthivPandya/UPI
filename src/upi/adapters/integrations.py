@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.utils.validation import check_is_fitted
 
 from upi.core.models import PatternDefinition
 from upi.transfer.engine import TransferabilityEngine
@@ -13,23 +14,35 @@ from upi.transfer.engine import TransferabilityEngine
 
 class UPIPatternFeatureTransformer(BaseEstimator, TransformerMixin):
     """
-    Scikit-learn compatible transformer that augments feature matrices X
-    with similarity scores to validated UPI patterns.
+    First-class Scikit-learn compatible transformer that augments feature matrices X
+    with similarity scores to validated UPI patterns and supports `get_feature_names_out()`.
     """
 
     def __init__(self, patterns: list[PatternDefinition]) -> None:
         self.patterns = patterns
-        self._transfer = TransferabilityEngine()
 
     def fit(self, X: np.ndarray, y: Any = None) -> UPIPatternFeatureTransformer:
+        arr = np.asarray(X, dtype=float)
+        self.n_features_in_ = arr.shape[1]
+        self._transfer = TransferabilityEngine()
         return self
 
     def transform(self, X: np.ndarray) -> np.ndarray:
+        check_is_fitted(self, ["n_features_in_"])
         arr = np.asarray(X, dtype=float)
         cols = [arr]
         for pat in self.patterns:
             cols.append(self._transfer._default_pattern_feature(arr, pat))
         return np.hstack(cols)
+
+    def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
+        check_is_fitted(self, ["n_features_in_"])
+        if input_features is not None:
+            base_names = [str(f) for f in input_features]
+        else:
+            base_names = [f"x{i}" for i in range(self.n_features_in_)]
+        pat_names = [f"upi_{p.pattern_id}" for p in self.patterns]
+        return np.asarray(base_names + pat_names, dtype=object)
 
 
 def to_pytorch_tensor(patterns: list[PatternDefinition]) -> Any:

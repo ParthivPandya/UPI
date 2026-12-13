@@ -77,7 +77,7 @@ def test_ed25519_packs_dependencies_publish_uninstall(tmp_path):
 
     # Publish & search directory
     reg_dir = tmp_path / "registry"
-    eng.packs.publish_to_directory(pack, reg_dir)
+    eng.packs.publish_to_directory(pack, reg_dir, ed25519_public_pem=pub)
     found = eng.packs.search_directory(reg_dir, "ed")
     assert len(found) == 1
 
@@ -143,9 +143,10 @@ def test_async_sdk_and_ml_s3_adapters():
         return cands[0].pattern
 
     pat = asyncio.run(_run())
-    tr = UPIPatternFeatureTransformer([pat])
+    tr = UPIPatternFeatureTransformer([pat]).fit(np.ones((5, 3)))
     X_out = tr.transform(np.ones((5, 3)))
     assert X_out.shape == (5, 4)
+    assert len(tr.get_feature_names_out()) == 4
 
     import importlib.util
 

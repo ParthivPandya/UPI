@@ -100,6 +100,10 @@ class PatternDiscoveryEngine:
             res = algo.discover(dataset, **kwargs)
             for c in res:
                 c.pattern.evidence.dataset_refs = sorted(set(c.pattern.evidence.dataset_refs + [dataset.dataset_id]))
+                if dataset.dataset_hash:
+                    c.pattern.evidence.dataset_hashes = sorted(
+                        set(c.pattern.evidence.dataset_hashes + [dataset.dataset_hash])
+                    )
                 c.pattern.dna_snapshot = self.dna_engine.generate(c.pattern).model_dump(mode="json")
             return res
 

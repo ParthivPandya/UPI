@@ -43,7 +43,7 @@ def test_executable_occurrence_scanner_and_rest_endpoint():
     assert eng.storage.count_occurrences(motif_pat.pattern_id) >= len(occs)
 
     # Also test REST API /occurrences/scan
-    app = create_app(eng)
+    app = create_app(eng, allow_unauthenticated_local=True)
     client = TestClient(app)
     res = client.post(
         "/occurrences/scan",
@@ -112,14 +112,14 @@ def test_pack_update_reviews_explorer_and_encryption_hook(tmp_path):
 
     pack_v1 = eng.packs.create_pack("demo.pack", "Demo", [p1], version="1.0.0")
     pack_v1.reviews.append(PatternReview(reviewer="alice", rating=5, comment="Solid replication"))
-    eng.packs.publish_to_directory(pack_v1, reg_dir)
-    eng.packs.install_pack(pack_v1, eng.storage)
+    eng.packs.publish_to_directory(pack_v1, reg_dir, allow_unsigned_local=True)
+    eng.packs.install_pack(pack_v1, eng.storage, allow_unsigned_local=True)
 
     p1_v2 = p1.model_copy(update={"name": "Pattern v2"})
     pack_v2 = eng.packs.create_pack("demo.pack", "Demo", [p1_v2], version="1.1.0")
-    eng.packs.publish_to_directory(pack_v2, reg_dir)
+    eng.packs.publish_to_directory(pack_v2, reg_dir, allow_unsigned_local=True)
 
-    updated, msg = eng.packs.update_pack("demo.pack", reg_dir, eng.storage)
+    updated, msg = eng.packs.update_pack("demo.pack", reg_dir, eng.storage, allow_unsigned_local=True)
     assert updated is True, msg
     assert eng.get_pattern("P-UP-1").name == "Pattern v2"
 

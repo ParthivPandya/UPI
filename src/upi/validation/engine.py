@@ -1,4 +1,4 @@
-"""First-class Evidence & Validation Engine with statistical rigor and anti-false-discovery guards."""
+"""First-class Evidence & Validation Engine with FDR control, independent replication, causal guards, and time-series stats."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from upi.core.models import (
     EvaluationRecord,
     EvaluationState,
     EvidenceBundle,
+    EvidenceClassification,
     EvidencePolarity,
     PatternDefinition,
     PatternFamily,
@@ -21,29 +22,40 @@ from upi.core.models import (
 from upi.ingestion.engine import DatasetBundle
 
 
-def benjamini_hochberg(p_values: list[float], alpha: float = 0.05) -> list[bool]:
-    """Benjamini-Hochberg FDR multiple-testing correction. Returns list of reject-null booleans."""
+def benjamini_hochberg_adjust(p_values: list[float]) -> list[float]:
+    """Compute Benjamini-Hochberg FDR-adjusted p-values preserving original order."""
     m = len(p_values)
     if m == 0:
         return []
     indexed = sorted(enumerate(p_values), key=lambda x: x[1])
-    rejected = [False] * m
-    max_k = -1
-    for rank, (_, p) in enumerate(indexed, start=1):
-        if p <= (rank / m) * alpha:
-            max_k = rank
-    if max_k > 0:
-        for rank in range(max_k):
-            orig_idx = indexed[rank][0]
-            rejected[orig_idx] = True
-    return rejected
+    adj = [1.0] * m
+    running_min = 1.0
+    for rev_idx in range(m - 1, -1, -1):
+        orig_idx, p = indexed[rev_idx]
+        rank = rev_idx + 1
+        val = min(1.0, (p * m) / rank)
+        running_min = min(running_min, val)
+        adj[orig_idx] = round(running_min, 8)
+    return adj
+
+
+def bonferroni_adjust(p_values: list[float]) -> list[float]:
+    """Compute conservative Bonferroni-adjusted p-values."""
+    m = max(1, len(p_values))
+    return [round(min(1.0, p * m), 8) for p in p_values]
+
+
+def benjamini_hochberg(p_values: list[float], alpha: float = 0.05) -> list[bool]:
+    """Benjamini-Hochberg FDR multiple-testing correction. Returns list of reject-null booleans."""
+    adj = benjamini_hochberg_adjust(p_values)
+    return [p <= alpha for p in adj]
 
 
 class ValidationEngine:
     """
     Validates candidate patterns with positive/negative/boundary/contradictory evidence,
-    bootstrap CIs, permutation tests, BH FDR control, and leakage/bias guards.
-    Never promotes to VERIFIED based solely on occurrence count.
+    FDR multiple-testing gates, explicit independent replication checks, causal-claim protection,
+    and dependence-aware time-series statistics.
     """
 
     DEFAULT_POLICIES: dict[PatternFamily, dict[str, Any]] = {
@@ -54,6 +66,7 @@ class ValidationEngine:
         PatternFamily.SEMANTIC: {"min_samples": 5, "max_p": 0.1, "min_effect": 0.2, "min_replications": 1},
         PatternFamily.SOFTWARE: {"min_samples": 1, "max_p": 1.0, "min_effect": 0.0, "min_replications": 1},
     }
+    EXPERIMENTAL_METHODOLOGIES = frozenset({"controlled_experiment", "randomized_intervention", "ab_test"})
 
     def evaluate(
         self,
@@ -61,6 +74,12 @@ class ValidationEngine:
         *,
         dataset: DatasetBundle | None = None,
         existing_evidence: list[EvidenceBundle] | None = None,
+        is_independent_replication: bool | None = None,
+        shared_sample_overlap_ratio: float = 0.0,
+        cohort_id: str = "",
+        group_column: str | None = None,
+        correction_method: str = "benjamini_hochberg",
+        hypothesis_count: int | None = None,
         seed: int = 42,
         n_bootstrap: int = 200,
         n_permutations: int = 200,
@@ -74,12 +93,36 @@ class ValidationEngine:
         metrics: dict[str, float] = {}
         leakage_checks: dict[str, bool] = {
             "no_same_dataset_only": True,
+            "no_duplicate_dataset_hash": True,
             "no_excessive_duplicates": True,
+            "no_high_sample_overlap": shared_sample_overlap_ratio < 0.05,
             "temporal_order_respected": True,
-            "causation_not_assumed": not pattern.outcomes.is_causal_claim,
+            "causation_not_assumed": True,
         }
         passed_gates: list[str] = []
         failed_gates: list[str] = []
+
+        if shared_sample_overlap_ratio >= 0.05:
+            failed_gates.append(f"sample_overlap_too_high:{shared_sample_overlap_ratio:.2f}")
+
+        # Explicit causal-claim protection
+        has_experimental_support = any(
+            e.polarity == EvidencePolarity.POSITIVE
+            and (
+                e.evidence_classification == EvidenceClassification.EXPERIMENTALLY_SUPPORTED_CAUSAL
+                or e.methodology in self.EXPERIMENTAL_METHODOLOGIES
+            )
+            for e in evidences
+        )
+        claims_causation = pattern.outcomes.is_causal_claim or pattern.outcomes.evidence_classification in (
+            EvidenceClassification.CAUSAL_HYPOTHESIS,
+            EvidenceClassification.EXPERIMENTALLY_SUPPORTED_CAUSAL,
+        )
+        if claims_causation and not has_experimental_support:
+            leakage_checks["causation_not_assumed"] = False
+            failed_gates.append("causal_claim_requires_experimental_evidence")
+        else:
+            passed_gates.append("causal_classification_ok")
 
         # Run empirical evaluation on provided dataset if available
         if dataset is not None:
@@ -94,6 +137,10 @@ class ValidationEngine:
                 leakage_checks["no_same_dataset_only"] = False
                 failed_gates.append("requires_independent_replication_dataset")
 
+            if dataset.dataset_hash and dataset.dataset_hash in pattern.evidence.dataset_hashes:
+                leakage_checks["no_duplicate_dataset_hash"] = False
+                failed_gates.append("duplicate_dataset_hash_detected")
+
             # Chronological / temporal leakage guard
             if isinstance(dataset.data, pd.DataFrame):
                 for ts_col in ("timestamp", "created_at", "event_time", "time"):
@@ -104,16 +151,21 @@ class ValidationEngine:
                             failed_gates.append("non_monotonic_temporal_order")
                         break
 
-            eval_metrics = self._evaluate_on_dataset(pattern, dataset, rng, n_bootstrap, n_permutations)
+            eval_metrics = self._evaluate_on_dataset(
+                pattern, dataset, rng, n_bootstrap, n_permutations, group_column=group_column
+            )
             metrics.update(eval_metrics)
         else:
-            # Aggregate from existing evidence bundles
             if evidences:
                 pos = sum(e.positive_matches for e in evidences if e.polarity == EvidencePolarity.POSITIVE)
                 neg = sum(e.negative_matches for e in evidences if e.polarity == EvidencePolarity.NEGATIVE)
                 tot = sum(e.sample_count for e in evidences)
                 effs = [e.effect_size for e in evidences if e.effect_size is not None]
-                pvals = [e.p_value for e in evidences if e.p_value is not None]
+                pvals = [
+                    e.adjusted_p_value if e.adjusted_p_value is not None else e.p_value
+                    for e in evidences
+                    if (e.adjusted_p_value is not None or e.p_value is not None)
+                ]
                 metrics["sample_count"] = float(tot)
                 metrics["positive_rate"] = round(pos / max(1, tot), 4)
                 metrics["negative_rate"] = round(neg / max(1, tot), 4)
@@ -122,9 +174,34 @@ class ValidationEngine:
                 if pvals:
                     metrics["p_value"] = round(float(np.min(pvals)), 6)
 
+        # Multiple-testing / FDR adjustment
+        raw_p = metrics.get("p_value")
+        m_hyp = hypothesis_count or int(pattern.evidence.statistical_assessments.get("hypothesis_count", 1))
+        if raw_p is not None:
+            metrics["raw_p_value"] = raw_p
+            if m_hyp > 1:
+                adj_p = (
+                    bonferroni_adjust([raw_p] * m_hyp)[0]
+                    if correction_method == "bonferroni"
+                    else min(1.0, raw_p * m_hyp)
+                )
+            else:
+                adj_p = raw_p
+            # If discovery already stored a stricter FDR adjusted_p_value, preserve the stricter check
+            disc_adj = pattern.evidence.statistical_assessments.get("adjusted_p_value")
+            if isinstance(disc_adj, (int, float)) and m_hyp == 1 and dataset is None:
+                adj_p = float(disc_adj)
+            metrics["adjusted_p_value"] = round(adj_p, 8)
+            metrics["hypothesis_count"] = float(m_hyp)
+        else:
+            adj_p = None
+
+        # Check discovery-stage FDR rejection if pattern was flagged fdr_accepted=False
+        if pattern.evidence.statistical_assessments.get("fdr_accepted") is False:
+            failed_gates.append("discovery_fdr_rejected")
+
         sample_count = int(metrics.get("sample_count", pattern.evidence.sample_count))
         effect_size = metrics.get("effect_size")
-        p_value = metrics.get("p_value")
 
         # Gate 1: Sample size
         if sample_count >= policy["min_samples"]:
@@ -132,12 +209,12 @@ class ValidationEngine:
         else:
             failed_gates.append(f"min_sample_size<{policy['min_samples']}")
 
-        # Gate 2: Statistical significance (if applicable)
-        if p_value is not None:
-            if p_value <= policy["max_p"]:
-                passed_gates.append("statistical_significance")
+        # Gate 2: Statistical significance using ADJUSTED p-value
+        if adj_p is not None:
+            if adj_p <= policy["max_p"]:
+                passed_gates.append("statistical_significance_fdr")
             else:
-                failed_gates.append(f"p_value>{policy['max_p']}")
+                failed_gates.append(f"adjusted_p_value>{policy['max_p']}")
 
         # Gate 3: Effect size
         if effect_size is not None:
@@ -153,23 +230,53 @@ class ValidationEngine:
         contra_cnt = pattern.evidence.contradictory_count + sum(
             1 for e in evidences if e.polarity == EvidencePolarity.CONTRADICTORY
         )
-        pos_cnt = max(1, pattern.evidence.positive_count + sum(
-            1 for e in evidences if e.polarity == EvidencePolarity.POSITIVE
-        ))
+        pos_cnt = max(
+            1,
+            pattern.evidence.positive_count
+            + sum(1 for e in evidences if e.polarity == EvidencePolarity.POSITIVE),
+        )
         if (neg_cnt + contra_cnt) / max(1, pos_cnt + neg_cnt + contra_cnt) > 0.4:
             failed_gates.append("high_negative_or_contradictory_ratio")
         else:
             passed_gates.append("contradiction_ratio_ok")
 
-        # Gate 5: Independent replication check
+        # Gate 5: Strict independent replication verification
         unique_datasets = set(pattern.evidence.dataset_refs)
+        unique_hashes = {h for h in pattern.evidence.dataset_hashes if h}
+        has_explicit_indep = any(
+            e.is_independent_replication and e.shared_sample_overlap_ratio < 0.05 for e in evidences
+        )
         if dataset is not None:
             unique_datasets.add(dataset.dataset_id)
+            if dataset.dataset_hash:
+                unique_hashes.add(dataset.dataset_hash)
+            if (
+                is_independent_replication is not False
+                and leakage_checks["no_same_dataset_only"]
+                and leakage_checks["no_duplicate_dataset_hash"]
+                and leakage_checks["no_high_sample_overlap"]
+                and (is_independent_replication is True or len(unique_hashes) >= 2 or not pattern.evidence.dataset_hashes)
+            ):
+                has_explicit_indep = True
         for e in evidences:
             unique_datasets.add(e.dataset_id)
-        metrics["unique_datasets"] = float(len(unique_datasets))
+            if e.dataset_hash:
+                unique_hashes.add(e.dataset_hash)
 
-        is_eligible = len(failed_gates) == 0 and leakage_checks["no_excessive_duplicates"]
+        if is_independent_replication is False:
+            has_explicit_indep = False
+            failed_gates.append("explicitly_non_independent_replication")
+
+        metrics["unique_datasets"] = float(len(unique_datasets))
+        metrics["unique_hashes"] = float(len(unique_hashes))
+
+        is_eligible = (
+            len(failed_gates) == 0
+            and leakage_checks["no_excessive_duplicates"]
+            and leakage_checks["no_high_sample_overlap"]
+            and leakage_checks["temporal_order_respected"]
+            and leakage_checks["causation_not_assumed"]
+        )
 
         conf = self._compute_confidence_dimensions(
             pattern=pattern,
@@ -179,12 +286,20 @@ class ValidationEngine:
             is_eligible=is_eligible,
         )
 
-        # Update pattern lifecycle conservatively
+        # Conservative lifecycle promotion
         pattern.lifecycle.evaluation_state = EvaluationState.EVALUATED
         pattern.confidence = conf
-        if is_eligible and len(unique_datasets) >= 2 and leakage_checks["no_same_dataset_only"]:
+        hash_ok = len(unique_hashes) >= 2 if unique_hashes else len(unique_datasets) >= 2
+        if (
+            is_eligible
+            and len(unique_datasets) >= 2
+            and hash_ok
+            and has_explicit_indep
+            and leakage_checks["no_same_dataset_only"]
+            and leakage_checks["no_duplicate_dataset_hash"]
+        ):
             pattern.lifecycle.verification_state = VerificationState.VERIFIED
-        elif len(failed_gates) == 0:
+        elif is_eligible:
             pattern.lifecycle.verification_state = VerificationState.PRELIMINARY
         elif contra_cnt > 0:
             pattern.lifecycle.verification_state = VerificationState.CONTESTED
@@ -202,8 +317,42 @@ class ValidationEngine:
             metrics=metrics,
             leakage_checks=leakage_checks,
             confidence_dimensions=conf,
-            reproducibility_config={"seed": seed, "n_bootstrap": n_bootstrap, "n_permutations": n_permutations},
+            reproducibility_config={
+                "seed": seed,
+                "n_bootstrap": n_bootstrap,
+                "n_permutations": n_permutations,
+                "correction_method": correction_method,
+                "cohort_id": cohort_id,
+            },
         )
+
+    def evaluate_batch(
+        self,
+        patterns: list[PatternDefinition],
+        *,
+        dataset: DatasetBundle | None = None,
+        correction_method: str = "benjamini_hochberg",
+        alpha: float = 0.05,
+        seed: int = 42,
+    ) -> list[EvaluationRecord]:
+        """Evaluate multiple candidate patterns jointly and enforce family-wise BH/Bonferroni FDR gating."""
+        records = [self.evaluate(p, dataset=dataset, seed=seed) for p in patterns]
+        pvals = [r.metrics.get("raw_p_value", r.metrics.get("p_value", 1.0)) for r in records]
+        adj = (
+            bonferroni_adjust(pvals)
+            if correction_method == "bonferroni"
+            else benjamini_hochberg_adjust(pvals)
+        )
+        for pat, rec, ap in zip(patterns, records, adj):
+            rec.metrics["adjusted_p_value"] = ap
+            rec.metrics["hypothesis_count"] = float(len(patterns))
+            if ap > alpha:
+                if "adjusted_p_value_batch_fdr" not in rec.failed_gates:
+                    rec.failed_gates.append("adjusted_p_value_batch_fdr")
+                rec.is_eligible = False
+                if pat.lifecycle.verification_state == VerificationState.VERIFIED:
+                    pat.lifecycle.verification_state = VerificationState.UNVERIFIED
+        return records
 
     def _evaluate_on_dataset(
         self,
@@ -212,55 +361,69 @@ class ValidationEngine:
         rng: np.random.Generator,
         n_bootstrap: int,
         n_permutations: int,
+        *,
+        group_column: str | None = None,
     ) -> dict[str, float]:
         metrics: dict[str, float] = {"sample_count": float(dataset.quality.sample_count)}
 
-        # Tabular / statistical association validation with bootstrap CI + permutation test
+        # Tabular / statistical association validation (respecting Pearson vs Spearman discovery metric + optional group clustering)
         if isinstance(dataset.data, pd.DataFrame) and len(pattern.structure.attributes) >= 2:
             c1, c2 = pattern.structure.attributes[0], pattern.structure.attributes[1]
             if c1 in dataset.data.columns and c2 in dataset.data.columns:
                 x = dataset.data[c1].to_numpy(dtype=float)
                 y = dataset.data[c2].to_numpy(dtype=float)
+                use_spearman = (pattern.representations.symbolic or {}).get("metric") == "spearman"
+                corr_fn = stats.spearmanr if use_spearman else stats.pearsonr
                 if len(x) >= 5 and np.std(x) > 0 and np.std(y) > 0:
-                    obs_r = float(stats.pearsonr(x, y)[0])
-                    # Bootstrap CI
-                    boot_rs = []
+                    obs_r = float(corr_fn(x, y)[0])
+                    boot_rs: list[float] = []
                     n = len(x)
-                    for _ in range(n_bootstrap):
-                        idx = rng.integers(0, n, size=n)
-                        bx, by = x[idx], y[idx]
-                        if np.std(bx) > 0 and np.std(by) > 0:
-                            boot_rs.append(float(stats.pearsonr(bx, by)[0]))
+
+                    if group_column and group_column in dataset.data.columns:
+                        groups = dataset.data[group_column].to_numpy()
+                        uniq_g = np.unique(groups)
+                        g_indices = [np.where(groups == g)[0] for g in uniq_g]
+                        for _ in range(n_bootstrap):
+                            sampled_g = rng.integers(0, len(g_indices), size=len(g_indices))
+                            idx = np.concatenate([g_indices[gi] for gi in sampled_g])
+                            bx, by = x[idx], y[idx]
+                            if np.std(bx) > 0 and np.std(by) > 0:
+                                boot_rs.append(float(corr_fn(bx, by)[0]))
+                    else:
+                        for _ in range(n_bootstrap):
+                            idx = rng.integers(0, n, size=n)
+                            bx, by = x[idx], y[idx]
+                            if np.std(bx) > 0 and np.std(by) > 0:
+                                boot_rs.append(float(corr_fn(bx, by)[0]))
+
                     if boot_rs:
                         metrics["ci_lower"] = round(float(np.percentile(boot_rs, 2.5)), 4)
                         metrics["ci_upper"] = round(float(np.percentile(boot_rs, 97.5)), 4)
 
-                    # Permutation test
                     exceed = 0
                     for _ in range(n_permutations):
                         py = rng.permutation(y)
-                        pr = float(stats.pearsonr(x, py)[0])
+                        pr = float(corr_fn(x, py)[0])
                         if abs(pr) >= abs(obs_r):
                             exceed += 1
                     p_perm = (exceed + 1) / (n_permutations + 1)
                     metrics["effect_size"] = round(abs(obs_r), 4)
                     metrics["p_value"] = round(p_perm, 6)
-                    metrics["predictive_performance"] = round(obs_r ** 2, 4)
+                    metrics["predictive_performance"] = round(obs_r**2, 4)
 
-                    # Sensitivity analysis: stability under 5% Gaussian feature perturbation
                     noisy_x = x + rng.normal(0, 0.05 * max(1e-6, float(np.std(x))), size=n)
-                    pert_r = float(stats.pearsonr(noisy_x, y)[0])
+                    pert_r = float(corr_fn(noisy_x, y)[0])
                     metrics["sensitivity_stability"] = round(max(0.0, 1.0 - abs(obs_r - pert_r)), 4)
 
-                    # Calibration assessment (Expected Calibration Error proxy on quantile-binned linear fit)
-                    slope, intercept = np.polyfit(x, y, 1)
-                    preds = slope * x + intercept
-                    resid_std = max(1e-6, float(np.std(y - preds)))
-                    z_resids = np.abs(y - preds) / resid_std
-                    coverage_95 = float(np.mean(z_resids <= 1.96))
-                    metrics["calibration_score"] = round(max(0.0, 1.0 - abs(0.95 - coverage_95)), 4)
+                    if not use_spearman:
+                        slope, intercept = np.polyfit(x, y, 1)
+                        preds = slope * x + intercept
+                        resid_std = max(1e-6, float(np.std(y - preds)))
+                        z_resids = np.abs(y - preds) / resid_std
+                        coverage_95 = float(np.mean(z_resids <= 1.96))
+                        metrics["calibration_score"] = round(max(0.0, 1.0 - abs(0.95 - coverage_95)), 4)
 
-        # Temporal motif validation on independent time series (block-permutation test)
+        # Temporal motif validation on independent time series (non-overlapping moving-block bootstrap + block permutation)
         elif isinstance(dataset.data, np.ndarray) and pattern.representations.temporal:
             shape = pattern.representations.temporal.get("shape_vector")
             if isinstance(shape, list) and len(shape) >= 4:
@@ -268,24 +431,36 @@ class ValidationEngine:
                 arr = dataset.data[:, 0] if dataset.data.ndim > 1 else dataset.data
                 if len(arr) >= w:
                     ref = np.asarray(shape, dtype=float)
-                    dists = []
-                    for i in range(0, len(arr) - w + 1, max(1, w // 2)):
+                    # Non-overlapping windows protect against autocorrelation overlap leakage
+                    non_overlap_dists = []
+                    for i in range(0, len(arr) - w + 1, w):
                         win = arr[i : i + w]
                         std = float(np.std(win))
                         zwin = (win - float(np.mean(win))) / std if std > 1e-8 else np.zeros_like(win)
-                        dists.append(float(np.linalg.norm(zwin - ref)))
-                    if dists:
-                        min_d = min(dists)
+                        non_overlap_dists.append(float(np.linalg.norm(zwin - ref)))
+                    if non_overlap_dists:
+                        min_d = min(non_overlap_dists)
                         sim = 1.0 / (1.0 + min_d)
-                        # Block permutation null distribution
+                        # Moving-block bootstrap CI over non-overlapping block scores
+                        b_arr = np.asarray([1.0 / (1.0 + d) for d in non_overlap_dists], dtype=float)
+                        if len(b_arr) >= 2:
+                            boot_sims = [
+                                float(np.max(b_arr[rng.integers(0, len(b_arr), size=len(b_arr))]))
+                                for _ in range(min(n_bootstrap, 100))
+                            ]
+                            metrics["ci_lower"] = round(float(np.percentile(boot_sims, 2.5)), 4)
+                            metrics["ci_upper"] = round(float(np.percentile(boot_sims, 97.5)), 4)
+
+                        # Dependence-preserving block-permutation null (permutes blocks of length w//2)
+                        half_w = max(2, w // 2)
+                        sub_blocks = [arr[i : i + half_w] for i in range(0, len(arr) - half_w + 1, half_w)]
                         exceed = 0
                         n_perm = min(n_permutations, 100)
-                        blocks = [arr[i : i + w] for i in range(0, len(arr) - w + 1, w)]
-                        if len(blocks) >= 2:
+                        if len(sub_blocks) >= 4:
                             for _ in range(n_perm):
-                                perm_series = np.concatenate([blocks[k] for k in rng.permutation(len(blocks))])
+                                perm_series = np.concatenate([sub_blocks[k] for k in rng.permutation(len(sub_blocks))])
                                 p_dists = []
-                                for i in range(0, len(perm_series) - w + 1, max(1, w // 2)):
+                                for i in range(0, len(perm_series) - w + 1, w):
                                     win = perm_series[i : i + w]
                                     std = float(np.std(win))
                                     zw = (win - float(np.mean(win))) / std if std > 1e-8 else np.zeros_like(win)
@@ -336,7 +511,9 @@ class ValidationEngine:
                 hits = sum(1 for doc in dataset.data if all(t in doc.lower() for t in terms))
                 rate = hits / len(dataset.data)
                 metrics["effect_size"] = round(rate, 4)
-                metrics["p_value"] = round(float(stats.binomtest(hits, len(dataset.data), p=0.1, alternative="greater").pvalue), 6)
+                metrics["p_value"] = round(
+                    float(stats.binomtest(hits, len(dataset.data), p=0.1, alternative="greater").pvalue), 6
+                )
 
         # Software AST validation
         elif isinstance(dataset.data, dict) and "asts" in dataset.data:
@@ -354,8 +531,16 @@ class ValidationEngine:
         if not evaluations:
             return pattern.confidence
         effs = [e.metrics["effect_size"] for e in evaluations if "effect_size" in e.metrics]
-        pvals = [e.metrics["p_value"] for e in evaluations if "p_value" in e.metrics]
-        cals = [e.confidence_dimensions.calibration for e in evaluations if e.confidence_dimensions.calibration is not None]
+        pvals = [
+            e.metrics.get("adjusted_p_value", e.metrics["p_value"])
+            for e in evaluations
+            if ("adjusted_p_value" in e.metrics or "p_value" in e.metrics)
+        ]
+        cals = [
+            e.confidence_dimensions.calibration
+            for e in evaluations
+            if e.confidence_dimensions.calibration is not None
+        ]
 
         conf = pattern.confidence.model_copy(deep=True)
         if pvals:
@@ -379,14 +564,14 @@ class ValidationEngine:
         is_eligible: bool,
     ) -> ConfidenceDimensions:
         notes: dict[str, str] = {}
-        p_val = metrics.get("p_value")
+        p_val = metrics.get("adjusted_p_value", metrics.get("p_value"))
         eff = metrics.get("effect_size")
         n = metrics.get("sample_count", float(pattern.evidence.sample_count))
 
         stat_conf: float | None = None
         if p_val is not None:
             stat_conf = round(max(0.0, min(1.0, 1.0 - p_val)), 4)
-            notes["statistical_confidence"] = f"1 - p_value (p={p_val})"
+            notes["statistical_confidence"] = f"1 - adjusted_p_value (adj_p={p_val})"
 
         rep_strength = round(min(1.0, unique_datasets / 3.0), 4)
         notes["replication_strength"] = f"min(1.0, {unique_datasets} unique datasets / 3)"
@@ -413,7 +598,7 @@ class ValidationEngine:
             dataset_diversity=rep_strength,
             predictive_performance=metrics.get("predictive_performance"),
             calibration=metrics.get("calibration_score"),
-            transferability=None,  # Only populated by controlled transfer experiments
+            transferability=None,
             uncertainty=uncertainty,
             provenance_quality=prov_q,
             calculation_notes=notes,

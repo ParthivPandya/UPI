@@ -39,12 +39,12 @@ Modern ML pipelines and AI agents repeatedly rediscover the same structures from
 | Capability | Vector DBs & Embeddings | AI Memory / GraphRAG *(Mem0, Graphiti, Cognee)* | Mining Libs *(SPMF, STUMPY, PM4Py)* | **UPI (`upi-engine`)** |
 | :--- | :--- | :--- | :--- | :--- |
 | **Works Without an LLM / GPU** | Partial (needs embeddings) | No (LLM extraction) | Yes | **Yes (100% local-first CPU)** |
-| **Multi-Modal Discovery** | Embeddings only | Text / entity graphs | Single-modality per library | **Tabular, TS, Seq, Graph, Text, Code AST, Audio, Video, Spatial, Cross-Modal** |
+| **Multi-Modal Discovery** | Embeddings only | Text / entity graphs | Single-modality per library | **Core: Tabular, TS, Seq, Graph, Text, Code AST** *(+ experimental Image/Audio/Video/Spatial descriptors)* |
 | **8-Dim Typed Pattern DNA** | Single flat vector | Graph edges + vectors | Raw rules / profiles | **8 independently versioned signatures + explainable mismatch report** |
-| **Negative Evidence & FDR Gates** | None | None | Basic support/confidence | **Positive/Negative/Boundary/Contradictory + Bootstrap + Permutation + BH FDR** |
+| **Negative Evidence & FDR Gates** | None | None | Basic support/confidence | **Positive/Negative/Boundary/Contradictory + Moving-Block/Permutation + BH FDR Gating + Causal Guards** |
 | **Contradiction Resolution** | Overwrites / ignores | Temporal edge invalidation | None | **6-class conflict diagnosis preserving both patterns** |
-| **Negative-Transfer Detection** | None | None | None | **Controlled k-fold baseline vs. pattern-assisted validation** |
-| **Signed Exchange & Provenance** | Export dumps | DB-specific | Raw text files | **JSON Schema, JSON-LD, W3C PROV-O, RDF/SHACL, Ed25519 Packs** |
+| **Negative-Transfer Detection** | None | None | None | **Controlled k-fold baseline vs. pattern-assisted validation (Nadeau-Bengio t-test)** |
+| **Signed Exchange & Provenance** | Export dumps | DB-specific | Raw text files | **JSON Schema, JSON-LD, W3C PROV-O, RDF/SHACL, mandatory Ed25519 Packs** |
 
 ---
 
@@ -52,7 +52,7 @@ Modern ML pipelines and AI agents repeatedly rediscover the same structures from
 
 ```mermaid
 flowchart LR
-    Raw["Raw Data: CSV, TS, Audio, Video, Graphs, Code, Multimodal"] --> Ing["Engine 1: Universal Ingestion\n(Quality, Hash, PII Redaction)"]
+    Raw["Raw Data: CSV, TS, Seq, Graphs, Text, AST (+ Exp. Media)"] --> Ing["Engine 1: Universal Ingestion\n(Quality, Hash, PII Redaction)"]
     Ing --> Disc["Engine 2: Pluggable Discovery\n(+ NoveltyDetector UPI-NOVEL-*)"]
     Disc --> Env["Universal Pattern Envelope\n+ 8-Dimension Pattern DNA"]
     Env --> Val["Evidence & Validation Engine\n(Permutations, BH FDR, Leakage Guards)"]
@@ -112,19 +112,21 @@ ds_val = engine.ingest(
 )
 
 assoc = next(c for c in candidates if c.pattern.pattern_type == "bivariate_association")
-report = engine.evaluate(assoc, dataset=ds_val, seed=42)
+report = engine.evaluate(assoc, dataset=ds_val, is_independent_replication=True, seed=42)
 
 print("State:", assoc.pattern.lifecycle.verification_state.value)  # verified
-print("Eligible:", report.is_eligible, "p-value:", report.metrics.get("p_value"))
+print("Eligible:", report.is_eligible, "FDR p-value:", report.metrics.get("adjusted_p_value"))
 print("W3C PROV-O entities:", list(engine.export_prov_o(assoc.pattern.pattern_id)["entity"].keys()))
 ```
 
 ### 3. Install Curated, Ed25519-Signed Starter Pattern Packs
 
+Pack installation verifies Ed25519/HMAC signatures and full-metadata SHA-256 digests by default (pass `--allow-unsigned-local` only for untrusted local dev):
+
 ```bash
-upi install packs/industrial.vibration-motifs@1.0.0.upipack.json
-upi install packs/software.security-and-ast@1.0.0.upipack.json
-upi install packs/systems.telemetry-patterns@1.0.0.upipack.json
+upi install packs/industrial.vibration-motifs@1.0.0.upipack.json --public-key packs/upi_community_public.pem
+upi install packs/software.security-and-ast@1.0.0.upipack.json --public-key packs/upi_community_public.pem
+upi install packs/systems.telemetry-patterns@1.0.0.upipack.json --public-key packs/upi_community_public.pem
 ```
 
 ---
@@ -157,7 +159,7 @@ upi serve --port 8000
 docker compose up --build
 ```
 
-Key endpoints: `GET /health`, `GET /schema/envelope`, `POST /discover`, `POST /evaluate/{id}`, `POST /search`, `POST /occurrences/scan`, `POST /contradictions`, `POST /compose`, `GET /patterns/{id}/explain`, `GET /patterns/{id}/jsonld`, `GET /patterns/{id}/provo`, `GET /patterns/{id}/turtle`, `GET /patterns/{id}/shacl`, `GET /packs`.
+Key endpoints (fail-closed by default unless bound to loopback via `upi serve`; enforces RBAC & tenant isolation): `GET /health`, `GET /schema/envelope`, `POST /discover`, `POST /evaluate/{id}`, `POST /search`, `POST /occurrences/scan`, `POST /contradictions`, `POST /compose`, `GET /patterns/{id}/scorecard`, `GET /patterns/{id}/explain`, `GET /patterns/{id}/jsonld`, `GET /patterns/{id}/provo`, `GET /patterns/{id}/turtle`, `GET /patterns/{id}/shacl`, `GET /packs`, `GET /packs/{pack_id}/{version}`, `POST /packs`.
 
 ### MCP Server for AI Agents
 
@@ -175,14 +177,14 @@ Exposes tools: `upi_search_patterns`, `upi_explain_pattern`, `upi_discover_tabul
 
 Run the full suite yourself anytime via `upi benchmark`:
 
-| Benchmark Suite | Verified Metrics (`seed=42`, `upi-engine v0.1.0`) |
+| Benchmark Suite | Verified Metrics (`seed=42`, `upi-engine v0.2.0`) |
 |---|---|
-| `industrial_time_series` | Discovered `4` patterns (`motif_found=true`), independent `eval_effect_size=0.7635`, runtime `545.04 ms` |
-| `software_and_event_sequences` | Discovered `15` sequential + `2` Python AST patterns, `eval_support=0.6667`, runtime `54.09 ms` |
-| `structured_tabular_and_graph` | Discovered `5` tabular + `2` graph patterns, association `verified` (`p=0.004975`), search latency `2.728 ms` |
-| `public_uci_comparison` *(Wine & Breast Cancer)* | Baseline `0.9833` vs. PCA `0.9833` vs. Vector Cosine `0.9833` vs. UPI `0.9833`; cross-domain Wine→Breast Cancer honestly flagged `neutral` (`delta=-0.0053`) |
-| `quality_and_lifecycle` | Discovery Precision `1.0`, Recall `1.0`, F1 `1.0`, FDR `0.0`, Drift Detection Delay `0` samples, Peak Memory `1058.39 KB` |
-| `scale_and_occurrences` | Batch-inserted `25,000` decoupled occurrences in `639.36 ms`, `4` concurrent paginated queries in `9.451 ms` |
+| `industrial_time_series` | Discovered `4` patterns (`motif_found=true`), independent non-overlapping `eval_effect_size=0.386` (`adj_p=0.049505`), cross-plant transfer `0.8875 → 0.9500` (`+0.0625`, `PR-AUC 0.9380 → 0.9837`, `Brier 0.0972 → 0.0397`), runtime `295.08 ms` |
+| `software_and_event_sequences` | Discovered `15` sequential + `2` Python AST patterns, `top_sequence_verified="verified"` (`eval_support=0.6667`), runtime `26.73 ms` |
+| `structured_tabular_and_graph` | Discovered `5` tabular + `2` graph patterns, association `verified` (`adj_p=0.014925`), ranked search latency `2.591 ms` |
+| `public_uci_comparison_leakage_free` *(Wine & Breast Cancer, seeds 42/43/44)* | Fold-isolated CV: Baseline `0.9851 ± 0.0139` vs. PCA `0.9833` vs. Vector Cosine `0.9851` vs. UPI `0.9814 ± 0.0166`; Wine→Breast Cancer flagged `neutral` (`delta=-0.007`) |
+| `quality_and_lifecycle` | 22-col / `231` hypotheses BH FDR Precision `1.0`, Recall `1.0`, F1 `1.0`, FDR `0.0`; supervised/semi-supervised few-shot `0.9259` vs baseline `0.9259`; Drift Delay `0` samples; Peak Memory `1401.99 KB` |
+| `scale_and_occurrences` | Batch-inserted `25,000` decoupled occurrences in `348.0 ms`, `4` concurrent paginated queries in `6.819 ms` |
 
 ---
 
@@ -214,7 +216,7 @@ UPI/
 │   ├── privacy/                # Laplace differential privacy & federated DP aggregation
 │   ├── adapters/               # Scikit-learn, PyTorch, MLflow, River, STUMPY, OpenML & Hugging Face loaders
 │   ├── sdk/, api/, cli/, mcp/, ui/, benchmarks/
-└── tests/                      # 35+ automated unit, integration, security, concurrency & negative tests
+└── tests/                      # 42 automated unit, integration, security, concurrency & negative tests
 ```
 
 ---
@@ -224,7 +226,7 @@ UPI/
 - **Architecture & Decisions:** [Architecture Overview](docs/ARCHITECTURE.md) · [ADR-001](docs/adr/ADR-001-universal-pattern-envelope.md) · [ADR-002](docs/adr/ADR-002-local-first-no-mandatory-llm.md) · [RFC Template](docs/rfcs/0000-template.md)
 - **Specifications:** [Universal Pattern Spec](docs/UNIVERSAL_PATTERN_SPEC.md) · [Pattern DNA Spec](docs/PATTERN_DNA_SPEC.md) · [Discovery Engine](docs/DISCOVERY_ENGINE.md) · [Evidence & Validation](docs/EVIDENCE_AND_VALIDATION.md)
 - **Transfer, Evolution & Storage:** [Transferability](docs/TRANSFERABILITY.md) · [Pattern Evolution](docs/PATTERN_EVOLUTION.md) · [Storage Backends](docs/STORAGE_BACKENDS.md) · [Plugin Development](docs/PLUGIN_DEVELOPMENT.md)
-- **Research & Audits:** [Competitor Analysis](docs/COMPETITOR_ANALYSIS.md) · [Research & Prior Art](docs/RESEARCH_AND_PRIOR_ART_REVIEW.md) · [Research References](docs/RESEARCH_REFERENCES.md) · [Current State Audit](docs/CURRENT_STATE_AUDIT.md) · [Gap Analysis](docs/ARCHITECTURE_GAP_ANALYSIS.md) · [Acceptance Criteria](docs/UPI_ACCEPTANCE_CRITERIA.md)
+- **Research & Audits:** [Feature Support Matrix](docs/FEATURE_SUPPORT_MATRIX.md) · [Changelog](CHANGELOG.md) · [Competitor Analysis](docs/COMPETITOR_ANALYSIS.md) · [Research & Prior Art](docs/RESEARCH_AND_PRIOR_ART_REVIEW.md) · [Research References](docs/RESEARCH_REFERENCES.md) · [Current State Audit](docs/CURRENT_STATE_AUDIT.md) · [Gap Analysis](docs/ARCHITECTURE_GAP_ANALYSIS.md) · [Acceptance Criteria](docs/UPI_ACCEPTANCE_CRITERIA.md)
 - **Security, Privacy & Governance:** [Security Policy](docs/SECURITY.md) · [Privacy & Federated DP](docs/PRIVACY.md) · [Governance](docs/GOVERNANCE.md) · [License Policy](docs/LICENSE_POLICY.md) · [API Reference](docs/API_REFERENCE.md) · [Benchmarks](docs/BENCHMARKS.md)
 
 ---

@@ -30,6 +30,7 @@ from upi.core.models import (
 )
 from upi.discovery.base import DiscoveryAlgorithm, DiscoveryCandidate
 from upi.ingestion.engine import DatasetBundle
+from upi.validation.engine import benjamini_hochberg_adjust, bonferroni_adjust
 
 
 class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
@@ -57,11 +58,14 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
 
         corr_thresh = float(kwargs.get("corr_threshold", self.parameters["corr_threshold"]))
         p_thresh = float(kwargs.get("p_threshold", self.parameters["p_threshold"]))
+        correction = str(kwargs.get("correction_method", "benjamini_hochberg"))
+        include_unadjusted = bool(kwargs.get("include_unadjusted", False))
         seed = int(kwargs.get("seed", 42))
         candidates: list[DiscoveryCandidate] = []
         det = self.metadata()
 
-        # 1. Pairwise correlation & monotonic dependence discovery
+        # 1. Pairwise correlation & monotonic dependence discovery WITH mandatory multiple-testing correction
+        pair_results: list[dict[str, Any]] = []
         for i in range(len(num_cols)):
             for j in range(i + 1, len(num_cols)):
                 col1, col2 = num_cols[i], num_cols[j]
@@ -72,15 +76,43 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
                     continue
                 r, p_val = stats.pearsonr(x, y)
                 rho, sp_p = stats.spearmanr(x, y)
-                best_r = float(r) if abs(r) >= abs(rho) else float(rho)
-                best_p = float(p_val) if abs(r) >= abs(rho) else float(sp_p)
-                if abs(best_r) >= corr_thresh and best_p <= p_thresh:
+                use_pearson = abs(r) >= abs(rho)
+                best_r = float(r) if use_pearson else float(rho)
+                best_p = float(p_val) if use_pearson else float(sp_p)
+                pair_results.append(
+                    {
+                        "c1": c1,
+                        "c2": c2,
+                        "r": float(r),
+                        "rho": float(rho),
+                        "best_r": best_r,
+                        "raw_p": best_p,
+                        "metric": "pearson" if use_pearson else "spearman",
+                    }
+                )
+
+        if pair_results:
+            raw_pvals = [pr["raw_p"] for pr in pair_results]
+            m_hyp = len(raw_pvals)
+            adj_pvals = (
+                bonferroni_adjust(raw_pvals)
+                if correction == "bonferroni"
+                else benjamini_hochberg_adjust(raw_pvals)
+            )
+            for pr, adj_p in zip(pair_results, adj_pvals):
+                fdr_accepted = adj_p <= p_thresh
+                if abs(pr["best_r"]) >= corr_thresh and (fdr_accepted or (include_unadjusted and pr["raw_p"] <= p_thresh)):
+                    c1, c2 = pr["c1"], pr["c2"]
+                    best_r = pr["best_r"]
                     pat_id = new_pattern_id("UPI-STAT")
                     direction = "positive" if best_r > 0 else "negative"
                     pattern = PatternDefinition(
                         pattern_id=pat_id,
                         name=f"{direction.title()} association: {c1} <-> {c2}",
-                        description=f"Statistical {direction} association between '{c1}' and '{c2}' (r={best_r:.3f}, p={best_p:.2e}).",
+                        description=(
+                            f"Statistical {direction} {pr['metric']} association between '{c1}' and '{c2}' "
+                            f"(r={best_r:.3f}, raw_p={pr['raw_p']:.2e}, adj_p={adj_p:.2e}, m={m_hyp})."
+                        ),
                         pattern_family=PatternFamily.STATISTICAL,
                         pattern_type="bivariate_association",
                         algorithm_id=self.algorithm_id,
@@ -98,8 +130,14 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
                             known_limitations=list(self.known_limitations),
                         ),
                         representations=RepresentationBundle(
-                            symbolic={"type": "correlation", "features": [c1, c2], "direction": direction},
-                            numerical_features={"pearson_r": float(r), "spearman_rho": float(rho), "p_value": best_p},
+                            symbolic={"type": "correlation", "metric": pr["metric"], "features": [c1, c2], "direction": direction},
+                            numerical_features={
+                                "pearson_r": pr["r"],
+                                "spearman_rho": pr["rho"],
+                                "raw_p_value": pr["raw_p"],
+                                "adjusted_p_value": adj_p,
+                                "p_value": adj_p,
+                            },
                             detector_id=det.detector_id,
                         ),
                         outcomes=OutcomeSpec(
@@ -115,6 +153,13 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
                         ),
                         tags=["statistical", "association", direction],
                     )
+                    pattern.evidence.statistical_assessments = {
+                        "raw_p_value": pr["raw_p"],
+                        "adjusted_p_value": adj_p,
+                        "correction_method": correction,
+                        "hypothesis_count": m_hyp,
+                        "fdr_accepted": fdr_accepted,
+                    }
                     occ = PatternOccurrence(
                         pattern_id=pat_id,
                         dataset_id=dataset.dataset_id,
@@ -131,8 +176,13 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
                         sample_count=len(df),
                         positive_matches=len(df),
                         effect_size=abs(best_r),
-                        p_value=best_p,
-                        methodology="pearson_spearman_test",
+                        p_value=adj_p,
+                        raw_p_value=pr["raw_p"],
+                        adjusted_p_value=adj_p,
+                        correction_method=correction,
+                        hypothesis_count=m_hyp,
+                        fdr_accepted=fdr_accepted,
+                        methodology=f"{pr['metric']}_{correction}",
                     )
                     candidates.append(
                         DiscoveryCandidate(pattern=pattern, occurrences=[occ], initial_evidence=evi, detector=det)
