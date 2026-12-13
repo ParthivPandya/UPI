@@ -11,6 +11,7 @@ from upi.core.models import (
     PatternDefinition,
     PatternFamily,
     PatternOccurrence,
+    PatternPack,
     RepresentationBundle,
 )
 from upi.storage.duckdb_backend import DuckDBAnalyticalStorageBackend
@@ -83,8 +84,8 @@ def test_postgres_pgvector_live_service_crud_vector_and_recovery():
     pg.save_pattern(p2)
     pg.upsert_embedding(p1.pattern_id, [0.9, 0.1, 0.0, 0.0])
     pg.upsert_embedding(p2.pattern_id, [0.0, 0.0, 1.0, 0.0])
-    nn = pg.vector_search([1.0, 0.0, 0.0, 0.0], top_k=1)
-    assert nn and nn[0][0].pattern_id == "P-PG-VEC-1"
+    nn = pg.search_by_embedding([1.0, 0.0, 0.0, 0.0], limit=1)
+    assert nn and nn[0][0] == "P-PG-VEC-1"
     pg.close()
 
     # Reconnect and verify persistence
@@ -122,10 +123,11 @@ def test_live_s3_upload_download_and_missing_recovery():
         pattern_family=PatternFamily.SEMANTIC,
         pattern_type="concept",
     )
-    key = s3_store.put_json("patterns/p-s3live-1.json", pat.model_dump(mode="json"))
-    assert key.startswith("s3://")
-    loaded = s3_store.get_json("patterns/p-s3live-1.json")
-    assert loaded["pattern_id"] == "P-S3LIVE-1"
+    pack = PatternPack(pack_id="live.s3.pack", name="Live S3 Pack", version="1.0.0", patterns=[pat])
+    key = s3_store.put_pack(pack)
+    assert key.endswith("pack.upipack.json")
+    loaded = s3_store.get_pack("live.s3.pack", "1.0.0")
+    assert loaded.patterns[0].pattern_id == "P-S3LIVE-1"
 
     with pytest.raises(ClientError):
-        s3_store.get_json("patterns/does-not-exist-404.json")
+        s3_store.get_pack("missing.pack", "9.9.9")

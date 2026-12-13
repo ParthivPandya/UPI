@@ -41,6 +41,10 @@ class PostgreSQLStorageBackend(StorageBackend):
         self._conn = psycopg2.connect(dsn)
         self.initialize()
 
+    def close(self) -> None:
+        if getattr(self, "_conn", None) is not None:
+            self._conn.close()
+
     def initialize(self) -> None:
         with self._conn.cursor() as cur:
             if self._enable_pgvector:
