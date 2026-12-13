@@ -12,7 +12,7 @@
 | Validation: Centralized Replication Policy, Raw-P Meta-Analysis & Causal Guard | **Beta (Tested)** | `evaluate_replication_policy()` shared across SDK/API/CLI, `UNKNOWN` never coerced to `VERIFIED`, DerSimonian-Laird + Fisher/Stouffer |
 | Transferability Engine & Batch FDR | **Beta (Tested)** | `evaluate_transfer_batch()` BH/Bonferroni FDR + untouched holdout verification, `METRIC_REGISTRY`, arbitrary `estimator`, inside-fold `SimpleImputer`, `walk_forward` CV |
 | SQLite & DuckDB Embedded Backends | **Beta (Live Tested)** | Thread-safe `RLock` SQLite WAL & DuckDB live disk persistence + crash recovery + concurrent reads tested in CI |
-| PostgreSQL (`pgvector`) & MinIO/S3 Adapters | **Live CI Container-Tested** | Live `pgvector/pgvector:pg16` + `minio/minio` service integration in CI (`tests/test_backends_integration.py`) + local `docker-compose.backends.yml` |
+| PostgreSQL (`pgvector`) & S3 Adapters | **Live CI Container-Tested** | Live `pgvector/pgvector:pg16` + `adobe/s3mock` service integration in CI (`tests/test_backends_integration.py`) + local `docker-compose.backends.yml` |
 | Pattern Packs & Privacy/Code Safety (`Ed25519` / `HMAC-SHA256`) | **Beta (Tested)** | Strict key-to-publisher binding, `packaging.version` PEP 440/SemVer ranges/prereleases, full serialized pack privacy scan, anti-code-exec guard |
 | REST API (FastAPI `/v1/...`), CLI (`upi`), MCP Server, TypeScript SDK | **Beta (Tested)** | `trusted_publishers` binding in `create_app`, fail-closed auth, RBAC, TS SDK full parity |
 | Cross-Project & Multi-Repo Evidence Suites | **Beta (Tested)** | Separates `partitioned_project_reuse` (UCI BC A/B) from genuine `external_replication` (`asyncio -> email -> src/upi/`) + Wine/Digits/Diabetes |

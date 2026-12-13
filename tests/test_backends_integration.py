@@ -95,36 +95,37 @@ def test_postgres_pgvector_live_service_crud_vector_and_recovery():
 
 
 @pytest.mark.skipif(
-    not os.environ.get("UPI_TEST_MINIO_ENDPOINT"),
-    reason="Live MinIO S3 service not configured (set UPI_TEST_MINIO_ENDPOINT or run docker-compose.backends.yml).",
+    not (os.environ.get("UPI_TEST_S3_ENDPOINT") or os.environ.get("UPI_TEST_MINIO_ENDPOINT")),
+    reason="Live S3 service not configured (set UPI_TEST_S3_ENDPOINT or run docker-compose.backends.yml).",
 )
-def test_minio_live_s3_upload_download_and_missing_recovery():
-    """Verify S3ObjectStorageAdapter against live MinIO S3 server + missing-key error handling."""
+def test_live_s3_upload_download_and_missing_recovery():
+    """Verify S3ObjectStorageAdapter against live S3-compatible HTTP container + missing-key error handling."""
     import boto3
     from botocore.client import Config
     from botocore.exceptions import ClientError
 
+    endpoint = os.environ.get("UPI_TEST_S3_ENDPOINT") or os.environ["UPI_TEST_MINIO_ENDPOINT"]
     client = boto3.client(
         "s3",
-        endpoint_url=os.environ["UPI_TEST_MINIO_ENDPOINT"],
-        aws_access_key_id=os.environ.get("UPI_TEST_MINIO_ACCESS_KEY", "upiadmin"),
-        aws_secret_access_key=os.environ.get("UPI_TEST_MINIO_SECRET_KEY", "upiadmin_password"),
-        config=Config(signature_version="s3v4"),
+        endpoint_url=endpoint,
+        aws_access_key_id=os.environ.get("UPI_TEST_S3_ACCESS_KEY", "upiadmin"),
+        aws_secret_access_key=os.environ.get("UPI_TEST_S3_SECRET_KEY", "upiadmin_password"),
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
         region_name="us-east-1",
     )
-    bucket = os.environ.get("UPI_TEST_MINIO_BUCKET", "upi-test-bucket")
+    bucket = os.environ.get("UPI_TEST_S3_BUCKET", "upi-test-bucket")
     s3_store = S3ObjectStorageAdapter(bucket=bucket, client=client)
 
     pat = PatternDefinition(
-        pattern_id="P-MINIO-1",
-        name="MinIO Persisted Pattern",
+        pattern_id="P-S3LIVE-1",
+        name="Live S3 Persisted Pattern",
         pattern_family=PatternFamily.SEMANTIC,
         pattern_type="concept",
     )
-    key = s3_store.put_json("patterns/p-minio-1.json", pat.model_dump(mode="json"))
+    key = s3_store.put_json("patterns/p-s3live-1.json", pat.model_dump(mode="json"))
     assert key.startswith("s3://")
-    loaded = s3_store.get_json("patterns/p-minio-1.json")
-    assert loaded["pattern_id"] == "P-MINIO-1"
+    loaded = s3_store.get_json("patterns/p-s3live-1.json")
+    assert loaded["pattern_id"] == "P-S3LIVE-1"
 
     with pytest.raises(ClientError):
         s3_store.get_json("patterns/does-not-exist-404.json")
