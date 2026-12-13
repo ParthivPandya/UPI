@@ -10,7 +10,7 @@
   "patterns": [
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-647D1A52B0C1",
+      "pattern_id": "UPI-NOVEL-33987BFE873A",
       "name": "Nested iteration AST pattern",
       "description": "Detected 1 nested loop structures.",
       "pattern_family": "software",
@@ -18,8 +18,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.903791Z",
-      "updated_at": "2026-12-13T08:36:51.903794Z",
+      "created_at": "2026-12-13T09:30:57.171440Z",
+      "updated_at": "2026-12-13T09:30:57.171441Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -63,7 +63,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-633E1C3D0758"
+        "detector_id": "UPI-DET-81A518706BFA"
       },
       "outcomes": {
         "observed_outcome": null,
@@ -91,6 +91,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -124,7 +126,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-AST-6A6AD23F5CF0",
+        "pattern_id": "UPI-AST-BE3694C9CF67",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -137,6 +139,7 @@
             "Loop(For|While) -> Loop(For|While)"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -155,6 +158,7 @@
             "software"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -165,6 +169,7 @@
           "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -172,7 +177,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "bf79233a57d96cb5b3ee067e579e52f2aee0f5920c62ebcdd2202b0e809423d9",
           "tokens": [
@@ -181,6 +186,9 @@
           "numeric_vector": [
             1.0
           ],
+          "named_features": {
+            "count": 1.0
+          },
           "metadata": {
             "feature_names": [
               "count"
@@ -195,6 +203,7 @@
           "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -208,6 +217,7 @@
             "modality:code"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "python_ast",
             "modality": "code"
@@ -221,6 +231,7 @@
           "fingerprint": "199df71853a8b54a6320496b79300c44191aba3340c0332b054eadcc96a9795a",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -236,6 +247,7 @@
             "modality:code"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -246,12 +258,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.1,
-        "previous_candidate_id": "UPI-AST-6A6AD23F5CF0"
+        "previous_candidate_id": "UPI-AST-BE3694C9CF67"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-64031D1F6D42",
+      "pattern_id": "UPI-NOVEL-109C3E9360D9",
       "name": "Broad exception handler AST pattern",
       "description": "Detected 1 bare or broad 'except Exception' handlers.",
       "pattern_family": "software",
@@ -259,8 +271,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.903553Z",
-      "updated_at": "2026-12-13T08:36:51.903558Z",
+      "created_at": "2026-12-13T09:30:57.171283Z",
+      "updated_at": "2026-12-13T09:30:57.171287Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -305,7 +317,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-633E1C3D0758"
+        "detector_id": "UPI-DET-81A518706BFA"
       },
       "outcomes": {
         "observed_outcome": null,
@@ -333,6 +345,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -366,7 +380,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-AST-3F022094791A",
+        "pattern_id": "UPI-AST-6EDC1A6A6424",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -380,6 +394,7 @@
             "Try -> ExceptHandler(type=None|Exception)"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -398,6 +413,7 @@
             "software"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -408,6 +424,7 @@
           "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -415,7 +432,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "bf79233a57d96cb5b3ee067e579e52f2aee0f5920c62ebcdd2202b0e809423d9",
           "tokens": [
@@ -424,6 +441,9 @@
           "numeric_vector": [
             1.0
           ],
+          "named_features": {
+            "count": 1.0
+          },
           "metadata": {
             "feature_names": [
               "count"
@@ -438,6 +458,7 @@
           "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -451,6 +472,7 @@
             "modality:code"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "python_ast",
             "modality": "code"
@@ -464,6 +486,7 @@
           "fingerprint": "199df71853a8b54a6320496b79300c44191aba3340c0332b054eadcc96a9795a",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -479,6 +502,7 @@
             "modality:code"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -489,12 +513,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.1,
-        "previous_candidate_id": "UPI-AST-3F022094791A"
+        "previous_candidate_id": "UPI-AST-6EDC1A6A6424"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-CBC7014BE2F8",
+      "pattern_id": "UPI-NOVEL-1E4EBD49497D",
       "name": "State transition: rate_limit -> lock_account",
       "description": "Transition 'rate_limit' -> 'lock_account' (confidence=1.00, lift=6.67).",
       "pattern_family": "sequential",
@@ -502,8 +526,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.880362Z",
-      "updated_at": "2026-12-13T08:36:51.880364Z",
+      "created_at": "2026-12-13T09:30:57.158820Z",
+      "updated_at": "2026-12-13T09:30:57.158821Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -561,7 +585,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "lock_account",
@@ -589,6 +613,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -622,7 +648,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-TRN-621E96604B65",
+        "pattern_id": "UPI-TRN-858AB72BDD6F",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -638,6 +664,7 @@
             "seq:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -655,6 +682,7 @@
             "transition"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -667,6 +695,7 @@
             "seq:rate_limit>lock_account"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -674,7 +703,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "c7bf1b931146ba14c2e0915991598801ab447d722035772498068da1a4d47628",
           "tokens": [
@@ -687,6 +716,11 @@
             3.0,
             6.6667
           ],
+          "named_features": {
+            "confidence": 1.0,
+            "count": 3.0,
+            "lift": 6.6667
+          },
           "metadata": {
             "feature_names": [
               "confidence",
@@ -705,6 +739,7 @@
             "rate_limit->transitions_to->lock_account"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -718,6 +753,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -733,6 +769,7 @@
             "observed:lock_account"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -748,6 +785,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -757,12 +795,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-TRN-621E96604B65"
+        "previous_candidate_id": "UPI-TRN-858AB72BDD6F"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-B1C90C0F4F3A",
+      "pattern_id": "UPI-NOVEL-F6302C3343B0",
       "name": "State transition: auth_fail -> rate_limit",
       "description": "Transition 'auth_fail' -> 'rate_limit' (confidence=1.00, lift=6.67).",
       "pattern_family": "sequential",
@@ -770,8 +808,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.880229Z",
-      "updated_at": "2026-12-13T08:36:51.880231Z",
+      "created_at": "2026-12-13T09:30:57.158763Z",
+      "updated_at": "2026-12-13T09:30:57.158764Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -829,7 +867,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "rate_limit",
@@ -857,6 +895,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -890,7 +930,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-TRN-6E2E0AE7548F",
+        "pattern_id": "UPI-TRN-41BB2117BE4C",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -906,6 +946,7 @@
             "seq:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -923,6 +964,7 @@
             "transition"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -935,6 +977,7 @@
             "seq:auth_fail>rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -942,7 +985,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "c7bf1b931146ba14c2e0915991598801ab447d722035772498068da1a4d47628",
           "tokens": [
@@ -955,6 +998,11 @@
             3.0,
             6.6667
           ],
+          "named_features": {
+            "confidence": 1.0,
+            "count": 3.0,
+            "lift": 6.6667
+          },
           "metadata": {
             "feature_names": [
               "confidence",
@@ -973,6 +1021,7 @@
             "auth_fail->transitions_to->rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -986,6 +1035,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -1001,6 +1051,7 @@
             "observed:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -1016,6 +1067,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -1025,12 +1077,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-TRN-6E2E0AE7548F"
+        "previous_candidate_id": "UPI-TRN-41BB2117BE4C"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-97069E105D5A",
+      "pattern_id": "UPI-NOVEL-DE6B5ED2C8AF",
       "name": "State transition: login -> auth_fail",
       "description": "Transition 'login' -> 'auth_fail' (confidence=0.60, lift=4.00).",
       "pattern_family": "sequential",
@@ -1038,8 +1090,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.880093Z",
-      "updated_at": "2026-12-13T08:36:51.880096Z",
+      "created_at": "2026-12-13T09:30:57.158698Z",
+      "updated_at": "2026-12-13T09:30:57.158700Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1097,7 +1149,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "auth_fail",
@@ -1125,6 +1177,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -1158,7 +1212,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-TRN-12252899AA48",
+        "pattern_id": "UPI-TRN-6445D64F3B21",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1174,6 +1228,7 @@
             "seq:login"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -1191,6 +1246,7 @@
             "transition"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -1203,6 +1259,7 @@
             "seq:login>auth_fail"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -1210,7 +1267,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "88fe13e3427c62a825e2edb83c65c519cf84720d9d14570534a8dd544c224d23",
           "tokens": [
@@ -1223,6 +1280,11 @@
             3.0,
             4.0
           ],
+          "named_features": {
+            "confidence": 0.6,
+            "count": 3.0,
+            "lift": 4.0
+          },
           "metadata": {
             "feature_names": [
               "confidence",
@@ -1241,6 +1303,7 @@
             "login->transitions_to->auth_fail"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -1254,6 +1317,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -1269,6 +1333,7 @@
             "observed:auth_fail"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -1284,6 +1349,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -1293,12 +1359,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-TRN-12252899AA48"
+        "previous_candidate_id": "UPI-TRN-6445D64F3B21"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-5C1F7588C682",
+      "pattern_id": "UPI-NOVEL-CE4F8BA4AC2B",
       "name": "Frequent sequence: auth_fail -> rate_limit -> lock_account",
       "description": "Ordered sequence 'auth_fail -> rate_limit -> lock_account' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -1306,8 +1372,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.879744Z",
-      "updated_at": "2026-12-13T08:36:51.879747Z",
+      "created_at": "2026-12-13T09:30:57.158541Z",
+      "updated_at": "2026-12-13T09:30:57.158542Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1366,7 +1432,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "lock_account",
@@ -1394,6 +1460,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -1427,7 +1495,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-1549F2D0DC07",
+        "pattern_id": "UPI-SEQ-4BC71B3663B8",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1445,6 +1513,7 @@
             "seq:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -1462,6 +1531,7 @@
             "subsequence"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -1474,6 +1544,7 @@
             "seq:auth_fail>rate_limit>lock_account"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -1481,7 +1552,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
           "tokens": [
@@ -1492,6 +1563,10 @@
             3.0,
             0.6
           ],
+          "named_features": {
+            "count": 3.0,
+            "support": 0.6
+          },
           "metadata": {
             "feature_names": [
               "count",
@@ -1507,6 +1582,7 @@
           "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -1521,6 +1597,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -1536,6 +1613,7 @@
             "observed:lock_account"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -1551,6 +1629,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -1560,12 +1639,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-1549F2D0DC07"
+        "previous_candidate_id": "UPI-SEQ-4BC71B3663B8"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-62657429EE39",
+      "pattern_id": "UPI-NOVEL-9E88DB8E2A29",
       "name": "Frequent sequence: login -> auth_fail -> rate_limit",
       "description": "Ordered sequence 'login -> auth_fail -> rate_limit' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -1573,8 +1652,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.879341Z",
-      "updated_at": "2026-12-13T08:36:51.879342Z",
+      "created_at": "2026-12-13T09:30:57.158437Z",
+      "updated_at": "2026-12-13T09:30:57.158438Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1633,7 +1712,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "rate_limit",
@@ -1661,6 +1740,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -1694,7 +1775,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-836E4E04835D",
+        "pattern_id": "UPI-SEQ-1A3172D66809",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1712,6 +1793,7 @@
             "seq:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -1729,6 +1811,7 @@
             "subsequence"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -1741,6 +1824,7 @@
             "seq:login>auth_fail>rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -1748,7 +1832,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
           "tokens": [
@@ -1759,6 +1843,10 @@
             3.0,
             0.6
           ],
+          "named_features": {
+            "count": 3.0,
+            "support": 0.6
+          },
           "metadata": {
             "feature_names": [
               "count",
@@ -1774,6 +1862,7 @@
           "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -1788,6 +1877,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -1803,6 +1893,7 @@
             "observed:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -1818,6 +1909,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -1827,12 +1919,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-836E4E04835D"
+        "previous_candidate_id": "UPI-SEQ-1A3172D66809"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-730DD29B5405",
+      "pattern_id": "UPI-NOVEL-954EC93701E2",
       "name": "Frequent sequence: login -> ok",
       "description": "Ordered sequence 'login -> ok' observed in 2/5 sequences (support=0.40).",
       "pattern_family": "sequential",
@@ -1840,8 +1932,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.879098Z",
-      "updated_at": "2026-12-13T08:36:51.879100Z",
+      "created_at": "2026-12-13T09:30:57.158317Z",
+      "updated_at": "2026-12-13T09:30:57.158317Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1897,7 +1989,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "ok",
@@ -1925,6 +2017,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -1958,7 +2052,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-91E15DC328B1",
+        "pattern_id": "UPI-SEQ-1B33D5083C86",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1974,6 +2068,7 @@
             "seq:ok"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -1991,6 +2086,7 @@
             "subsequence"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -2003,6 +2099,7 @@
             "seq:login>ok"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -2010,7 +2107,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "14945ee3b4c1f0ff12fd55100a60b5fd8ecbaaea053c3a129cb6c76d3b832377",
           "tokens": [
@@ -2021,6 +2118,10 @@
             2.0,
             0.4
           ],
+          "named_features": {
+            "count": 2.0,
+            "support": 0.4
+          },
           "metadata": {
             "feature_names": [
               "count",
@@ -2036,6 +2137,7 @@
           "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -2050,6 +2152,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -2065,6 +2168,7 @@
             "observed:ok"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -2080,6 +2184,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -2089,12 +2194,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-91E15DC328B1"
+        "previous_candidate_id": "UPI-SEQ-1B33D5083C86"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-CF9DFD59A359",
+      "pattern_id": "UPI-NOVEL-A05EF4BDC7F3",
       "name": "Frequent sequence: rate_limit -> lock_account",
       "description": "Ordered sequence 'rate_limit -> lock_account' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -2102,8 +2207,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.878909Z",
-      "updated_at": "2026-12-13T08:36:51.878911Z",
+      "created_at": "2026-12-13T09:30:57.158254Z",
+      "updated_at": "2026-12-13T09:30:57.158254Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -2159,7 +2264,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "lock_account",
@@ -2187,6 +2292,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -2220,7 +2327,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-6578B5EAED7A",
+        "pattern_id": "UPI-SEQ-7AAD977E57CB",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -2236,6 +2343,7 @@
             "seq:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -2253,6 +2361,7 @@
             "subsequence"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -2265,6 +2374,7 @@
             "seq:rate_limit>lock_account"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -2272,7 +2382,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
           "tokens": [
@@ -2283,6 +2393,10 @@
             3.0,
             0.6
           ],
+          "named_features": {
+            "count": 3.0,
+            "support": 0.6
+          },
           "metadata": {
             "feature_names": [
               "count",
@@ -2298,6 +2412,7 @@
           "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -2312,6 +2427,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -2327,6 +2443,7 @@
             "observed:lock_account"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -2342,6 +2459,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -2351,12 +2469,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-6578B5EAED7A"
+        "previous_candidate_id": "UPI-SEQ-7AAD977E57CB"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-1E85007FA69E",
+      "pattern_id": "UPI-NOVEL-D6C61BE0A8C0",
       "name": "Frequent sequence: auth_fail -> rate_limit",
       "description": "Ordered sequence 'auth_fail -> rate_limit' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -2364,8 +2482,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.878677Z",
-      "updated_at": "2026-12-13T08:36:51.878679Z",
+      "created_at": "2026-12-13T09:30:57.158153Z",
+      "updated_at": "2026-12-13T09:30:57.158154Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -2421,7 +2539,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "rate_limit",
@@ -2449,6 +2567,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -2482,7 +2602,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-95307FF25286",
+        "pattern_id": "UPI-SEQ-D711DF0793EC",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -2498,6 +2618,7 @@
             "seq:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -2515,6 +2636,7 @@
             "subsequence"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -2527,6 +2649,7 @@
             "seq:auth_fail>rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -2534,7 +2657,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
           "tokens": [
@@ -2545,6 +2668,10 @@
             3.0,
             0.6
           ],
+          "named_features": {
+            "count": 3.0,
+            "support": 0.6
+          },
           "metadata": {
             "feature_names": [
               "count",
@@ -2560,6 +2687,7 @@
           "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -2574,6 +2702,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -2589,6 +2718,7 @@
             "observed:rate_limit"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -2604,6 +2734,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -2613,12 +2744,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-95307FF25286"
+        "previous_candidate_id": "UPI-SEQ-D711DF0793EC"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-38AF5EDA1623",
+      "pattern_id": "UPI-NOVEL-60B68DD218BF",
       "name": "Frequent sequence: login -> auth_fail",
       "description": "Ordered sequence 'login -> auth_fail' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -2626,8 +2757,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T08:36:51.878385Z",
-      "updated_at": "2026-12-13T08:36:51.878389Z",
+      "created_at": "2026-12-13T09:30:57.157988Z",
+      "updated_at": "2026-12-13T09:30:57.157990Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -2683,7 +2814,7 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-67EFD51E8BB5"
+        "detector_id": "UPI-DET-6712947EEAA1"
       },
       "outcomes": {
         "observed_outcome": "auth_fail",
@@ -2711,6 +2842,8 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
+        "fingerprint_method": "none",
+        "fingerprint_coverage": 0.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -2744,7 +2877,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-2C821F29829A",
+        "pattern_id": "UPI-SEQ-A4C397967200",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -2760,6 +2893,7 @@
             "seq:login"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "has_symbolic": true,
             "n_constraints": 0
@@ -2777,6 +2911,7 @@
             "subsequence"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "temporal": {
@@ -2789,6 +2924,7 @@
             "seq:login>auth_fail"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "window_size": null
           }
@@ -2796,7 +2932,7 @@
         "statistical": {
           "version": "1.0.0",
           "algorithm_id": "upi.dna.statistical.v1",
-          "config_hash": "72725d0f5c8d9bf222c8bb25e9c3546d2f9ba1fd71c9a83e8766028cd7074140",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
           "present": true,
           "fingerprint": "f2f9294e15d921c354c3db5c93adfaf9936201d2fc06a31018fea801513077e6",
           "tokens": [
@@ -2807,6 +2943,10 @@
             3.0,
             0.6
           ],
+          "named_features": {
+            "count": 3.0,
+            "support": 0.6
+          },
           "metadata": {
             "feature_names": [
               "count",
@@ -2822,6 +2962,7 @@
           "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
           "tokens": [],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         },
         "context": {
@@ -2836,6 +2977,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "domain": "auth_security",
             "modality": "sequential"
@@ -2851,6 +2993,7 @@
             "observed:auth_fail"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {
             "is_causal_claim": false
           }
@@ -2866,6 +3009,7 @@
             "modality:sequential"
           ],
           "numeric_vector": [],
+          "named_features": {},
           "metadata": {}
         }
       },
@@ -2875,7 +3019,7 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-2C821F29829A"
+        "previous_candidate_id": "UPI-SEQ-A4C397967200"
       }
     }
   ],
@@ -2883,9 +3027,17 @@
   "benchmark_summary": {},
   "reviews": [],
   "download_count": 0,
-  "content_sha256": "e1b50530253bafae48fb9ff15f6331df6886f775f704a695352c6e6933396d3c",
-  "signing_key_id": "ed25519-ba21112032d83218",
-  "signature": "0QIOunZBbzpBsw6e1T2/3ZZ/yJT3RWCUWX9coTaPg1hp67ibV0B6rQezHyUJZ5M4/M+SZNna1jFi3lk83lJ5Cg==",
+  "publisher_id": "UPI Community",
+  "governance": {
+    "data_license": "Apache-2.0",
+    "consent_scope": "research_and_validation",
+    "retention_days": 365,
+    "pii_checked": true,
+    "stripped_fields": []
+  },
+  "content_sha256": "24826a6c0b3c41d5c43d0bb68f9574e12489b5c14d55ae5fe5faeb6049d5cf1a",
+  "signing_key_id": "ed25519-046fbbae16a836be",
+  "signature": "ThKm9M8FZMDngD6ES7vZrri1pktZVtXxmCWpMOQ3i8PrM4CpShshfM+66Zt0PIQUHH0m4Rc6M27yDYJYpvfEDQ==",
   "signature_algorithm": "Ed25519",
-  "created_at": "2026-12-13T08:36:51.922182Z"
+  "created_at": "2026-12-13T09:30:57.200652Z"
 }

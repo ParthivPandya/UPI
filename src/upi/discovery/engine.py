@@ -108,6 +108,11 @@ class PatternDiscoveryEngine:
                     c.pattern.evidence.source_ids = sorted(set(c.pattern.evidence.source_ids + [dataset.source_id]))
                 if dataset.row_fingerprints and not c.pattern.evidence.row_fingerprints:
                     c.pattern.evidence.row_fingerprints = list(dataset.row_fingerprints[:500])
+                    c.pattern.evidence.fingerprint_method = dataset.fingerprint_method
+                    c.pattern.evidence.fingerprint_coverage = round(
+                        min(1.0, len(c.pattern.evidence.row_fingerprints) / max(1, dataset.quality.sample_count)),
+                        4,
+                    )
                 c.pattern.dna_snapshot = self.dna_engine.generate(c.pattern).model_dump(mode="json")
             return res
 

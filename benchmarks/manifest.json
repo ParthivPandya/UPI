@@ -1,6 +1,6 @@
 {
-  "manifest_version": "1.0.0",
-  "upi_version": "0.3.0",
+  "manifest_version": "2.0.0",
+  "upi_version": "0.4.0",
   "datasets": [
     {
       "id": "uci_wine",
@@ -8,7 +8,7 @@
       "loader": "sklearn.datasets.load_wine",
       "source_url": "https://archive.ics.uci.edu/dataset/109/wine",
       "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
-      "split_protocol": "Stratified 5-fold CV (fold-isolated discovery, zero test-fold leakage) across seeds [42, 43, 44]"
+      "split_protocol": "Stratified 5-fold CV (fold-isolated discovery, zero test-fold leakage) per seed [42, 43, 44]"
     },
     {
       "id": "uci_breast_cancer",
@@ -16,26 +16,41 @@
       "loader": "sklearn.datasets.load_breast_cancer",
       "source_url": "https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic",
       "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
-      "split_protocol": "Cross-domain negative/neutral transfer target on first 13 aligned dimensions"
+      "split_protocol": "Disjoint cross-project cohort split (Cohort A even rows -> Cohort B odd rows) with RandomForestClassifier ROC-AUC/Brier + Wine-to-BC cross-domain negative check"
+    },
+    {
+      "id": "uci_digits",
+      "origin": "real_public_bundled_sklearn",
+      "loader": "sklearn.datasets.load_digits",
+      "source_url": "https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits",
+      "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
+      "split_protocol": "Multiclass macro-PR-AUC and multiclass Brier transfer evaluation"
+    },
+    {
+      "id": "upi_source_ast_audit",
+      "origin": "real_codebase_repository",
+      "source_path": "src/upi/",
+      "license": "Apache-2.0",
+      "split_protocol": "Static AST structural discovery across real UPI package source modules"
     },
     {
       "id": "industrial_vibration_plant_abc",
       "origin": "synthetic_deterministic",
       "generator": "upi.benchmarks.suite._benchmark_industrial_timeseries",
       "license": "Apache-2.0",
-      "split_protocol": "Plant A discovery (180 samples) -> Plant B independent replication (180 samples) -> Plant C walk-forward transfer (140 windows)"
+      "split_protocol": "Plant A discovery -> Plant B verified replication -> Plant C walk-forward transfer (140 windows)"
     },
     {
-      "id": "null_noise_fdr_22cols",
+      "id": "null_noise_fdr_24cols",
       "origin": "synthetic_deterministic",
       "generator": "upi.benchmarks.suite._benchmark_quality_memory_and_drift",
       "license": "Apache-2.0",
-      "split_protocol": "2 true linear pairs + 20 Gaussian noise cols (231 pairs / 462 Pearson+Spearman tests), BH FDR at alpha=0.05"
+      "split_protocol": "2 true linear pairs + 20 Gaussian noise cols (552 Pearson+Spearman tests), BH FDR at alpha=0.05"
     }
   ],
   "ablations": [
     "baseline_linear_from_scratch",
-    "unvalidated_noise_feature_augmentation",
+    "unvalidated_per_sample_noise_augmentation",
     "upi_validated_pattern_transfer"
   ]
 }

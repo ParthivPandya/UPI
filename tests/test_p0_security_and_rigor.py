@@ -116,7 +116,15 @@ def test_replication_rejects_duplicate_hash_overlap_and_non_independent():
     assert not rec_overlap.is_eligible
 
     # Clean independent replication succeeds -> VERIFIED
-    rec_ok = eng.evaluate(pat, dataset=ds_b, is_independent_replication=True, shared_sample_overlap_ratio=0.0, cohort_id="cohort-b")
+    rec_ok = eng.evaluate(
+        pat,
+        dataset=ds_b,
+        is_independent_replication=True,
+        shared_sample_overlap_ratio=0.0,
+        source_id="site-b",
+        cohort_id="cohort-b",
+        independence_method="verified_cohort",
+    )
     assert rec_ok.is_eligible
     assert pat.lifecycle.verification_state == VerificationState.VERIFIED
 
@@ -157,7 +165,14 @@ def test_causal_claim_guard_requires_experimental_evidence():
     pat.evidence.dataset_hashes = [ds_obs1.dataset_hash]
     eng.register(pat)
 
-    rec_obs = eng.evaluate(pat, dataset=ds_obs2, is_independent_replication=True)
+    rec_obs = eng.evaluate(
+        pat,
+        dataset=ds_obs2,
+        is_independent_replication=True,
+        source_id="obs-site-2",
+        cohort_id="obs-cohort-2",
+        independence_method="verified_cohort",
+    )
     assert rec_obs.leakage_checks["causation_not_assumed"] is False
     assert "causal_claim_requires_experimental_evidence" in rec_obs.failed_gates
     assert not rec_obs.is_eligible
@@ -169,6 +184,9 @@ def test_causal_claim_guard_requires_experimental_evidence():
             pattern_id=pat.pattern_id,
             dataset_id="rct-exp-3",
             dataset_hash="rct-hash-3",
+            source_id="rct-clinic",
+            cohort_id="rct-trial-arm",
+            independence_method="verified_cohort",
             polarity=EvidencePolarity.POSITIVE,
             sample_count=100,
             positive_matches=92,
@@ -180,7 +198,14 @@ def test_causal_claim_guard_requires_experimental_evidence():
             is_independent_replication=True,
         )
     )
-    rec_rct = eng.evaluate(pat, dataset=ds_obs2, is_independent_replication=True)
+    rec_rct = eng.evaluate(
+        pat,
+        dataset=ds_obs2,
+        is_independent_replication=True,
+        source_id="obs-site-2",
+        cohort_id="obs-cohort-2",
+        independence_method="verified_cohort",
+    )
     assert rec_rct.leakage_checks["causation_not_assumed"] is True
     assert rec_rct.is_eligible
     assert pat.lifecycle.verification_state == VerificationState.VERIFIED
@@ -212,7 +237,15 @@ def test_spearman_group_bootstrap_and_timeseries_block_validation():
     )
     pat.evidence.dataset_refs = [ds_src.dataset_id]
     pat.evidence.dataset_hashes = [ds_src.dataset_hash]
-    rec = ValidationEngine().evaluate(pat, dataset=ds_rep, group_column="site_group", is_independent_replication=True)
+    rec = ValidationEngine().evaluate(
+        pat,
+        dataset=ds_rep,
+        group_column="site_group",
+        is_independent_replication=True,
+        source_id="rep-site",
+        cohort_id="rep-cohort",
+        independence_method="verified_cohort",
+    )
     assert rec.is_eligible
     assert rec.metrics["effect_size"] > 0.90
     assert "ci_lower" in rec.metrics and "ci_upper" in rec.metrics
@@ -230,7 +263,14 @@ def test_spearman_group_bootstrap_and_timeseries_block_validation():
     for pos in (0, 32, 80, 112):
         s2[pos : pos + 16] += motif
     ds_ts2 = eng.ingest(s2, modality=Modality.TIME_SERIES, domain="ind", dataset_id="ts-rep")
-    ts_rec = eng.evaluate(ts_cands[0], dataset=ds_ts2, is_independent_replication=True)
+    ts_rec = eng.evaluate(
+        ts_cands[0],
+        dataset=ds_ts2,
+        is_independent_replication=True,
+        source_id="ts-site-2",
+        cohort_id="ts-cohort-2",
+        independence_method="verified_cohort",
+    )
     assert "min_distance" in ts_rec.metrics
     assert "ci_lower" in ts_rec.metrics and "ci_upper" in ts_rec.metrics
 

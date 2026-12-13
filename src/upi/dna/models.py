@@ -17,6 +17,7 @@ class SignatureEntry(BaseModel):
     fingerprint: str = ""
     tokens: list[str] = Field(default_factory=list)
     numeric_vector: list[float] = Field(default_factory=list)
+    named_features: dict[str, float] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -53,6 +54,9 @@ class DNAComparisonResult(BaseModel):
     modality_match: bool = True
     matching_dimensions: list[str] = Field(default_factory=list)
     mismatching_dimensions: list[str] = Field(default_factory=list)
+    signature_compatibility_issues: list[str] = Field(default_factory=list)
+    aligned_feature_overlap: float | None = None
+    claim_distinctions: dict[str, Any] = Field(default_factory=dict)
     context_differences: list[str] = Field(default_factory=list)
     confidence_limitations: list[str] = Field(default_factory=list)
     explanation: str = ""

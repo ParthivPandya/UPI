@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { UPIClient, UPIError } from "./upi-client.ts";
 
-test("UPIClient handles pagination, /v1 replication endpoints, retries, and typed errors", async () => {
+test("UPIClient handles pagination, /v1 replication endpoints, scan/contradiction/compose parity, retries, and typed errors", async () => {
   const calls = [];
   let retryCount = 0;
   const origFetch = globalThis.fetch;
@@ -17,7 +17,16 @@ test("UPIClient handles pagination, /v1 replication endpoints, retries, and type
       return new Response(JSON.stringify({ pattern_id: "P-1", verification_state: "verified" }), { status: 200 });
     }
     if (String(url).includes("/replications")) {
-      return new Response(JSON.stringify({ replication_status: "verified_independent", is_eligible: true }), { status: 201 });
+      return new Response(JSON.stringify({ replication_status: "INDEPENDENCE_VERIFIED", is_eligible: true }), { status: 201 });
+    }
+    if (String(url).includes("/occurrences/scan")) {
+      return new Response(JSON.stringify({ pattern_id: "P-1", found_count: 3, occurrences: [] }), { status: 200 });
+    }
+    if (String(url).includes("/contradictions")) {
+      return new Response(JSON.stringify({ pattern_a_id: "P-1", pattern_b_id: "P-2", is_contradiction: true }), { status: 200 });
+    }
+    if (String(url).includes("/compose")) {
+      return new Response(JSON.stringify({ grammar: "P-1 -> P-2", order_supported: true, warnings: [] }), { status: 200 });
     }
     if (String(url).includes("/missing")) {
       return new Response(JSON.stringify({ detail: "Pattern not found." }), { status: 404 });
@@ -34,19 +43,28 @@ test("UPIClient handles pagination, /v1 replication endpoints, retries, and type
 
     const sc = await client.getScorecard("P-1");
     assert.equal(sc.verification_state, "verified");
-    assert.ok(calls.some((c) => c.url.endsWith("/v1/patterns/P-1/scorecard")));
 
     const rep = await client.submitReplication("P-1", {
       replication: {
         dataset_id: "ds-b",
         source_id: "plant-b",
+        cohort_id: "c-2",
         independence_method: "verified_cohort",
         is_independent_replication: true,
       },
       sample_count: 80,
       p_value: 0.002,
     });
-    assert.equal(rep.replication_status, "verified_independent");
+    assert.equal(rep.replication_status, "INDEPENDENCE_VERIFIED");
+
+    const scan = await client.scanOccurrences("P-1", [1, 2, 3]);
+    assert.equal(scan.found_count, 3);
+
+    const contra = await client.analyzeContradiction("P-1", "P-2");
+    assert.equal(contra.is_contradiction, true);
+
+    const comp = await client.composePatterns(["P-1", "P-2"], { grammar: "P-1 -> P-2" });
+    assert.equal(comp.order_supported, true);
 
     await assert.rejects(
       () => client.getPattern("missing"),

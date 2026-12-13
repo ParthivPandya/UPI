@@ -43,7 +43,9 @@ def build_scorecard(
         e.dataset_hash for e in evidences if e.dataset_hash
     }
     indep_ev_ds = {e.dataset_id for e in evidences if e.is_independent_replication}
-    indep_eval_ds = {ev.dataset_id for ev in evaluations if ev.replication_status == "verified_independent"}
+    indep_eval_ds = {
+        ev.dataset_id for ev in evaluations if ev.replication_status in ("verified_independent", "INDEPENDENCE_VERIFIED")
+    }
     indep_cnt = max(pattern.evidence.independent_replications, len(indep_ev_ds | indep_eval_ds))
 
     return PatternScorecard(

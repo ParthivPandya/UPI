@@ -19,8 +19,9 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_public_key,
 )
 
-from upi.core.models import PatternDefinition, PatternPack, PatternRelationship
+from upi.core.models import PatternDefinition, PatternPack, PatternRelationship, VisibilityTier
 from upi.core.serialization import canonical_json_hash
+from upi.privacy.policy import PrivacyPolicy, inspect_and_sanitize_pack_payload
 from upi.storage.base import StorageBackend
 
 
@@ -42,17 +43,54 @@ def _parse_semver(ver: str) -> tuple[int, ...]:
 
 
 class TrustedKeyStore:
-    """Stores trusted publisher public keys indexed by key_id."""
+    """Stores pinned publisher public keys, supports key rotation, and enforces revocations."""
 
     def __init__(self, initial_keys: dict[str, bytes] | None = None) -> None:
         self._keys: dict[str, bytes] = dict(initial_keys or {})
+        self._publishers: dict[str, str] = {}
+        self._revoked: dict[str, str] = {}
 
-    def register_key(self, public_pem: bytes, key_id: str | None = None) -> str:
+    def register_key(self, public_pem: bytes, key_id: str | None = None, *, publisher_id: str = "") -> str:
         kid = key_id or compute_key_id(public_pem)
+        if kid in self._revoked:
+            raise ValueError(f"Key '{kid}' is revoked ({self._revoked[kid]}) and cannot be re-registered.")
         self._keys[kid] = public_pem
+        if publisher_id:
+            self._publishers[kid] = publisher_id
         return kid
 
+    def register_publisher(
+        self,
+        publisher_id: str,
+        public_pem: bytes,
+        *,
+        expected_fingerprint: str | None = None,
+    ) -> str:
+        """Pin a publisher's public key fingerprint explicitly (fails if PEM does not match pinned fingerprint)."""
+        kid = compute_key_id(public_pem)
+        if expected_fingerprint and kid != expected_fingerprint:
+            raise ValueError(
+                f"Publisher '{publisher_id}' key fingerprint mismatch: expected '{expected_fingerprint}', got '{kid}'."
+            )
+        return self.register_key(public_pem, key_id=kid, publisher_id=publisher_id)
+
+    def revoke_key(self, key_id: str, reason: str = "revoked_by_policy") -> None:
+        self._revoked[key_id] = reason
+        self._keys.pop(key_id, None)
+
+    def rotate_publisher_key(self, publisher_id: str, old_key_id: str, new_public_pem: bytes) -> str:
+        self.revoke_key(old_key_id, reason=f"rotated_for_{publisher_id}")
+        return self.register_key(new_public_pem, publisher_id=publisher_id)
+
+    def is_revoked(self, key_id: str) -> bool:
+        return key_id in self._revoked
+
+    def get_publisher(self, key_id: str) -> str | None:
+        return self._publishers.get(key_id)
+
     def get_key(self, key_id: str) -> bytes | None:
+        if key_id in self._revoked:
+            return None
         return self._keys.get(key_id)
 
     def list_key_ids(self) -> list[str]:
@@ -78,10 +116,20 @@ class PatternPackManager:
         dependencies: list[str] | None = None,
         relationships: list[PatternRelationship] | None = None,
         benchmark_summary: dict[str, Any] | None = None,
+        publisher_id: str = "",
+        privacy_policy: PrivacyPolicy | None = None,
         signing_secret: str | None = None,
         ed25519_private_pem: bytes | None = None,
         signing_key_id: str | None = None,
     ) -> PatternPack:
+        pol = privacy_policy or PrivacyPolicy(data_license=license_name)
+        is_public = all(p.visibility == VisibilityTier.PUBLIC for p in patterns)
+        raw_dicts = [p.model_dump(mode="json") for p in patterns]
+        sanitized_dicts, scan = inspect_and_sanitize_pack_payload(raw_dicts, policy=pol, is_public=is_public)
+        if not scan.passed:
+            raise ValueError(f"Pack privacy check blocked export due to sensitive data: {', '.join(scan.findings)}")
+        sanitized_patterns = [PatternDefinition.model_validate(d) for d in sanitized_dicts]
+
         pack = PatternPack(
             pack_id=pack_id,
             name=name,
@@ -89,10 +137,18 @@ class PatternPackManager:
             description=description,
             author=author,
             license=license_name,
+            publisher_id=publisher_id or author,
             dependencies=dependencies or [],
-            patterns=patterns,
+            patterns=sanitized_patterns,
             relationships=relationships or [],
             benchmark_summary=benchmark_summary or {},
+            governance={
+                "data_license": pol.data_license,
+                "consent_scope": pol.consent_scope,
+                "retention_days": pol.retention_days,
+                "pii_checked": True,
+                "stripped_fields": scan.stripped_fields,
+            },
         )
         if ed25519_private_pem is not None:
             key = load_pem_private_key(ed25519_private_pem, password=None)
@@ -128,6 +184,8 @@ class PatternPackManager:
             "description": pack.description,
             "author": pack.author,
             "license": pack.license,
+            "publisher_id": pack.publisher_id,
+            "governance": pack.governance,
             "dependencies": list(pack.dependencies),
             "patterns": [p.model_dump(mode="json") for p in pack.patterns],
             "relationships": [r.model_dump(mode="json") for r in pack.relationships],
@@ -144,23 +202,34 @@ class PatternPackManager:
         signing_secret: str | None = None,
         ed25519_public_pem: bytes | None = None,
         trusted_keys: TrustedKeyStore | None = None,
+        pinned_key_fingerprint: str | None = None,
+        expected_publisher_id: str | None = None,
     ) -> tuple[bool, str]:
         expected_digest = self.compute_digest(pack)
         if not pack.content_sha256 or pack.content_sha256 != expected_digest:
             return False, "Content SHA-256 missing or mismatch (pack or metadata tampered/corrupted)."
+        store = trusted_keys or self.trusted_keys
         if pack.signature:
             if pack.signature_algorithm == "Ed25519":
+                if pack.signing_key_id and store.is_revoked(pack.signing_key_id):
+                    return False, f"Signing key '{pack.signing_key_id}' has been revoked."
                 pub_pem = ed25519_public_pem
                 if pub_pem is None and pack.signing_key_id:
-                    store = trusted_keys or self.trusted_keys
                     pub_pem = store.get_key(pack.signing_key_id)
                 if pub_pem is None:
                     return False, f"Pack is Ed25519-signed (key_id={pack.signing_key_id}), but no trusted public key was provided."
                 pub = load_pem_public_key(pub_pem)
                 if not isinstance(pub, Ed25519PublicKey):
                     return False, "Invalid Ed25519 public key."
-                if pack.signing_key_id and compute_key_id(pub_pem) != pack.signing_key_id:
-                    return False, f"Signing key_id mismatch (expected {compute_key_id(pub_pem)}, got {pack.signing_key_id})."
+                actual_kid = compute_key_id(pub_pem)
+                if pack.signing_key_id and actual_kid != pack.signing_key_id:
+                    return False, f"Signing key_id mismatch (expected {actual_kid}, got {pack.signing_key_id})."
+                if pinned_key_fingerprint and actual_kid != pinned_key_fingerprint:
+                    return False, f"Key fingerprint mismatch against pinned publisher trust ({pinned_key_fingerprint} != {actual_kid})."
+                if expected_publisher_id:
+                    bound_pub = store.get_publisher(actual_kid)
+                    if bound_pub != expected_publisher_id and pack.publisher_id != expected_publisher_id:
+                        return False, f"Publisher identity mismatch (expected '{expected_publisher_id}')."
                 try:
                     pub.verify(base64.b64decode(pack.signature), expected_digest.encode("utf-8"))
                 except (InvalidSignature, ValueError, TypeError, KeyError):
@@ -221,6 +290,8 @@ class PatternPackManager:
         require_signature: bool = True,
         allow_unsigned_local: bool = False,
         allow_downgrade: bool = False,
+        pinned_key_fingerprint: str | None = None,
+        expected_publisher_id: str | None = None,
     ) -> int:
         enforce_sig = require_signature and not allow_unsigned_local
         if enforce_sig and not pack.signature:
@@ -233,6 +304,8 @@ class PatternPackManager:
             signing_secret=signing_secret,
             ed25519_public_pem=ed25519_public_pem,
             trusted_keys=trusted_keys,
+            pinned_key_fingerprint=pinned_key_fingerprint,
+            expected_publisher_id=expected_publisher_id,
         )
         if not ok:
             raise ValueError(f"Pack verification failed: {msg}")

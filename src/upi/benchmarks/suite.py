@@ -37,8 +37,20 @@ def _benchmark_industrial_timeseries(seed: int = 42) -> dict[str, Any]:
     base_val = rng.normal(0.0, 0.15, size=180)
     for pos in (16, 48, 96, 144):
         base_val[pos : pos + 16] += motif
-    ds_val = eng.ingest(base_val, modality=Modality.TIME_SERIES, domain="industrial_vibration", dataset_id="ind-plant-b")
-    eval_rec = eng.evaluate(motif_cands[0], dataset=ds_val, is_independent_replication=True, seed=seed) if motif_cands else None
+    ds_val = eng.ingest(base_val, modality=Modality.TIME_SERIES, domain="industrial_vibration", dataset_id="ind-plant-b", source_id="ind_plant_b")
+    eval_rec = (
+        eng.evaluate(
+            motif_cands[0],
+            dataset=ds_val,
+            is_independent_replication=True,
+            source_id="ind_plant_b",
+            cohort_id="plant_b_cohort",
+            independence_method="verified_cohort",
+            seed=seed,
+        )
+        if motif_cands
+        else None
+    )
 
     # Project C (cross-project walk-forward target classification with phase-shifted distractor vs motif)
     distractor = np.cos(np.linspace(0, 5 * np.pi, 16)) * 2.5
@@ -108,9 +120,21 @@ def _benchmark_software_sequences(seed: int = 42) -> dict[str, Any]:
         ["login", "ok", "logout"],
         ["login", "ok", "read", "logout"],
     ]
-    ds_val = eng.ingest(seqs_val, modality=Modality.SEQUENTIAL, domain="software_security_logs", dataset_id="sec-logs-2")
+    ds_val = eng.ingest(seqs_val, modality=Modality.SEQUENTIAL, domain="software_security_logs", dataset_id="sec-logs-2", source_id="auth_cluster_b")
     seq_cands = [c for c in cands if c.pattern.pattern_type == "frequent_subsequence"]
-    eval_rec = eng.evaluate(seq_cands[0], dataset=ds_val, is_independent_replication=True, seed=seed) if seq_cands else None
+    eval_rec = (
+        eng.evaluate(
+            seq_cands[0],
+            dataset=ds_val,
+            is_independent_replication=True,
+            source_id="auth_cluster_b",
+            cohort_id="cluster_b_logs",
+            independence_method="verified_cohort",
+            seed=seed,
+        )
+        if seq_cands
+        else None
+    )
 
     sample_code = """
 def process(items):
@@ -156,9 +180,21 @@ def _benchmark_structured_and_negative_transfer(seed: int = 42) -> dict[str, Any
     x2 = rng.normal(0, 1, size=80)
     y2 = 2.0 * x2 + rng.normal(0, 0.25, size=80)
     df2 = pd.DataFrame({"load": x2, "latency": y2, "random_noise": rng.normal(0, 1, size=80)})
-    ds_val = eng.ingest(df2, modality=Modality.TABULAR, domain="systems_telemetry", dataset_id="sys-2")
+    ds_val = eng.ingest(df2, modality=Modality.TABULAR, domain="systems_telemetry", dataset_id="sys-2", source_id="sys_cluster_b")
     assoc_cands = [c for c in cands if c.pattern.pattern_type == "bivariate_association"]
-    eval_rec = eng.evaluate(assoc_cands[0], dataset=ds_val, is_independent_replication=True, seed=seed) if assoc_cands else None
+    eval_rec = (
+        eng.evaluate(
+            assoc_cands[0],
+            dataset=ds_val,
+            is_independent_replication=True,
+            source_id="sys_cluster_b",
+            cohort_id="cluster_b_telemetry",
+            independence_method="verified_cohort",
+            seed=seed,
+        )
+        if assoc_cands
+        else None
+    )
 
     edges = [("srv1", "db1"), ("db1", "cache1"), ("cache1", "srv1"), ("srv1", "api1"), ("srv1", "api2"), ("srv1", "api3")]
     ds_graph = eng.ingest(edges, modality=Modality.GRAPH, domain="service_topology", dataset_id="topo-1")

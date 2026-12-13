@@ -178,6 +178,8 @@ class EvidenceSummary(BaseModel):
     dataset_hashes: list[str] = Field(default_factory=list)
     source_ids: list[str] = Field(default_factory=list)
     row_fingerprints: list[str] = Field(default_factory=list)
+    fingerprint_method: str = "none"  # none | hmac_sha256 | stripped_for_public_pack
+    fingerprint_coverage: float = 0.0
     sample_count: int = 0
     statistical_assessments: dict[str, Any] = Field(default_factory=dict)
     validation_methodology: str = "unvalidated"
@@ -285,7 +287,9 @@ class EvidenceBundle(BaseModel):
     collection_period: str = ""
     independence_method: str = "none"
     independence_justification: str = ""
-    shared_sample_overlap_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    shared_sample_overlap_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
+    fingerprint_method: str = "none"
+    fingerprint_coverage: float = 0.0
     evaluation_conditions: dict[str, Any] = Field(default_factory=dict)
     sample_count: int = Field(ge=0)
     positive_matches: int = Field(default=0, ge=0)
@@ -355,7 +359,11 @@ class EvaluationRecord(BaseModel):
     confidence_dimensions: ConfidenceDimensions = Field(default_factory=ConfidenceDimensions)
     created_at: datetime = Field(default_factory=utc_now)
     reproducibility_config: dict[str, Any] = Field(default_factory=dict)
-    replication_status: str = "unverified"  # unverified | same_dataset | overlapping_samples | different_content_unverified | verified_independent
+    overlap_status: str = "UNKNOWN"  # UNKNOWN | ESTIMATED_LOW | ESTIMATED_HIGH | VERIFIED
+    fingerprint_method: str = "none"
+    fingerprint_coverage: float = 0.0
+    replication_status: str = "UNKNOWN"  # UNKNOWN | SAME_DATASET | OVERLAPPING | ASSERTED_INDEPENDENT | INDEPENDENCE_REVIEW_REQUIRED | INDEPENDENCE_VERIFIED
+    meta_analysis: dict[str, Any] = Field(default_factory=dict)
 
 
 class ReplicationEvidence(BaseModel):
@@ -398,6 +406,8 @@ class EvaluationRequest(BaseModel):
     p_value_aggregation: Literal["fisher", "stouffer"] = "fisher"
     alpha: float = Field(default=0.05, gt=0.0, le=1.0)
     seed: int = 42
+    n_bootstrap: int = Field(default=200, ge=20)
+    n_permutations: int = Field(default=200, ge=20)
 
 
 class DetectorCompatibilityReport(BaseModel):
@@ -488,6 +498,8 @@ class PatternPack(BaseModel):
     benchmark_summary: dict[str, Any] = Field(default_factory=dict)
     reviews: list[PatternReview] = Field(default_factory=list)
     download_count: int = 0
+    publisher_id: str = ""
+    governance: dict[str, Any] = Field(default_factory=dict)
     content_sha256: str = ""
     signing_key_id: str | None = None
     signature: str | None = None

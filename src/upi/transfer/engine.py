@@ -1,4 +1,4 @@
-"""Controlled cross-domain transferability assessment, fold-isolated feature fitting, time-series splits, and statistical verdict gating."""
+"""Controlled cross-domain transferability engine with validated metrics, fold-isolated preprocessing, universal detector integration, and arbitrary estimator evaluation."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import pandas as pd
 from pydantic import BaseModel, Field
 from scipy import stats
 from sklearn.base import clone
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
@@ -23,10 +24,23 @@ from sklearn.metrics import (
     root_mean_squared_error,
 )
 from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold, TimeSeriesSplit
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import StandardScaler, label_binarize
 
 from upi.core.models import PatternDefinition
+from upi.detectors.registry import DetectorRegistry
 from upi.ingestion.engine import DatasetBundle
+
+METRIC_REGISTRY: dict[tuple[str, str], dict[str, Any]] = {
+    ("accuracy", "classification"): {"direction": "higher_is_better", "averaging": "micro", "min_effect": 0.01, "eq_margin": 0.02},
+    ("balanced_accuracy", "classification"): {"direction": "higher_is_better", "averaging": "macro_recall", "min_effect": 0.01, "eq_margin": 0.02},
+    ("f1", "classification"): {"direction": "higher_is_better", "averaging": "binary_or_macro", "min_effect": 0.015, "eq_margin": 0.025},
+    ("brier", "classification"): {"direction": "lower_is_better", "averaging": "mean_squared_prob_error", "min_effect": 0.01, "eq_margin": 0.02},
+    ("roc_auc", "classification"): {"direction": "higher_is_better", "averaging": "binary_or_ovr_macro", "min_effect": 0.015, "eq_margin": 0.025},
+    ("pr_auc", "classification"): {"direction": "higher_is_better", "averaging": "binary_or_ovr_macro", "min_effect": 0.015, "eq_margin": 0.025},
+    ("r2", "regression"): {"direction": "higher_is_better", "averaging": "variance_weighted", "min_effect": 0.015, "eq_margin": 0.025},
+    ("mae", "regression"): {"direction": "lower_is_better", "averaging": "uniform_mean", "min_effect": None, "eq_margin": None},
+    ("rmse", "regression"): {"direction": "lower_is_better", "averaging": "root_mean_squared", "min_effect": None, "eq_margin": None},
+}
 
 
 class CompatibilityReport(BaseModel):
@@ -48,17 +62,24 @@ class TransferExperimentReport(BaseModel):
     target_domain: str
     task_type: str  # classification | regression
     metric_name: str
+    metric_direction: str = "higher_is_better"
+    averaging_strategy: str = "micro"
     cv_strategy: str = "stratified"
     fold_isolation_enforced: bool = True
+    detector_used: str = "upi.detector.auto"
+    estimator_used: str = "LogisticRegression"
     baseline_mean: float
     baseline_std: float
     pattern_assisted_mean: float
     pattern_assisted_std: float
     performance_delta: float
+    normalized_delta: float = 0.0
+    target_scale: float = 1.0
     delta_ci_lower: float | None = None
     delta_ci_upper: float | None = None
     p_value: float
     significance_test: str = "nadeau_bengio_corrected_t"
+    pattern_feature_importance: float = 0.0
     extra_metrics: dict[str, float] = Field(default_factory=dict)
     verdict: str  # positive_transfer | negative_transfer | neutral | inconclusive
     negative_transfer_detected: bool
@@ -69,12 +90,15 @@ class TransferExperimentReport(BaseModel):
 
 class TransferabilityEngine:
     """
-    Evaluates whether patterns discovered in one domain help another domain using:
-      - Fold-isolated feature fitting (prevents train/test contamination)
-      - Stratified, Group, Walk-Forward (TimeSeriesSplit), and Purged/Embargoed CV
-      - Configurable metrics (accuracy, balanced_accuracy, f1, roc_auc, pr_auc, r2, mae, rmse)
-      - Nadeau-Bengio corrected t-test + 95% CI + 4-state verdict (positive/negative/neutral/inconclusive)
+    Evaluates cross-project transferability using:
+      - Universal Detector Registry for non-zero features across every PatternFamily
+      - Inside-fold SimpleImputer (with missingness indicators) and scaling
+      - Arbitrary user estimators / factories / Scikit-learn Pipelines
+      - Walk-forward & purged/embargoed CV + validated metric registry (no silent metric fallback)
     """
+
+    def __init__(self, detector_registry: DetectorRegistry | None = None) -> None:
+        self.detectors = detector_registry or DetectorRegistry()
 
     def assess_compatibility(
         self, pattern: PatternDefinition, target_dataset: DatasetBundle
@@ -127,9 +151,10 @@ class TransferabilityEngine:
             raise ValueError(f"X_target ({len(X)}) and y_target ({len(y)}) must have identical length.")
         if len(X) < 6:
             raise ValueError(f"Transfer evaluation requires at least 6 samples (got {len(X)}).")
-        if not np.isfinite(X).all():
-            raise ValueError("X_target contains NaN or infinite values.")
-        if not np.isfinite(np.asarray(y, dtype=float)).all():
+        if np.isinf(X).any():
+            raise ValueError("X_target contains infinite values (NaNs are imputed cleanly inside folds).")
+        y_num = np.asarray(y, dtype=float)
+        if not np.isfinite(y_num).all():
             raise ValueError("y_target contains NaN or infinite values.")
         if groups is not None:
             if len(groups) != len(y):
@@ -201,16 +226,17 @@ class TransferabilityEngine:
             raise ValueError(f"CV strategy '{strategy}' produced 0 valid splits after purging/embargo.")
         return splits, strategy
 
-    @staticmethod
     def _compute_fold_feature(
+        self,
         X_tr: np.ndarray,
         y_tr: np.ndarray,
         X_te: np.ndarray,
         pattern: PatternDefinition,
         pattern_feature_fn: Any,
         pattern_feature_transformer: Any,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Compute pattern features STRICTLY inside each fold to prevent cross-fold leakage."""
+        detector: Any,
+    ) -> tuple[np.ndarray, np.ndarray, str]:
+        """Compute pattern features STRICTLY inside each fold."""
         if pattern_feature_transformer is not None:
             try:
                 tr = clone(pattern_feature_transformer)
@@ -218,7 +244,7 @@ class TransferabilityEngine:
                 tr = copy.deepcopy(pattern_feature_transformer)
             f_tr = np.asarray(tr.fit_transform(X_tr, y_tr), dtype=float).reshape(len(X_tr), -1)
             f_te = np.asarray(tr.transform(X_te), dtype=float).reshape(len(X_te), -1)
-            return f_tr, f_te
+            return f_tr, f_te, type(pattern_feature_transformer).__name__
 
         if pattern_feature_fn is not None:
             if hasattr(pattern_feature_fn, "fit") and hasattr(pattern_feature_fn, "transform"):
@@ -229,14 +255,27 @@ class TransferabilityEngine:
                 tr.fit(X_tr, y_tr)
                 f_tr = np.asarray(tr.transform(X_tr), dtype=float).reshape(len(X_tr), -1)
                 f_te = np.asarray(tr.transform(X_te), dtype=float).reshape(len(X_te), -1)
-                return f_tr, f_te
+                return f_tr, f_te, type(pattern_feature_fn).__name__
             f_tr = np.asarray(pattern_feature_fn(X_tr, pattern), dtype=float).reshape(len(X_tr), -1)
             f_te = np.asarray(pattern_feature_fn(X_te, pattern), dtype=float).reshape(len(X_te), -1)
-            return f_tr, f_te
+            return f_tr, f_te, getattr(pattern_feature_fn, "__name__", "custom_feature_fn")
 
-        f_tr = TransferabilityEngine._default_pattern_feature(X_tr, pattern)
-        f_te = TransferabilityEngine._default_pattern_feature(X_te, pattern)
-        return f_tr, f_te
+        det = copy.deepcopy(detector) if detector is not None else copy.deepcopy(self.detectors.resolve(pattern))
+        det.fit(pattern, X_tr, y_tr)
+        f_tr = np.asarray(det.transform(pattern, X_tr), dtype=float).reshape(len(X_tr), -1)
+        f_te = np.asarray(det.transform(pattern, X_te), dtype=float).reshape(len(X_te), -1)
+        return f_tr, f_te, det.detector_name
+
+    @staticmethod
+    def _build_estimator(estimator: Any, estimator_factory: Any, is_clf: bool, seed: int) -> Any:
+        if estimator is not None:
+            try:
+                return clone(estimator)
+            except (TypeError, AttributeError):
+                return copy.deepcopy(estimator)
+        if estimator_factory is not None:
+            return estimator_factory(is_clf, seed)
+        return LogisticRegression(max_iter=500, random_state=seed) if is_clf else Ridge(alpha=1.0)
 
     @staticmethod
     def _score_predictions(
@@ -244,27 +283,51 @@ class TransferabilityEngine:
         y_true: np.ndarray,
         y_pred: np.ndarray,
         y_prob: np.ndarray | None,
+        classes: np.ndarray | None,
         is_clf: bool,
     ) -> float:
         if is_clf:
-            binary = len(np.unique(y_true)) == 2
+            uniq = np.unique(y_true)
+            binary = len(uniq) == 2 and (classes is None or len(classes) == 2)
+            if metric_name == "accuracy":
+                return float(accuracy_score(y_true, y_pred))
             if metric_name == "balanced_accuracy":
                 return float(balanced_accuracy_score(y_true, y_pred))
             if metric_name == "f1":
                 return float(f1_score(y_true, y_pred, average="binary" if binary else "macro", zero_division=0))
-            if metric_name == "pr_auc" and y_prob is not None and binary:
-                return float(average_precision_score(y_true, y_prob[:, 1]))
-            if metric_name == "roc_auc" and y_prob is not None:
+            if metric_name == "brier":
+                if y_prob is None:
+                    raise ValueError("Metric 'brier' requires estimator.predict_proba().")
                 if binary:
-                    return float(roc_auc_score(y_true, y_prob[:, 1]))
+                    return float(brier_score_loss(y_true == (classes[1] if classes is not None else 1), y_prob[:, 1]))
+                if classes is None:
+                    raise ValueError("Class labels required for multiclass 'brier' scoring.")
+                Y_bin = label_binarize(y_true, classes=classes)
+                return float(np.mean(np.sum((y_prob - Y_bin) ** 2, axis=1) / len(classes)))
+            if metric_name == "pr_auc":
+                if y_prob is None:
+                    raise ValueError("Metric 'pr_auc' requires estimator.predict_proba().")
+                if binary:
+                    return float(average_precision_score(y_true == (classes[1] if classes is not None else 1), y_prob[:, 1]))
+                if classes is None:
+                    raise ValueError("Class labels required for multiclass 'pr_auc' scoring.")
+                Y_bin = label_binarize(y_true, classes=classes)
+                return float(average_precision_score(Y_bin, y_prob, average="macro"))
+            if metric_name == "roc_auc":
+                if y_prob is None:
+                    raise ValueError("Metric 'roc_auc' requires estimator.predict_proba().")
+                if binary:
+                    return float(roc_auc_score(y_true == (classes[1] if classes is not None else 1), y_prob[:, 1]))
                 return float(roc_auc_score(y_true, y_prob, multi_class="ovr"))
-            return float(accuracy_score(y_true, y_pred))
+            raise ValueError(f"Unsupported classification metric '{metric_name}'.")
 
+        if metric_name == "r2":
+            return float(r2_score(y_true, y_pred))
         if metric_name == "mae":
             return float(mean_absolute_error(y_true, y_pred))
         if metric_name == "rmse":
             return float(root_mean_squared_error(y_true, y_pred))
-        return float(r2_score(y_true, y_pred))
+        raise ValueError(f"Unsupported regression metric '{metric_name}'.")
 
     def evaluate_transfer(
         self,
@@ -274,26 +337,33 @@ class TransferabilityEngine:
         *,
         target_domain: str = "target",
         task_type: Literal["auto", "classification", "regression"] = "auto",
+        strict_task_type: bool = False,
         cv_strategy: Literal[
             "auto", "stratified", "kfold", "group", "walk_forward", "purged_walk_forward"
         ] = "auto",
         eval_metric: str = "auto",
         feature_indices: list[int] | None = None,
         groups: np.ndarray | None = None,
+        detector: Any = None,
         pattern_feature_fn: Any = None,
         pattern_feature_transformer: Any = None,
+        estimator: Any = None,
+        estimator_factory: Any = None,
         n_splits: int = 5,
         purge_samples: int = 0,
         embargo_samples: int = 0,
         alpha: float = 0.05,
-        min_effect_margin: float = 0.01,
-        equivalence_margin: float = 0.02,
+        min_effect_margin: float | None = None,
+        equivalence_margin: float | None = None,
         seed: int = 42,
     ) -> TransferExperimentReport:
-        """Run a fold-isolated transfer experiment and classify verdict only with statistical backing."""
+        """Run a fold-isolated transfer experiment with validated metrics and arbitrary estimator support."""
         X = np.asarray(X_target, dtype=float)
         y = np.asarray(y_target)
         limitations: list[str] = []
+
+        if strict_task_type and task_type == "auto":
+            raise ValueError("strict_task_type=True requires explicit task_type='classification' or 'regression'.")
 
         if task_type == "classification":
             is_clf = True
@@ -304,10 +374,32 @@ class TransferabilityEngine:
             is_clf = len(unique_y) <= 10 and np.all(np.equal(np.mod(unique_y, 1), 0))
             limitations.append("task_type='auto' inferred; pass explicit task_type for integer-valued regression.")
 
+        task_str = "classification" if is_clf else "regression"
+        metric_name = ("accuracy" if is_clf else "r2") if eval_metric == "auto" else eval_metric
+        reg_entry = METRIC_REGISTRY.get((metric_name, task_str))
+        if reg_entry is None:
+            valid_for_task = [m for (m, t) in METRIC_REGISTRY if t == task_str]
+            raise ValueError(
+                f"Metric '{metric_name}' is invalid for task '{task_str}'. Supported: {valid_for_task}"
+            )
+
         self._validate_inputs(X, y, is_clf, groups, n_splits)
 
-        metric_name = ("accuracy" if is_clf else "r2") if eval_metric == "auto" else eval_metric
-        lower_is_better = metric_name in ("mae", "rmse", "brier")
+        direction = reg_entry["direction"]
+        lower_is_better = direction == "lower_is_better"
+        target_scale = float(np.std(y)) if not is_clf else 1.0
+        target_scale = max(1e-8, target_scale)
+
+        eff_margin = (
+            float(min_effect_margin)
+            if min_effect_margin is not None
+            else (0.02 * target_scale if reg_entry["min_effect"] is None else float(reg_entry["min_effect"]))
+        )
+        eq_margin = (
+            float(equivalence_margin)
+            if equivalence_margin is not None
+            else (0.04 * target_scale if reg_entry["eq_margin"] is None else float(reg_entry["eq_margin"]))
+        )
 
         splits, used_strategy = self._build_splits(
             X,
@@ -334,58 +426,98 @@ class TransferabilityEngine:
         rmse_base: list[float] = []
         rmse_aug: list[float] = []
         train_test_ratios: list[float] = []
+        imp_drops: list[float] = []
 
         binary_clf = is_clf and len(np.unique(y)) == 2
         X_mapped = X[:, feature_indices] if feature_indices else X
+        detector_used = "upi.detector"
+        estimator_used = "LogisticRegression" if is_clf else "Ridge"
 
         for train_idx, test_idx in splits:
             train_test_ratios.append(len(test_idx) / max(1, len(train_idx)))
 
-            f_tr, f_te = self._compute_fold_feature(
-                X_mapped[train_idx],
+            # 1. Fit tabular missing-value imputation + missingness indicators STRICTLY inside each fold
+            has_nan = bool(np.isnan(X[train_idx]).any() or np.isnan(X[test_idx]).any())
+            if has_nan:
+                imp = SimpleImputer(strategy="median", add_indicator=True)
+                X_tr_clean = imp.fit_transform(X[train_idx])
+                X_te_clean = imp.transform(X[test_idx])
+                X_map_tr = np.nan_to_num(X_mapped[train_idx], nan=0.0)
+                X_map_te = np.nan_to_num(X_mapped[test_idx], nan=0.0)
+            else:
+                X_tr_clean = X[train_idx]
+                X_te_clean = X[test_idx]
+                X_map_tr = X_mapped[train_idx]
+                X_map_te = X_mapped[test_idx]
+
+            # 2. Compute pattern features inside each fold using Universal Detector or user callback
+            f_tr, f_te, detector_used = self._compute_fold_feature(
+                X_map_tr,
                 y[train_idx],
-                X_mapped[test_idx],
+                X_map_te,
                 pattern,
                 pattern_feature_fn,
                 pattern_feature_transformer,
+                detector,
             )
+            f_tr = np.nan_to_num(f_tr, nan=0.0)
+            f_te = np.nan_to_num(f_te, nan=0.0)
 
-            Xa_tr_raw = np.hstack([X[train_idx], f_tr])
-            Xa_te_raw = np.hstack([X[test_idx], f_te])
+            Xa_tr_raw = np.hstack([X_tr_clean, f_tr])
+            Xa_te_raw = np.hstack([X_te_clean, f_te])
 
             scaler_b = StandardScaler()
-            Xb_tr = scaler_b.fit_transform(X[train_idx])
-            Xb_te = scaler_b.transform(X[test_idx])
+            Xb_tr = scaler_b.fit_transform(X_tr_clean)
+            Xb_te = scaler_b.transform(X_te_clean)
 
             scaler_a = StandardScaler()
             Xa_tr = scaler_a.fit_transform(Xa_tr_raw)
             Xa_te = scaler_a.transform(Xa_te_raw)
 
-            if is_clf:
-                mb = LogisticRegression(max_iter=500, random_state=seed)
-                ma = LogisticRegression(max_iter=500, random_state=seed)
-            else:
-                mb = Ridge(alpha=1.0)
-                ma = Ridge(alpha=1.0)
+            mb = self._build_estimator(estimator, estimator_factory, is_clf, seed)
+            ma = self._build_estimator(estimator, estimator_factory, is_clf, seed)
+            estimator_used = type(mb).__name__
 
             mb.fit(Xb_tr, y[train_idx])
             ma.fit(Xa_tr, y[train_idx])
             pred_b = mb.predict(Xb_te)
             pred_a = ma.predict(Xa_te)
-            prob_b = mb.predict_proba(Xb_te) if is_clf else None
-            prob_a = ma.predict_proba(Xa_te) if is_clf else None
+            prob_b = mb.predict_proba(Xb_te) if (is_clf and hasattr(mb, "predict_proba")) else None
+            prob_a = ma.predict_proba(Xa_te) if (is_clf and hasattr(ma, "predict_proba")) else None
+            classes = getattr(ma, "classes_", None)
 
-            base_scores.append(self._score_predictions(metric_name, y[test_idx], pred_b, prob_b, is_clf))
-            aug_scores.append(self._score_predictions(metric_name, y[test_idx], pred_a, prob_a, is_clf))
+            sc_b = self._score_predictions(metric_name, y[test_idx], pred_b, prob_b, classes, is_clf)
+            sc_a = self._score_predictions(metric_name, y[test_idx], pred_a, prob_a, classes, is_clf)
+            base_scores.append(sc_b)
+            aug_scores.append(sc_a)
+
+            # Quick fold-level permutation importance of augmented pattern feature columns
+            rng_perm = np.random.default_rng(seed + len(base_scores))
+            n_base_cols = Xb_tr.shape[1]
+            Xa_perm = Xa_te.copy()
+            for c_idx in range(n_base_cols, Xa_te.shape[1]):
+                Xa_perm[:, c_idx] = rng_perm.permutation(Xa_perm[:, c_idx])
+            pred_p = ma.predict(Xa_perm)
+            prob_p = ma.predict_proba(Xa_perm) if (is_clf and hasattr(ma, "predict_proba")) else None
+            sc_p = self._score_predictions(metric_name, y[test_idx], pred_p, prob_p, classes, is_clf)
+            drop = (sc_p - sc_a) if lower_is_better else (sc_a - sc_p)
+            imp_drops.append(max(0.0, float(drop)))
 
             if is_clf:
                 bal_base.append(float(balanced_accuracy_score(y[test_idx], pred_b)))
                 bal_aug.append(float(balanced_accuracy_score(y[test_idx], pred_a)))
-                if binary_clf and prob_b is not None and prob_a is not None and len(np.unique(y[test_idx])) == 2:
-                    pr_aucs_base.append(float(average_precision_score(y[test_idx], prob_b[:, 1])))
-                    pr_aucs_aug.append(float(average_precision_score(y[test_idx], prob_a[:, 1])))
-                    briers_base.append(float(brier_score_loss(y[test_idx], prob_b[:, 1])))
-                    briers_aug.append(float(brier_score_loss(y[test_idx], prob_a[:, 1])))
+                if (
+                    binary_clf
+                    and prob_b is not None
+                    and prob_a is not None
+                    and classes is not None
+                    and len(np.unique(y[test_idx])) >= 2
+                ):
+                    pos_cls = classes[1]
+                    pr_aucs_base.append(float(average_precision_score(y[test_idx] == pos_cls, prob_b[:, 1])))
+                    pr_aucs_aug.append(float(average_precision_score(y[test_idx] == pos_cls, prob_a[:, 1])))
+                    briers_base.append(float(brier_score_loss(y[test_idx] == pos_cls, prob_b[:, 1])))
+                    briers_aug.append(float(brier_score_loss(y[test_idx] == pos_cls, prob_a[:, 1])))
             else:
                 mae_base.append(float(mean_absolute_error(y[test_idx], pred_b)))
                 mae_aug.append(float(mean_absolute_error(y[test_idx], pred_a)))
@@ -397,13 +529,14 @@ class TransferabilityEngine:
         a_mean = float(np.mean(aug_scores))
         a_std = float(np.std(aug_scores))
 
-        # Improvement delta > 0 ALWAYS means pattern-assisted beat baseline
+        # Positive delta ALWAYS means pattern-assisted beat baseline
         diffs = (
             np.asarray(base_scores) - np.asarray(aug_scores)
             if lower_is_better
             else np.asarray(aug_scores) - np.asarray(base_scores)
         )
         delta = float(np.mean(diffs))
+        norm_delta = round(delta / max(1e-8, target_scale), 4)
 
         k = len(diffs)
         ci_lo: float | None = None
@@ -420,14 +553,12 @@ class TransferabilityEngine:
         else:
             pos_folds = int(np.sum(diffs > 0))
             neg_folds = int(np.sum(diffs < 0))
-            if k >= 2 and (pos_folds == k or neg_folds == k) and abs(delta) >= min_effect_margin:
+            if k >= 2 and (pos_folds == k or neg_folds == k) and abs(delta) >= eff_margin:
                 p_val = float(stats.binomtest(max(pos_folds, neg_folds), k, p=0.5, alternative="two-sided").pvalue)
-                ci_lo = round(delta, 4)
-                ci_hi = round(delta, 4)
             else:
                 p_val = 1.0
-                ci_lo = round(delta, 4)
-                ci_hi = round(delta, 4)
+            ci_lo = round(delta, 4)
+            ci_hi = round(delta, 4)
 
         extra: dict[str, float] = {}
         if is_clf and bal_base:
@@ -447,35 +578,36 @@ class TransferabilityEngine:
         stat_sig = p_val <= alpha
         ci_positive = ci_lo is not None and ci_lo > 0.0
         ci_negative = ci_hi is not None and ci_hi < 0.0
-        within_eq = ci_lo is not None and ci_hi is not None and ci_lo >= -equivalence_margin and ci_hi <= equivalence_margin
+        within_eq = ci_lo is not None and ci_hi is not None and ci_lo >= -eq_margin and ci_hi <= eq_margin
 
-        if delta >= min_effect_margin and stat_sig and ci_positive:
+        if delta >= eff_margin and stat_sig and ci_positive:
             verdict = "positive_transfer"
             neg = False
             expl = (
-                f"Positive transfer established: {metric_name} improved by {delta:+.4f} "
-                f"({b_mean:.4f} -> {a_mean:.4f}, 95% CI [{ci_lo:+.4f}, {ci_hi:+.4f}], p={p_val:.4f})."
+                f"Positive transfer established via '{estimator_used}' + '{detector_used}': "
+                f"{metric_name} improved by {delta:+.4f} ({b_mean:.4f} -> {a_mean:.4f}, "
+                f"95% CI [{ci_lo:+.4f}, {ci_hi:+.4f}], p={p_val:.4f})."
             )
-        elif delta <= -min_effect_margin and stat_sig and ci_negative:
+        elif delta <= -eff_margin and stat_sig and ci_negative:
             verdict = "negative_transfer"
             neg = True
             expl = (
-                f"Negative transfer established: performance worsened by {delta:+.4f} "
+                f"Negative transfer established via '{estimator_used}': performance degraded by {delta:+.4f} "
                 f"({b_mean:.4f} -> {a_mean:.4f}, 95% CI [{ci_lo:+.4f}, {ci_hi:+.4f}], p={p_val:.4f}). "
                 f"Do NOT apply this pattern to '{target_domain}'."
             )
-        elif within_eq and abs(delta) < min_effect_margin:
+        elif within_eq and abs(delta) < eff_margin:
             verdict = "neutral"
             neg = False
             expl = (
-                f"Neutral transfer: delta={delta:+.4f} (95% CI [{ci_lo:+.4f}, {ci_hi:+.4f}]) lies within "
-                f"equivalence margin +/-{equivalence_margin:.2f}."
+                f"Neutral transfer: improvement delta={delta:+.4f} (95% CI [{ci_lo:+.4f}, {ci_hi:+.4f}]) "
+                f"lies within equivalence margin +/-{eq_margin:.4f}."
             )
         else:
             verdict = "inconclusive"
             neg = False
             expl = (
-                f"Inconclusive transfer: observed delta={delta:+.4f} ({b_mean:.4f} -> {a_mean:.4f}, "
+                f"Inconclusive transfer: delta={delta:+.4f} ({b_mean:.4f} -> {a_mean:.4f}, "
                 f"CI [{ci_lo:+.4f}, {ci_hi:+.4f}], p={p_val:.4f}) lacks statistical confidence "
                 f"at alpha={alpha} to classify benefit or harm."
             )
@@ -483,18 +615,25 @@ class TransferabilityEngine:
         return TransferExperimentReport(
             source_pattern_id=pattern.pattern_id,
             target_domain=target_domain,
-            task_type="classification" if is_clf else "regression",
+            task_type=task_str,
             metric_name=metric_name,
+            metric_direction=direction,
+            averaging_strategy=reg_entry["averaging"],
             cv_strategy=used_strategy,
             fold_isolation_enforced=True,
+            detector_used=detector_used,
+            estimator_used=estimator_used,
             baseline_mean=round(b_mean, 4),
             baseline_std=round(b_std, 4),
             pattern_assisted_mean=round(a_mean, 4),
             pattern_assisted_std=round(a_std, 4),
             performance_delta=round(delta, 4),
+            normalized_delta=norm_delta,
+            target_scale=round(target_scale, 4),
             delta_ci_lower=ci_lo,
             delta_ci_upper=ci_hi,
             p_value=round(p_val, 6),
+            pattern_feature_importance=round(float(np.mean(imp_drops)) if imp_drops else 0.0, 4),
             extra_metrics=extra,
             verdict=verdict,
             negative_transfer_detected=neg,
@@ -505,29 +644,5 @@ class TransferabilityEngine:
 
     @staticmethod
     def _default_pattern_feature(X: np.ndarray, pattern: PatternDefinition) -> np.ndarray:
-        """Compute stateless fold-safe pattern similarity signal (z-normalized motif or centroid distance)."""
-        if pattern.representations.temporal and isinstance(pattern.representations.temporal.get("shape_vector"), list):
-            shape = np.asarray(pattern.representations.temporal["shape_vector"], dtype=float)
-            w = len(shape)
-            if X.shape[1] >= w:
-                dists = []
-                for row in X:
-                    best = np.inf
-                    for i in range(X.shape[1] - w + 1):
-                        win = row[i : i + w]
-                        std = float(np.std(win))
-                        zw = (win - float(np.mean(win))) / std if std > 1e-8 else np.zeros_like(win)
-                        d = float(np.linalg.norm(zw - shape))
-                        best = min(best, d)
-                    dists.append(1.0 / (1.0 + best))
-                return np.asarray(dists, dtype=float).reshape(-1, 1)
-
-        if pattern.representations.numerical_features:
-            vals = list(pattern.representations.numerical_features.values())
-            k = min(X.shape[1], len(vals))
-            if k > 0:
-                ref = np.asarray(vals[:k], dtype=float)
-                dists = np.linalg.norm(X[:, :k] - ref, axis=1, keepdims=True)
-                return 1.0 / (1.0 + dists)
-
-        return np.zeros((len(X), 1), dtype=float)
+        """Delegate cleanly to DetectorRegistry (retained for backward compatibility)."""
+        return DetectorRegistry().resolve(pattern).transform(pattern, X)

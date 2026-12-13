@@ -1,15 +1,16 @@
-"""Universal Data Ingestion Engine supporting tabular, time-series, sequential, graph, text, code, and multimodal data."""
+"""Universal Data Ingestion Engine with causal time-series preprocessing, timestamp preservation, and keyed HMAC overlap fingerprints."""
 
 from __future__ import annotations
 
 import ast
 import hashlib
+import hmac
 import json
-import re
+import secrets
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import networkx as nx
 import numpy as np
@@ -18,21 +19,12 @@ from pydantic import BaseModel, Field
 
 from upi.core.models import Modality
 from upi.core.serialization import canonical_json_hash
-
-_PII_PATTERNS = [
-    (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b"), "[REDACTED_EMAIL]"),
-    (re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[REDACTED_SSN]"),
-    (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "[REDACTED_IP]"),
-    (re.compile(r"\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"), "[REDACTED_PHONE]"),
-]
+from upi.privacy.policy import redact_sensitive_text, scan_text_for_sensitive_data
 
 
 def redact_pii_text(text: str) -> str:
-    """Redact common PII patterns from text."""
-    out = text
-    for pattern, repl in _PII_PATTERNS:
-        out = pattern.sub(repl, out)
-    return out
+    """Redact common PII and credential patterns from text."""
+    return redact_sensitive_text(text)
 
 
 class DataQualityReport(BaseModel):
@@ -61,15 +53,26 @@ class DatasetBundle(BaseModel):
     source_uri: str = "memory"
     ingested_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     pii_redacted: bool = False
+    sensitive_findings: list[str] = Field(default_factory=list)
     quality: DataQualityReport = Field(default_factory=DataQualityReport)
     schema_info: dict[str, Any] = Field(default_factory=dict)
+    timestamps: list[str] = Field(default_factory=list)
+    timezone: str | None = None
+    timestamps_monotonic: bool = True
+    missing_indicators: Any = None
     row_fingerprints: list[str] = Field(default_factory=list)
+    fingerprint_method: str = "none"
+    fingerprint_coverage: float = 0.0
     provenance: dict[str, Any] = Field(default_factory=dict)
     data: Any = None
 
 
 class UniversalIngestionEngine:
-    """Ingests files, in-memory objects, or streams across modalities without forcing a single math representation."""
+    """Ingests files, in-memory objects, or streams across modalities with causal-safe preprocessing."""
+
+    def __init__(self, fingerprint_key: bytes | None = None) -> None:
+        # Process/engine-scoped secret HMAC key ensures private equality without exposing raw record hashes
+        self._fingerprint_key = fingerprint_key or secrets.token_bytes(32)
 
     def ingest(
         self,
@@ -80,11 +83,19 @@ class UniversalIngestionEngine:
         dataset_id: str | None = None,
         dataset_version: str = "1.0.0",
         source_id: str = "",
-        missing_strategy: str = "drop_or_impute",
+        missing_strategy: str | None = None,
+        timestamp_column: str | None = None,
+        order_policy: Literal["preserve", "sort", "reject"] = "preserve",
         redact_pii: bool = False,
         target_column: str | None = None,
+        fingerprint_key: bytes | None = None,
     ) -> DatasetBundle:
         mod = Modality(modality) if isinstance(modality, str) else modality
+        eff_missing = missing_strategy or (
+            "forward_only"
+            if mod in (Modality.TIME_SERIES, Modality.SENSOR, Modality.AUDIO)
+            else "drop_or_impute"
+        )
         source_uri = "memory"
         raw = source
 
@@ -98,12 +109,23 @@ class UniversalIngestionEngine:
             else:
                 raise FileNotFoundError(f"Ingestion source file not found: {source}")
 
-        normalized, quality, schema_info = self._normalize(
-            raw, mod, missing_strategy=missing_strategy, redact_pii=redact_pii, target_column=target_column
+        normalized, quality, schema_info, ts_meta = self._normalize(
+            raw,
+            mod,
+            missing_strategy=eff_missing,
+            redact_pii=redact_pii,
+            target_column=target_column,
+            timestamp_column=timestamp_column,
+            order_policy=order_policy,
         )
         ds_hash = self._compute_hash(normalized, mod)
-        row_fps = self._compute_row_fingerprints(normalized, mod)
+        hmac_key = fingerprint_key or self._fingerprint_key
+        row_fps, fp_method, fp_cov = self._compute_row_fingerprints(normalized, mod, hmac_key)
         ds_id = dataset_id or f"ds-{mod.value}-{ds_hash[:10]}"
+
+        sensitive_hits: list[str] = []
+        if isinstance(normalized, list) and normalized and isinstance(normalized[0], str):
+            sensitive_hits = scan_text_for_sensitive_data("\n".join(normalized[:200]))
 
         return DatasetBundle(
             dataset_id=ds_id,
@@ -114,13 +136,24 @@ class UniversalIngestionEngine:
             source_id=source_id,
             source_uri=source_uri,
             pii_redacted=redact_pii,
+            sensitive_findings=sensitive_hits,
             quality=quality,
             schema_info=schema_info,
+            timestamps=ts_meta.get("timestamps", []),
+            timezone=ts_meta.get("timezone"),
+            timestamps_monotonic=bool(ts_meta.get("timestamps_monotonic", True)),
+            missing_indicators=ts_meta.get("missing_indicators"),
             row_fingerprints=row_fps,
+            fingerprint_method=fp_method,
+            fingerprint_coverage=fp_cov,
             provenance={
                 "source_id": source_id,
                 "source_uri": source_uri,
-                "missing_strategy": missing_strategy,
+                "missing_strategy": eff_missing,
+                "order_policy": order_policy,
+                "causal_preprocessing": bool(ts_meta.get("causal_preprocessing", eff_missing != "drop_or_impute" or mod != Modality.TABULAR)),
+                "bfill_used": False,
+                "fitted_on_full_dataset": bool(ts_meta.get("fitted_on_full_dataset", False)),
                 "pii_redacted": redact_pii,
                 "target_column": target_column,
             },
@@ -154,11 +187,11 @@ class UniversalIngestionEngine:
             return pd.read_csv(path)
         if suffix == ".json":
             return json.loads(path.read_text(encoding="utf-8"))
-        if suffix in (".txt", ".log", ".py", ".md"):
-            return path.read_text(encoding="utf-8")
         if suffix == ".npy":
             return np.load(path, allow_pickle=False)
-        if mod in (Modality.TEXT, Modality.CODE, Modality.LOGS, Modality.DOCUMENT):
+        if suffix in (".txt", ".log", ".md"):
+            return path.read_text(encoding="utf-8")
+        if suffix == ".py":
             return path.read_text(encoding="utf-8")
         raise ValueError(f"Unsupported file extension '{suffix}' for modality '{mod.value}'.")
 
@@ -170,31 +203,42 @@ class UniversalIngestionEngine:
         missing_strategy: str,
         redact_pii: bool,
         target_column: str | None,
-    ) -> tuple[Any, DataQualityReport, dict[str, Any]]:
+        timestamp_column: str | None,
+        order_policy: str,
+    ) -> tuple[Any, DataQualityReport, dict[str, Any], dict[str, Any]]:
         if mod in (Modality.TABULAR, Modality.NUMERICAL):
             return self._normalize_tabular(raw, missing_strategy, redact_pii, target_column)
         if mod in (Modality.TIME_SERIES, Modality.SENSOR, Modality.AUDIO):
-            return self._normalize_timeseries(raw, missing_strategy)
+            return self._normalize_timeseries(
+                raw, missing_strategy, timestamp_column=timestamp_column, order_policy=order_policy
+            )
         if mod in (Modality.SEQUENTIAL, Modality.EVENT_STREAM, Modality.LOGS):
-            return self._normalize_sequences(raw, redact_pii)
+            data, q, info = self._normalize_sequences(raw, redact_pii)
+            return data, q, info, {}
         if mod == Modality.GRAPH:
-            return self._normalize_graph(raw)
+            data, q, info = self._normalize_graph(raw)
+            return data, q, info, {}
         if mod in (Modality.TEXT, Modality.DOCUMENT):
-            return self._normalize_text(raw, redact_pii)
+            data, q, info = self._normalize_text(raw, redact_pii)
+            return data, q, info, {}
         if mod == Modality.CODE:
-            return self._normalize_code(raw)
+            data, q, info = self._normalize_code(raw)
+            return data, q, info, {}
         if mod in (Modality.IMAGE, Modality.VIDEO):
-            return self._normalize_media_array(raw, mod)
+            data, q, info = self._normalize_media_array(raw, mod)
+            return data, q, info, {}
         if mod == Modality.SPATIAL:
-            return self._normalize_spatial(raw)
+            data, q, info = self._normalize_spatial(raw)
+            return data, q, info, {}
         if mod == Modality.MULTIMODAL:
-            return self._normalize_multimodal(raw, missing_strategy, redact_pii)
+            data, q, info = self._normalize_multimodal(raw, missing_strategy, redact_pii)
+            return data, q, info, {}
         return self._normalize_tabular(raw, missing_strategy, redact_pii, target_column)
 
     @staticmethod
     def _normalize_tabular(
         raw: Any, missing_strategy: str, redact_pii: bool, target_column: str | None
-    ) -> tuple[pd.DataFrame, DataQualityReport, dict[str, Any]]:
+    ) -> tuple[pd.DataFrame, DataQualityReport, dict[str, Any], dict[str, Any]]:
         if isinstance(raw, pd.DataFrame):
             df = raw.copy()
         elif isinstance(raw, np.ndarray):
@@ -212,16 +256,40 @@ class UniversalIngestionEngine:
         missing_count = int(df.isna().sum().sum())
         total_cells = max(1, int(df.shape[0] * max(1, df.shape[1])))
         dup_count = int(df.duplicated().sum()) if len(df) > 0 else 0
+        fitted_full = False
+        warnings: list[str] = []
 
         if missing_count > 0 and missing_strategy == "drop_or_impute":
+            fitted_full = True
             for col in df.columns:
                 if pd.api.types.is_numeric_dtype(df[col]):
                     med = df[col].median()
                     df[col] = df[col].fillna(0.0 if pd.isna(med) else med)
                 else:
                     df[col] = df[col].fillna("MISSING")
+            warnings.append("Tabular median imputation ran at ingestion; pass missing_strategy='preserve' for CV-fold imputation.")
+        elif missing_count > 0 and missing_strategy == "forward_only":
+            df = df.ffill()
+        elif missing_count > 0 and missing_strategy == "zero":
+            for col in df.columns:
+                if pd.api.types.is_numeric_dtype(df[col]):
+                    df[col] = df[col].fillna(0.0)
+                else:
+                    df[col] = df[col].fillna("MISSING")
 
-        warnings: list[str] = []
+        ts_vals: list[str] = []
+        tz_str: str | None = None
+        ts_mono = True
+        for ts_col in ("timestamp", "created_at", "event_time", "time", "date"):
+            if ts_col in df.columns:
+                parsed = pd.to_datetime(df[ts_col], errors="coerce")
+                valid = parsed.dropna()
+                if len(valid) >= 2:
+                    ts_mono = bool(valid.is_monotonic_increasing)
+                    tz_str = str(valid.dt.tz) if getattr(valid.dt, "tz", None) is not None else None
+                    ts_vals = [t.isoformat() for t in valid]
+                break
+
         if dup_count > 0:
             warnings.append(f"Detected {dup_count} duplicate rows.")
         if missing_count > 0:
@@ -237,12 +305,53 @@ class UniversalIngestionEngine:
             warnings=warnings,
         )
         schema_info = {"columns": list(map(str, df.columns)), "target_column": target_column}
-        return df, quality, schema_info
+        ts_meta = {
+            "timestamps": ts_vals,
+            "timezone": tz_str,
+            "timestamps_monotonic": ts_mono,
+            "fitted_on_full_dataset": fitted_full,
+        }
+        return df, quality, schema_info, ts_meta
 
     @staticmethod
-    def _normalize_timeseries(raw: Any, missing_strategy: str) -> tuple[np.ndarray, DataQualityReport, dict[str, Any]]:
+    def _normalize_timeseries(
+        raw: Any,
+        missing_strategy: str,
+        *,
+        timestamp_column: str | None = None,
+        order_policy: str = "preserve",
+    ) -> tuple[np.ndarray, DataQualityReport, dict[str, Any], dict[str, Any]]:
+        timestamps: list[str] = []
+        timezone_str: str | None = None
+        ts_monotonic = True
+        warnings: list[str] = []
+
         if isinstance(raw, pd.DataFrame):
-            num_df = raw.select_dtypes(include=[np.number])
+            df_in = raw.copy()
+            ts_col = timestamp_column
+            if ts_col is None:
+                for cand_col in ("timestamp", "created_at", "event_time", "time", "date"):
+                    if cand_col in df_in.columns:
+                        ts_col = cand_col
+                        break
+            if ts_col and ts_col in df_in.columns:
+                parsed = pd.to_datetime(df_in[ts_col], errors="coerce")
+                valid = parsed.dropna()
+                if len(valid) >= 2:
+                    ts_monotonic = bool(valid.is_monotonic_increasing)
+                    timezone_str = str(valid.dt.tz) if getattr(valid.dt, "tz", None) is not None else None
+                    if not ts_monotonic:
+                        if order_policy == "reject":
+                            raise ValueError("Non-monotonic time-series timestamps rejected (order_policy='reject').")
+                        if order_policy == "sort":
+                            df_in = df_in.assign(_upi_ts=parsed).sort_values("_upi_ts", kind="mergesort").drop(columns=["_upi_ts"])
+                            parsed = pd.to_datetime(df_in[ts_col], errors="coerce")
+                            ts_monotonic = True
+                            warnings.append(f"Sorted non-monotonic timestamps on '{ts_col}'.")
+                        else:
+                            warnings.append(f"Non-monotonic timestamps detected on '{ts_col}'.")
+                    timestamps = [t.isoformat() for t in parsed.dropna()]
+            num_df = df_in.select_dtypes(include=[np.number])
             arr = num_df.to_numpy(dtype=float)
         elif isinstance(raw, pd.Series):
             arr = raw.to_numpy(dtype=float)
@@ -251,10 +360,19 @@ class UniversalIngestionEngine:
 
         if arr.ndim == 0:
             arr = arr.reshape(1)
-        missing_count = int(np.isnan(arr).sum())
-        if missing_count > 0 and missing_strategy == "drop_or_impute":
-            s = pd.DataFrame(arr).ffill().bfill().fillna(0.0)
-            arr = s.to_numpy(dtype=float).reshape(arr.shape)
+
+        missing_mask = np.isnan(arr)
+        missing_count = int(missing_mask.sum())
+        if missing_count > 0:
+            if missing_strategy == "keep_nan":
+                pass
+            elif missing_strategy == "zero":
+                arr = np.where(missing_mask, 0.0, arr)
+            else:
+                # Strictly causal forward-fill ONLY (never bfill() which leaks future values backward!)
+                s = pd.DataFrame(arr).ffill().fillna(0.0)
+                arr = s.to_numpy(dtype=float).reshape(arr.shape)
+                warnings.append("Causal forward-fill applied without backward leakage.")
 
         length = int(arr.shape[0])
         channels = 1 if arr.ndim == 1 else int(arr.shape[1])
@@ -264,8 +382,25 @@ class UniversalIngestionEngine:
             missing_values=missing_count,
             missing_ratio=round(missing_count / max(1, arr.size), 4),
             detected_types={"series": "float64"},
+            warnings=warnings,
         )
-        return arr, quality, {"length": length, "channels": channels}
+        schema_info = {
+            "length": length,
+            "channels": channels,
+            "has_timestamps": len(timestamps) > 0,
+            "timezone": timezone_str,
+            "timestamps_monotonic": ts_monotonic,
+            "causal_forward_only": True,
+        }
+        ts_meta = {
+            "timestamps": timestamps,
+            "timezone": timezone_str,
+            "timestamps_monotonic": ts_monotonic,
+            "missing_indicators": missing_mask.astype(np.uint8) if missing_count > 0 else None,
+            "causal_preprocessing": True,
+            "fitted_on_full_dataset": False,
+        }
+        return arr, quality, schema_info, ts_meta
 
     @staticmethod
     def _normalize_sequences(raw: Any, redact_pii: bool) -> tuple[list[list[str]], DataQualityReport, dict[str, Any]]:
@@ -428,41 +563,100 @@ class UniversalIngestionEngine:
         return canonical_json_hash(data)
 
     @staticmethod
-    def _compute_row_fingerprints(data: Any, mod: Modality, *, max_rows: int = 2000) -> list[str]:
-        """Compute compact per-row/window SHA-256 prefixes to detect partial sample overlap across hashes."""
+    def _hmac_tag(key: bytes, payload: str) -> str:
+        return hmac.new(key, payload.encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+    @classmethod
+    def _compute_row_fingerprints(
+        cls,
+        data: Any,
+        mod: Modality,
+        hmac_key: bytes,
+        *,
+        max_rows: int = 2000,
+    ) -> tuple[list[str], str, float]:
+        """Compute keyed HMAC-SHA256 fingerprints with uniform stride coverage."""
         fps: list[str] = []
-        if isinstance(data, pd.DataFrame):
+        total_rows = 0
+        if isinstance(data, pd.DataFrame) and len(data) > 0:
+            total_rows = len(data)
             cols = [str(c) for c in data.columns]
-            for row in data.itertuples(index=False, name=None):
-                payload = json.dumps({"cols": cols, "vals": [round(float(v), 6) if isinstance(v, (int, float, np.floating, np.integer)) else str(v) for v in row]}, sort_keys=True)
-                fps.append(hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16])
+            step = max(1, total_rows // max_rows)
+            for row_idx in range(0, total_rows, step):
+                row = data.iloc[row_idx].tolist()
+                payload = json.dumps(
+                    {
+                        "cols": cols,
+                        "vals": [round(float(v), 6) if isinstance(v, (int, float, np.floating, np.integer)) and not pd.isna(v) else str(v) for v in row],
+                    },
+                    sort_keys=True,
+                )
+                fps.append(cls._hmac_tag(hmac_key, payload))
                 if len(fps) >= max_rows:
                     break
-        elif isinstance(data, np.ndarray):
+        elif isinstance(data, np.ndarray) and len(data) > 0:
             if data.ndim == 1 and len(data) >= 8:
-                step = max(1, len(data) // min(200, len(data)))
                 w = min(8, len(data))
+                total_rows = max(1, len(data) - w + 1)
+                step = max(1, total_rows // min(250, total_rows))
                 for i in range(0, len(data) - w + 1, step):
-                    vals = [round(float(x), 6) for x in data[i : i + w]]
-                    fps.append(hashlib.sha256(json.dumps(vals).encode("utf-8")).hexdigest()[:16])
+                    vals = [round(float(x), 6) if np.isfinite(x) else "nan" for x in data[i : i + w]]
+                    fps.append(cls._hmac_tag(hmac_key, json.dumps(vals)))
                     if len(fps) >= max_rows:
                         break
             else:
-                for row in np.atleast_2d(data):
-                    vals = [round(float(x), 6) for x in np.ravel(row)]
-                    fps.append(hashlib.sha256(json.dumps(vals).encode("utf-8")).hexdigest()[:16])
+                mat = np.atleast_2d(data)
+                total_rows = len(mat)
+                step = max(1, total_rows // max_rows)
+                for row_idx in range(0, total_rows, step):
+                    vals = [round(float(x), 6) if np.isfinite(x) else "nan" for x in np.ravel(mat[row_idx])]
+                    fps.append(cls._hmac_tag(hmac_key, json.dumps(vals)))
                     if len(fps) >= max_rows:
                         break
-        elif isinstance(data, list) and mod in (Modality.TEXT, Modality.DOCUMENT):
-            for item in data[:max_rows]:
-                fps.append(hashlib.sha256(json.dumps(item, default=str, sort_keys=True).encode("utf-8")).hexdigest()[:16])
-        return fps
+        elif isinstance(data, list) and mod in (Modality.TEXT, Modality.DOCUMENT) and data:
+            total_rows = len(data)
+            step = max(1, total_rows // max_rows)
+            for idx in range(0, total_rows, step):
+                fps.append(cls._hmac_tag(hmac_key, json.dumps(data[idx], default=str, sort_keys=True)))
+                if len(fps) >= max_rows:
+                    break
+
+        if not fps:
+            return [], "none", 0.0
+        coverage = round(min(1.0, len(fps) / max(1, total_rows)), 4)
+        return fps, "hmac_sha256", coverage
 
 
-def compute_sample_overlap_ratio(fps_a: list[str], fps_b: list[str]) -> float:
-    """Estimate sample overlap ratio between two datasets using row-identity fingerprints."""
+def assess_sample_overlap(
+    fps_a: list[str],
+    fps_b: list[str],
+    *,
+    method_a: str = "hmac_sha256",
+    method_b: str = "hmac_sha256",
+    coverage_a: float = 1.0,
+    coverage_b: float = 1.0,
+) -> tuple[float | None, str, float]:
+    """
+    Estimate overlap WITHOUT ever confusing missing fingerprints with zero overlap.
+    Returns (overlap_ratio_or_None, status ['UNKNOWN'|'ESTIMATED_LOW'|'ESTIMATED_HIGH'|'VERIFIED'], min_coverage).
+    """
     sa = set(fps_a)
     sb = set(fps_b)
-    if not sa or not sb:
-        return 0.0
-    return round(len(sa & sb) / max(1, min(len(sa), len(sb))), 4)
+    min_cov = round(min(coverage_a, coverage_b), 4)
+    if not sa or not sb or method_a in ("none", "stripped_for_public_pack") or method_b in ("none", "stripped_for_public_pack"):
+        return None, "UNKNOWN", 0.0
+    if method_a != method_b:
+        return None, "UNKNOWN", 0.0
+
+    ratio = round(len(sa & sb) / max(1, min(len(sa), len(sb))), 4)
+    if ratio >= 0.05:
+        return ratio, "ESTIMATED_HIGH", min_cov
+    if min_cov >= 0.99:
+        return ratio, "VERIFIED", min_cov
+    return ratio, "ESTIMATED_LOW", min_cov
+
+
+def compute_sample_overlap_ratio(fps_a: list[str], fps_b: list[str]) -> float | None:
+    """Return overlap ratio or None when fingerprints are unavailable (never maps UNKNOWN to 0.0)."""
+    ratio, _, _ = assess_sample_overlap(fps_a, fps_b)
+    return ratio

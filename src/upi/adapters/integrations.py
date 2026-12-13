@@ -9,39 +9,58 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.utils.validation import check_is_fitted
 
 from upi.core.models import PatternDefinition
-from upi.transfer.engine import TransferabilityEngine
+from upi.detectors.registry import DetectorRegistry
 
 
 class UPIPatternFeatureTransformer(BaseEstimator, TransformerMixin):
     """
     First-class Scikit-learn compatible transformer that augments feature matrices X
-    with similarity scores to validated UPI patterns and supports `get_feature_names_out()`.
+    with detector features for validated UPI patterns and supports `get_feature_names_out()`.
     """
 
-    def __init__(self, patterns: list[PatternDefinition]) -> None:
+    def __init__(self, patterns: list[PatternDefinition], *, reduce_per_pattern: bool = True) -> None:
         self.patterns = patterns
+        self.reduce_per_pattern = reduce_per_pattern
 
     def fit(self, X: np.ndarray, y: Any = None) -> UPIPatternFeatureTransformer:
         arr = np.asarray(X, dtype=float)
         self.n_features_in_ = arr.shape[1]
-        self._transfer = TransferabilityEngine()
+        reg = DetectorRegistry()
+        self._detectors_: list[Any] = []
+        self._pat_col_counts_: list[int] = []
+        for pat in self.patterns:
+            det = reg.resolve(pat).fit(pat, arr, y)
+            self._detectors_.append(det)
+            sample = det.transform(pat, arr[: min(2, len(arr))]) if len(arr) > 0 else np.zeros((0, 1))
+            cols_k = 1 if (self.reduce_per_pattern or sample.ndim == 1) else max(1, int(sample.shape[1]))
+            self._pat_col_counts_.append(cols_k)
         return self
 
     def transform(self, X: np.ndarray) -> np.ndarray:
-        check_is_fitted(self, ["n_features_in_"])
+        check_is_fitted(self, ["n_features_in_", "_detectors_"])
         arr = np.asarray(X, dtype=float)
         cols = [arr]
-        for pat in self.patterns:
-            cols.append(self._transfer._default_pattern_feature(arr, pat))
+        for pat, det in zip(self.patterns, self._detectors_):
+            feat = np.asarray(det.transform(pat, arr), dtype=float)
+            if feat.ndim == 1:
+                feat = feat.reshape(-1, 1)
+            if self.reduce_per_pattern and feat.shape[1] > 1:
+                feat = np.mean(feat, axis=1, keepdims=True)
+            cols.append(feat)
         return np.hstack(cols)
 
     def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
-        check_is_fitted(self, ["n_features_in_"])
+        check_is_fitted(self, ["n_features_in_", "_pat_col_counts_"])
         if input_features is not None:
             base_names = [str(f) for f in input_features]
         else:
             base_names = [f"x{i}" for i in range(self.n_features_in_)]
-        pat_names = [f"upi_{p.pattern_id}" for p in self.patterns]
+        pat_names: list[str] = []
+        for pat, k in zip(self.patterns, self._pat_col_counts_):
+            if k <= 1:
+                pat_names.append(f"upi_{pat.pattern_id}")
+            else:
+                pat_names.extend(f"upi_{pat.pattern_id}_f{j}" for j in range(k))
         return np.asarray(base_names + pat_names, dtype=object)
 
 

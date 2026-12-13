@@ -35,6 +35,7 @@ def main() -> None:
             is_independent_replication=True,
             source_id="plant_b_pump_line",
             cohort_id="pump_cohort_2",
+            independence_method="verified_cohort",
         )
         print(f"{c.pattern.pattern_id} | {c.pattern.name} | state={c.pattern.lifecycle.verification_state.value} | eligible={rec.is_eligible}")
 

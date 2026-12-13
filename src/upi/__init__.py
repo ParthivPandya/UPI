@@ -30,6 +30,7 @@ from upi.core.models import (
     VerificationState,
     VisibilityTier,
 )
+from upi.detectors import DetectorRegistry, PatternDetector
 from upi.sdk.engine import PatternEngine
 
 __all__ = [
@@ -38,6 +39,7 @@ __all__ = [
     "ContextSpec",
     "DetectorCompatibilityReport",
     "DetectorImplementation",
+    "DetectorRegistry",
     "DiscoveryState",
     "EvaluationRecord",
     "EvaluationRequest",
@@ -49,6 +51,7 @@ __all__ = [
     "OutcomeSpec",
     "PatternApplicabilityReport",
     "PatternDefinition",
+    "PatternDetector",
     "PatternEngine",
     "PatternFamily",
     "PatternOccurrence",

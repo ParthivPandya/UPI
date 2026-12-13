@@ -64,7 +64,7 @@ def test_noise_and_same_dataset_never_verified():
         source_id="plant-unknown",
     )
     rec_unverified_rep = eng.evaluate(assoc, dataset=ds_prelim, seed=123)
-    assert rec_unverified_rep.replication_status == "different_content_unverified"
+    assert rec_unverified_rep.replication_status == "UNKNOWN"
     assert assoc.pattern.lifecycle.verification_state != VerificationState.VERIFIED
 
     # Explicit independent replication on a fresh unseen cohort -> now VERIFIED
@@ -82,10 +82,11 @@ def test_noise_and_same_dataset_never_verified():
         is_independent_replication=True,
         source_id="plant-b",
         cohort_id="cohort-2",
+        independence_method="verified_cohort",
         seed=123,
     )
     assert rec_ind.is_eligible is True
-    assert rec_ind.replication_status == "verified_independent"
+    assert rec_ind.replication_status == "INDEPENDENCE_VERIFIED"
     assert assoc.pattern.lifecycle.verification_state == VerificationState.VERIFIED
 
 

@@ -15,6 +15,41 @@ export interface UPIPattern {
   lifecycle: { verification_state: string; discovery_state: string; evaluation_state?: string };
 }
 
+export interface DiscoverResponse {
+  dataset_id: string;
+  dataset_hash: string;
+  discovered_count: number;
+  patterns: UPIPattern[];
+}
+
+export interface SearchMatch {
+  pattern: UPIPattern;
+  strategy: string;
+  score: number;
+  classification: string;
+  applicable: boolean;
+  reasons: string[];
+  warnings: string[];
+}
+
+export interface EvaluationRecordResponse {
+  evaluation_id: string;
+  pattern_id: string;
+  pattern_version: string;
+  dataset_id: string;
+  dataset_hash: string;
+  is_eligible: boolean;
+  passed_gates: string[];
+  failed_gates: string[];
+  metrics: Record<string, number>;
+  leakage_checks: Record<string, boolean>;
+  overlap_status: string;
+  fingerprint_method: string;
+  fingerprint_coverage: number;
+  replication_status: string;
+  meta_analysis: Record<string, unknown>;
+}
+
 export interface ReplicationEvidencePayload {
   dataset_id: string;
   dataset_hash?: string;
@@ -41,6 +76,58 @@ export interface EvaluationRequestPayload {
   modality?: string;
   domain?: string;
   seed?: number;
+}
+
+export interface ApplicabilityCheckResponse {
+  applicability: {
+    pattern_id: string;
+    target_domain: string;
+    target_modality: string;
+    applicable: boolean;
+    coverage_score: number;
+    domain_match: boolean;
+    modality_match: boolean;
+    sample_size_sufficient: boolean;
+    missing_features: string[];
+    warnings: string[];
+    recommendation: string;
+  };
+  detector_compatibility: {
+    pattern_id: string;
+    algorithm_id: string;
+    compatible: boolean;
+    missing_features: string[];
+    schema_issues: string[];
+    warnings: string[];
+  };
+}
+
+export interface OccurrenceScanResponse {
+  pattern_id: string;
+  found_count: number;
+  occurrences: Array<{
+    occurrence_id: string;
+    pattern_id: string;
+    dataset_id: string;
+    match_score: number;
+    location: Record<string, unknown>;
+  }>;
+}
+
+export interface ContradictionAnalysisResponse {
+  pattern_a_id: string;
+  pattern_b_id: string;
+  classification: string;
+  is_contradiction: boolean;
+  explanation: string;
+  recommended_action: string;
+}
+
+export interface CompositionResponse {
+  composed_pattern: UPIPattern;
+  grammar: string;
+  order_supported: boolean;
+  warnings: string[];
 }
 
 export interface PatternScorecard {
@@ -192,14 +279,14 @@ export class UPIClient {
     return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/evidence`);
   }
 
-  async discover(data: unknown, modality = "tabular", domain = "general", sourceId = ""): Promise<Record<string, unknown>> {
+  async discover(data: unknown, modality = "tabular", domain = "general", sourceId = ""): Promise<DiscoverResponse> {
     return this.request("/discover", {
       method: "POST",
       body: JSON.stringify({ data, modality, domain, source_id: sourceId }),
     });
   }
 
-  async evaluatePattern(patternId: string, req: EvaluationRequestPayload): Promise<Record<string, unknown>> {
+  async evaluatePattern(patternId: string, req: EvaluationRequestPayload): Promise<EvaluationRecordResponse> {
     return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/evaluations`, {
       method: "POST",
       body: JSON.stringify(req),
@@ -218,7 +305,7 @@ export class UPIClient {
       p_value?: number;
       notes?: string;
     }
-  ): Promise<Record<string, unknown>> {
+  ): Promise<EvaluationRecordResponse> {
     return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/replications`, {
       method: "POST",
       body: JSON.stringify(payload),
@@ -228,17 +315,41 @@ export class UPIClient {
   async checkApplicability(
     patternId: string,
     req: { domain?: string; modality?: string; features?: string[]; observation?: Record<string, unknown>; sample_count?: number }
-  ): Promise<Record<string, unknown>> {
+  ): Promise<ApplicabilityCheckResponse> {
     return this.request(`/${this.apiVersion}/patterns/${encodeURIComponent(patternId)}/applicability`, {
       method: "POST",
       body: JSON.stringify(req),
     });
   }
 
-  async search(query: string | Record<string, unknown>, matching = "hybrid", domain = "general", topK = 10): Promise<unknown[]> {
+  async search(query: string | Record<string, unknown>, matching = "hybrid", domain = "general", topK = 10): Promise<SearchMatch[]> {
     return this.request("/search", {
       method: "POST",
       body: JSON.stringify({ query, matching, domain, top_k: topK }),
+    });
+  }
+
+  async scanOccurrences(patternId: string, data: unknown, modality = "tabular", domain = "general"): Promise<OccurrenceScanResponse> {
+    return this.request("/occurrences/scan", {
+      method: "POST",
+      body: JSON.stringify({ pattern_id: patternId, data, modality, domain }),
+    });
+  }
+
+  async analyzeContradiction(patternAId: string, patternBId: string): Promise<ContradictionAnalysisResponse> {
+    return this.request("/contradictions", {
+      method: "POST",
+      body: JSON.stringify({ pattern_a_id: patternAId, pattern_b_id: patternBId }),
+    });
+  }
+
+  async composePatterns(
+    patternIds: string[],
+    options?: { grammar?: string; name?: string; order_support_ratio?: number }
+  ): Promise<CompositionResponse> {
+    return this.request("/compose", {
+      method: "POST",
+      body: JSON.stringify({ pattern_ids: patternIds, ...options }),
     });
   }
 
@@ -250,7 +361,7 @@ export class UPIClient {
     return this.request(`/packs/${encodeURIComponent(packId)}/${encodeURIComponent(version)}`);
   }
 
-  async installPack(packPayload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async installPack(packPayload: Record<string, unknown>): Promise<{ pack_id: string; version: string; installed_patterns: number }> {
     return this.request("/packs", {
       method: "POST",
       body: JSON.stringify(packPayload),

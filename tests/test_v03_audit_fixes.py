@@ -58,7 +58,7 @@ def test_row_overlap_detected_even_when_dataset_hashes_differ():
     )
     assert rec.metrics["sample_overlap_ratio"] >= 0.80
     assert rec.leakage_checks["no_high_sample_overlap"] is False
-    assert rec.replication_status == "overlapping_samples"
+    assert rec.replication_status == "OVERLAPPING"
     assert not rec.is_eligible
     assert assoc.pattern.lifecycle.verification_state != VerificationState.VERIFIED
 
@@ -302,7 +302,7 @@ def test_api_v1_replication_preranking_tenant_filter_streamed_size_and_trusted_k
         },
     )
     assert rep_res.status_code == 201
-    assert rep_res.json()["replication_status"] == "verified_independent"
+    assert rep_res.json()["replication_status"] == "INDEPENDENCE_VERIFIED"
     assert client.get(f"/v1/patterns/{pid}/scorecard", headers={"X-API-Key": "k-t2"}).json()["verification_state"] == "verified"
 
     app_check = client.post(

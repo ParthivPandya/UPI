@@ -124,21 +124,23 @@ class PatternDNAEngine:
             metadata={"window_size": temp_data.get("window_size")},
         )
 
-        # 4. Statistical signature
+        # 4. Statistical signature with explicit named features (prevents false positional cosine match)
         num_feats = rep.numerical_features or {}
         stat_keys = sorted(num_feats.keys())
-        stat_vec = [float(num_feats[k]) for k in stat_keys if math.isfinite(float(num_feats[k]))]
+        named_stat = {k: float(num_feats[k]) for k in stat_keys if math.isfinite(float(num_feats[k]))}
+        stat_vec = [named_stat[k] for k in stat_keys if k in named_stat]
         stat_tokens = [f"stat:{k}" for k in stat_keys]
         statistical = SignatureEntry(
             version="1.0.0",
             algorithm_id="upi.dna.statistical.v1",
-            config_hash=canonical_json_hash({"dim": "statistical", "fields": ["numerical_features", "assessments"]}),
+            config_hash=canonical_json_hash({"dim": "statistical", "fields": ["named_features", "assessments"]}),
             present=bool(stat_vec or pattern.evidence.statistical_assessments),
             fingerprint=canonical_json_hash(
-                {"features": num_feats, "assessments": pattern.evidence.statistical_assessments}
+                {"features": named_stat, "assessments": pattern.evidence.statistical_assessments}
             ),
             tokens=stat_tokens,
             numeric_vector=stat_vec,
+            named_features=named_stat,
             metadata={"feature_names": stat_keys},
         )
 
@@ -242,7 +244,9 @@ class PatternDNAEngine:
         mismatching: list[str] = []
         present_dims: list[str] = []
         missing_dims: list[str] = []
+        compat_issues: list[str] = []
         limitations: list[str] = []
+        aligned_overlap: float | None = None
 
         for dim in self.DIMENSIONS:
             sig_a: SignatureEntry = getattr(dna_a, dim)
@@ -253,10 +257,39 @@ class PatternDNAEngine:
                 continue
             present_dims.append(dim)
 
+            # Check algorithm_id & major schema version compatibility before numerical comparison
+            maj_a = sig_a.version.split(".")[0]
+            maj_b = sig_b.version.split(".")[0]
+            if sig_a.algorithm_id != sig_b.algorithm_id or maj_a != maj_b:
+                compat_issues.append(
+                    f"Dimension '{dim}' incompatible signature versions/encoders "
+                    f"({sig_a.algorithm_id}@{sig_a.version} vs {sig_b.algorithm_id}@{sig_b.version})."
+                )
+                dim_scores[dim] = 0.0
+                mismatching.append(dim)
+                continue
+
             scores_parts: list[float] = []
             if sig_a.tokens or sig_b.tokens:
                 scores_parts.append(_jaccard(sig_a.tokens, sig_b.tokens))
-            if sig_a.numeric_vector and sig_b.numeric_vector:
+
+            if sig_a.named_features and sig_b.named_features:
+                keys_a = set(sig_a.named_features.keys())
+                keys_b = set(sig_b.named_features.keys())
+                common = sorted(keys_a & keys_b)
+                feat_jacc = len(common) / max(1, len(keys_a | keys_b))
+                aligned_overlap = round(feat_jacc, 4)
+                if common:
+                    va = [sig_a.named_features[k] for k in common]
+                    vb = [sig_b.named_features[k] for k in common]
+                    cos = _cosine(va, vb) or 0.0
+                    scores_parts.append(cos * feat_jacc)
+                else:
+                    limitations.append(
+                        f"Dimension '{dim}' features {sorted(keys_a)} and {sorted(keys_b)} share 0 aligned feature names."
+                    )
+                    scores_parts.append(0.0)
+            elif sig_a.numeric_vector and sig_b.numeric_vector:
                 cos = _cosine(sig_a.numeric_vector, sig_b.numeric_vector)
                 if cos is not None:
                     scores_parts.append(cos)
@@ -315,8 +348,17 @@ class PatternDNAEngine:
             explanation_parts.append(f"Matched on {', '.join(matching)}.")
         if mismatching:
             explanation_parts.append(f"Diverged on {', '.join(mismatching)}.")
+        if compat_issues:
+            explanation_parts.append("Signature compatibility issues detected.")
         if context_diffs:
             explanation_parts.append(f"Context differences: {'; '.join(context_diffs)}.")
+
+        claims = {
+            "representation_similar": bool(composite is not None and composite >= match_threshold and min_cov_met),
+            "patterns_equivalent": bool(composite is not None and composite >= 0.90 and domain_match and modality_match and min_cov_met and not compat_issues),
+            "context_applicable": "requires_PatternApplicabilityReport",
+            "predictively_validated": "requires_TransferExperimentReport",
+        }
 
         return DNAComparisonResult(
             source_pattern_id=dna_a.pattern_id,
@@ -333,6 +375,9 @@ class PatternDNAEngine:
             modality_match=modality_match,
             matching_dimensions=matching,
             mismatching_dimensions=mismatching,
+            signature_compatibility_issues=compat_issues,
+            aligned_feature_overlap=aligned_overlap,
+            claim_distinctions=claims,
             context_differences=context_diffs,
             confidence_limitations=limitations,
             explanation=" ".join(explanation_parts),

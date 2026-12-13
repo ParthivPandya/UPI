@@ -78,18 +78,28 @@ class PatternEngine:
         modality: Modality | str = Modality.TABULAR,
         domain: str = "general",
         dataset_id: str | None = None,
+        dataset_version: str = "1.0.0",
         source_id: str = "",
+        missing_strategy: str | None = None,
+        timestamp_column: str | None = None,
+        order_policy: str = "preserve",
         redact_pii: bool = False,
         target_column: str | None = None,
+        fingerprint_key: bytes | None = None,
     ) -> DatasetBundle:
         return self.ingestion.ingest(
             source,
             modality=modality,
             domain=domain,
             dataset_id=dataset_id,
+            dataset_version=dataset_version,
             source_id=source_id,
+            missing_strategy=missing_strategy,
+            timestamp_column=timestamp_column,
+            order_policy=order_policy,  # type: ignore[arg-type]
             redact_pii=redact_pii,
             target_column=target_column,
+            fingerprint_key=fingerprint_key,
         )
 
     # --- Engine 2: Discovery ---
@@ -151,6 +161,8 @@ class PatternEngine:
         p_value_aggregation: str = "fisher",
         alpha: float = 0.05,
         seed: int = 42,
+        n_bootstrap: int = 200,
+        n_permutations: int = 200,
     ) -> EvaluationRecord:
         if request is not None:
             replication = replication or request.replication
@@ -171,6 +183,8 @@ class PatternEngine:
             p_value_aggregation = request.p_value_aggregation
             alpha = request.alpha
             seed = request.seed
+            n_bootstrap = request.n_bootstrap
+            n_permutations = request.n_permutations
 
         pattern = candidate.pattern if isinstance(candidate, DiscoveryCandidate) else candidate
         evidences = self.storage.list_evidence(pattern.pattern_id)
@@ -195,6 +209,8 @@ class PatternEngine:
             p_value_aggregation=p_value_aggregation,
             alpha=alpha,
             seed=seed,
+            n_bootstrap=n_bootstrap,
+            n_permutations=n_permutations,
         )
         if dataset is not None and record.is_eligible:
             pattern.evidence.dataset_refs = sorted(set(pattern.evidence.dataset_refs + [dataset.dataset_id]))
@@ -207,6 +223,11 @@ class PatternEngine:
             if dataset.row_fingerprints:
                 combined_fps = list(dict.fromkeys(pattern.evidence.row_fingerprints + dataset.row_fingerprints))
                 pattern.evidence.row_fingerprints = combined_fps[:500]
+                pattern.evidence.fingerprint_method = dataset.fingerprint_method
+                pattern.evidence.fingerprint_coverage = round(
+                    max(pattern.evidence.fingerprint_coverage, dataset.fingerprint_coverage),
+                    4,
+                )
         if self.storage.get_pattern(pattern.pattern_id) is not None:
             self.storage.add_evaluation(record)
             self.storage.save_pattern(pattern, operation="evaluate", rationale="Updated lifecycle after evaluation")
@@ -217,15 +238,59 @@ class PatternEngine:
         candidates: list[DiscoveryCandidate | PatternDefinition],
         *,
         dataset: DatasetBundle | None = None,
+        replication: ReplicationEvidence | None = None,
+        is_independent_replication: bool | None = None,
+        shared_sample_overlap_ratio: float | None = None,
+        source_id: str = "",
+        cohort_id: str = "",
+        collection_period: str = "",
+        independence_method: str = "none",
+        independence_justification: str = "",
+        group_column: str | None = None,
         correction_method: str = "benjamini_hochberg",
+        p_value_aggregation: str = "fisher",
         alpha: float = 0.05,
         seed: int = 42,
+        n_bootstrap: int = 200,
+        n_permutations: int = 200,
     ) -> list[EvaluationRecord]:
         patterns = [c.pattern if isinstance(c, DiscoveryCandidate) else c for c in candidates]
         records = self.validation.evaluate_batch(
-            patterns, dataset=dataset, correction_method=correction_method, alpha=alpha, seed=seed
+            patterns,
+            dataset=dataset,
+            replication=replication,
+            is_independent_replication=is_independent_replication,
+            shared_sample_overlap_ratio=shared_sample_overlap_ratio,
+            source_id=source_id,
+            cohort_id=cohort_id,
+            collection_period=collection_period,
+            independence_method=independence_method,
+            independence_justification=independence_justification,
+            group_column=group_column,
+            correction_method=correction_method,
+            p_value_aggregation=p_value_aggregation,
+            alpha=alpha,
+            seed=seed,
+            n_bootstrap=n_bootstrap,
+            n_permutations=n_permutations,
         )
         for pat, rec in zip(patterns, records):
+            if dataset is not None and rec.is_eligible:
+                pat.evidence.dataset_refs = sorted(set(pat.evidence.dataset_refs + [dataset.dataset_id]))
+                if dataset.dataset_hash:
+                    pat.evidence.dataset_hashes = sorted(
+                        set(pat.evidence.dataset_hashes + [dataset.dataset_hash])
+                    )
+                if dataset.source_id:
+                    pat.evidence.source_ids = sorted(set(pat.evidence.source_ids + [dataset.source_id]))
+                if dataset.row_fingerprints:
+                    combined_fps = list(dict.fromkeys(pat.evidence.row_fingerprints + dataset.row_fingerprints))
+                    pat.evidence.row_fingerprints = combined_fps[:500]
+                    pat.evidence.fingerprint_method = dataset.fingerprint_method
+                    pat.evidence.fingerprint_coverage = round(
+                        max(pat.evidence.fingerprint_coverage, dataset.fingerprint_coverage),
+                        4,
+                    )
             if self.storage.get_pattern(pat.pattern_id) is not None:
                 self.storage.add_evaluation(rec)
                 self.storage.save_pattern(pat, operation="evaluate", rationale="Batch FDR evaluation")
@@ -582,20 +647,24 @@ class PatternEngine:
         *,
         target_domain: str = "target",
         task_type: Literal["auto", "classification", "regression"] = "auto",
+        strict_task_type: bool = False,
         cv_strategy: Literal[
             "auto", "stratified", "kfold", "group", "walk_forward", "purged_walk_forward"
         ] = "auto",
         eval_metric: str = "auto",
         feature_indices: list[int] | None = None,
         groups: np.ndarray | None = None,
+        detector: Any = None,
         pattern_feature_fn: Any = None,
         pattern_feature_transformer: Any = None,
+        estimator: Any = None,
+        estimator_factory: Any = None,
         n_splits: int = 5,
         purge_samples: int = 0,
         embargo_samples: int = 0,
         alpha: float = 0.05,
-        min_effect_margin: float = 0.01,
-        equivalence_margin: float = 0.02,
+        min_effect_margin: float | None = None,
+        equivalence_margin: float | None = None,
         seed: int = 42,
     ) -> TransferExperimentReport:
         pat = self.storage.get_pattern(pattern_id)
@@ -607,12 +676,16 @@ class PatternEngine:
             y_target,
             target_domain=target_domain,
             task_type=task_type,
+            strict_task_type=strict_task_type,
             cv_strategy=cv_strategy,
             eval_metric=eval_metric,
             feature_indices=feature_indices,
             groups=groups,
+            detector=detector,
             pattern_feature_fn=pattern_feature_fn,
             pattern_feature_transformer=pattern_feature_transformer,
+            estimator=estimator,
+            estimator_factory=estimator_factory,
             n_splits=n_splits,
             purge_samples=purge_samples,
             embargo_samples=embargo_samples,
@@ -681,6 +754,8 @@ class PatternEngine:
         require_signature: bool = True,
         allow_unsigned_local: bool = False,
         allow_downgrade: bool = False,
+        pinned_key_fingerprint: str | None = None,
+        expected_publisher_id: str | None = None,
     ) -> int:
         pack = self.packs.load_pack(pack_path)
         return self.packs.install_pack(
@@ -692,6 +767,8 @@ class PatternEngine:
             require_signature=require_signature,
             allow_unsigned_local=allow_unsigned_local,
             allow_downgrade=allow_downgrade,
+            pinned_key_fingerprint=pinned_key_fingerprint,
+            expected_publisher_id=expected_publisher_id,
         )
 
     def export_json_ld(self, pattern_id: str) -> dict[str, Any]:

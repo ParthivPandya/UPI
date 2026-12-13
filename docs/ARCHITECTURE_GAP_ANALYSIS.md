@@ -1,16 +1,16 @@
-# Architecture Gap Analysis (`v0.3.0`)
+# Architecture Gap Analysis (`v0.4.0`)
 
-## 1. Closed Audit Gaps (`v0.2.0` → `v0.3.0`)
-- **Typed Evaluation & Replication Contracts:** Added `ReplicationEvidence`, `EvaluationRequest`, `DetectorCompatibilityReport`, and `PatternApplicabilityReport` across SDK, CLI (`upi validate`, `upi applicability`), and REST `/v1` API.
-- **No Silent Independence Inference & Overlap Detection:** `ValidationEngine.evaluate` distinguishes `same_dataset`, `overlapping_samples`, `different_content_unverified`, and `verified_independent`; `DatasetBundle.row_fingerprints` detects overlapping observations even when hashes differ.
-- **Statistical Rigor & Fisher P-Value Aggregation:** Replaced naive `np.min` across replications with Fisher/Stouffer meta-analysis + consistency checks; corrected `2 * n_pairs` hypothesis-family accounting for Pearson+Spearman discovery; eliminated Bonferroni-under-BH-label aliasing.
-- **Leakage-Free Transferability & Statistical Verdicts:** Fitted feature transformers/callbacks strictly inside CV folds; added `walk_forward` and `purged_walk_forward` splits + configurable metrics (`balanced_accuracy`, `f1`, `roc_auc`, `pr_auc`, `r2`, `mae`, `rmse`); separated `positive_transfer`/`negative_transfer` (CI & p-value gated) from `neutral` and `inconclusive`.
-- **Pattern DNA Coverage & Calibration:** Added `dimension_coverage`, `min_coverage_met`, `uncertainty`, per-dimension `algorithm_id`/`config_hash`, low-coverage score penalty, and `benchmark_calibration()`.
-- **Pre-Ranking SQL Tenant Isolation & Streamed Size Cap:** Added `viewer_tenant_id` in SQL before ranking/pagination, streamed request-body byte limit middleware (`413`), `trusted_key_pems` configuration in `create_app`, and `/v1/patterns/{id}/evaluations`, `/replications`, `/evidence`, `/applicability`, `/scorecard`.
-- **Cross-Project Reuse, TS SDK, Packaging & Benchmark Package:** Added separate `project_a_publisher` / `project_b_consumer` workflow, expanded `sdk/typescript/upi-client.ts` with Node tests, `s3` extra, automated `README.md` example test, and `benchmarks/manifest.json` + `scripts/run_reproducible_benchmarks.py`.
+## 1. Closed Third-Audit Gaps (`v0.3.0` → `v0.4.0`)
+- **Causal Zero-Future-Leakage Ingestion:** Removed `.bfill()`, preserved `timestamps` + `timezone` + `timestamps_monotonic` with configurable `order_policy` (`preserve`/`sort`/`reject`), emitted `missing_indicators`, and moved tabular imputation strictly inside CV folds (`SimpleImputer(strategy="median", add_indicator=True)`).
+- **Strict 5-State Replication Trust & Privacy-Preserving Unknown Overlap:** Replaced boolean self-declared promotion with `INDEPENDENCE_VERIFIED` policy enforcement (`ASSERTED_INDEPENDENT` stays `PRELIMINARY`); added keyed HMAC-SHA256 uniform-stride fingerprints and explicit `overlap_status="UNKNOWN"` (`ratio=None`, never coerced to `0.0`).
+- **Meta-Analysis Methodological Hygiene:** Combined strictly raw unadjusted p-values in Fisher/Stouffer synthesis, added DerSimonian–Laird random-effects pooling (`heterogeneity_i2`), penalized repeated-source dependence (`dependent_studies_detected`), and gated opposing study directions (`contradictory_effect_directions`).
+- **Metric Registry, Multiclass Brier/PR-AUC & Arbitrary Estimators:** Rejected unsupported metric/task combinations loudly (zero fallback to accuracy), implemented binary + multiclass `brier` and `pr_auc`, added target-scale normalized MAE/RMSE equivalence margins, and supported arbitrary `estimator` / `estimator_factory` plus `strict_task_type`.
+- **Universal Detector Plugin Architecture & Named Pattern DNA:** Built `PatternDetector` ABC, `DetectorRegistry`, and 7 domain/modality detectors (`src/upi/detectors/`); delegated `OccurrenceScanner` and `TransferabilityEngine` to `DetectorRegistry`; aligned `PatternDNA` features by semantic name and checked algorithm/version compatibility before vector comparison.
+- **Pack Privacy Scrubbing & Key Lifecycle Governance:** Stripped `row_fingerprints` from exported `PUBLIC` packs, added secret/PII scanning (`PrivacyPolicy`), and added publisher pinning (`pinned_key_fingerprint`), rotation (`rotate_publisher_key`), and revocation (`revoke_key`) to `TrustedKeyStore`.
+- **Real Multi-Dataset Benchmarks, TypeScript Parity & Boto3 S3 Verification:** Upgraded Project A → B workflow with real UCI Breast Cancer clinical cohorts + `RandomForestClassifier`, added UCI Wine / Breast Cancer / Digits / Source AST benchmarks, added TS `scanOccurrences`/`analyzeContradiction`/`composePatterns`, and tested `S3ObjectStorageAdapter` using `botocore.stub.Stubber`.
 
-## 2. Remaining Architecture Gaps (Next Milestones — `v0.4+`)
-- **Live Cloud Container CI:** Automated integration runs against live PostgreSQL+`pgvector`, DuckDB, and MinIO/S3 containers.
-- **External Archive Benchmarking:** Full multi-dataset benchmark evaluations across external UCR Time Series Archive and OpenML-CC18 suites.
-- **Production Community Hub:** Public web registry service with publisher key rotation, revocation lists, moderation workflows, and vulnerability scanning.
-- **Additional Language SDKs:** Native `.NET`, `Java`, and `Rust` packages generated alongside OpenAPI and TypeScript.
+## 2. Remaining Architecture Gaps (External Infrastructure & P2 Roadmap)
+- **Live Cloud Container CI:** Automated integration runs against live external PostgreSQL+`pgvector`, DuckDB, and MinIO/S3 server containers (currently verified via mock/Stubber adapters).
+- **External Large-Scale Archive Benchmarking:** Automated download/evaluation runners against external UCR Time Series Archive (128 datasets) and OpenML-CC18 suites.
+- **Production Community Hub:** Hosted web registry UI & HTTP distribution service beyond local/S3 `TrustedKeyStore` pack directories.
+- **Additional Language SDKs:** Native `.NET`, `Java`, and `Rust` packages alongside Python and TypeScript.
