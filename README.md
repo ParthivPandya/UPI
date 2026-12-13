@@ -132,14 +132,18 @@ print("W3C PROV-O entities:", list(engine.export_prov_o(assoc.pattern.pattern_id
 
 ### 3. Two-Project Cross-Repository Workflow (`Project A → UPI → Project B`)
 
-Run two separate project workflows with isolated SQLite registries exchanging Ed25519-signed packs, pinned publisher key verification, detector compatibility checks, mandatory applicability enforcement, and consumer ML estimator transfer verification (both a real clinical UCI Breast Cancer cohort with `RandomForestClassifier` and a synthetic bearing-vibration smoke test):
+Run two separate project workflows with isolated SQLite registries exchanging Ed25519-signed packs, pinned publisher key verification, layered detector compatibility checks, mandatory applicability enforcement, and consumer ML / external-repository validation across three clear evidence levels:
 
 ```bash
-# Real clinical Breast Cancer cohort A -> cohort B (with RandomForestClassifier)
-python examples/cross_project_workflow/project_a_publisher/publish_patterns.py --mode real_clinical --exchange-dir ./upi_exchange
-python examples/cross_project_workflow/project_b_consumer/consume_and_validate.py --mode real_clinical --exchange-dir ./upi_exchange
+# 1. Genuine external 3-repo AST reuse (cpython asyncio -> cpython email -> src/upi/)
+python examples/cross_project_workflow/project_a_publisher/publish_patterns.py --mode external_cross_repo --exchange-dir ./upi_exchange_ext
+python examples/cross_project_workflow/project_b_consumer/consume_and_validate.py --mode external_cross_repo --exchange-dir ./upi_exchange_ext
 
-# Synthetic vibration motif smoke test (walk-forward CV)
+# 2. Partitioned UCI Breast Cancer reuse (Project_A_Subset -> Project_B_Subset + RandomForestClassifier)
+python examples/cross_project_workflow/project_a_publisher/publish_patterns.py --mode partitioned_bc --exchange-dir ./upi_exchange
+python examples/cross_project_workflow/project_b_consumer/consume_and_validate.py --mode partitioned_bc --exchange-dir ./upi_exchange
+
+# 3. Synthetic vibration motif smoke test (walk-forward CV)
 python examples/cross_project_workflow/project_a_publisher/publish_patterns.py --mode synthetic_smoke --exchange-dir ./upi_exchange_syn
 python examples/cross_project_workflow/project_b_consumer/consume_and_validate.py --mode synthetic_smoke --exchange-dir ./upi_exchange_syn
 ```
@@ -208,16 +212,16 @@ upi benchmark
 python scripts/run_reproducible_benchmarks.py --seed 42
 ```
 
-| Benchmark Suite | Verified Metrics (`seed=42`, `upi-engine v0.4.0`) |
+| Benchmark Suite | Verified Metrics (`seed=42`, `upi-engine v0.5.0`) |
 |---|---|
 | `industrial_time_series` *(Synthetic)* | Discovered `4` patterns (`motif_found=true`), independent `eval_effect_size=0.386` (`adj_p=0.049505`); `walk_forward` Plant A→C transfer `0.6957 → 0.9739` (`+0.2783`, `95% CI [+0.0572, +0.4993]`, `p=0.025021`, `positive_transfer`, `PR-AUC 0.8501 → 0.9942`, `Brier 0.1917 → 0.0301`) |
 | `walk_forward_ablation` *(Synthetic)* | Baseline `0.6957` vs. Unvalidated Per-Row Noise `0.6696` (`delta=-0.0261`, `inconclusive`) vs. UPI Motif `0.9739` (`+0.2783`, `positive_transfer`) |
-| `real_world_multidataset` *(UCI Public + UPI Source)* | Disjoint UCI Wine (`LR 0.9833`, `RF 0.9773`, `seed=42`), UCI Breast Cancer Cohort A→B `RandomForestClassifier` (`Brier 0.0417 → 0.0409`, `neutral`), UCI Digits 10-class (`PR-AUC 0.9993 → 0.9997`, `neutral`), and UPI AST Source Audit (`15` files, `1` `ast_nested_loop` pattern) |
-| `software_and_event_sequences` | Discovered `15` sequential + `2` Python AST patterns, `top_sequence_verified="verified"` (`eval_support=0.6667`), runtime `35.72 ms` |
-| `structured_tabular_and_graph` | Discovered `5` tabular + `2` graph patterns, association `verified` (`adj_p=0.02985`), SQL-ranked search `1.878 ms` |
+| `real_world_multidataset` *(Public UCI + External Repos)* | `external_replication`: `asyncio → email → upi_src` (`INDEPENDENCE_VERIFIED`, `3` occurrences across `15` files); `dataset_replication`: UCI Wine (`LR 0.9833`, `RF 0.9773`), UCI Digits 10-class (`PR-AUC 0.9993 → 0.9997`), UCI Diabetes BH batch-FDR (`23` tested, `0` false positives vs. poly baseline `RMSE 57.8634`); `partitioned_project_reuse`: UCI BC A→B `RandomForestClassifier` (`Brier 0.0417 → 0.0409`, `neutral`) |
+| `software_and_event_sequences` | Discovered `15` sequential + `2` Python AST patterns, HMAC-verified `top_sequence_verified="verified"` (`eval_support=0.6667`), runtime `24.27 ms` |
+| `structured_tabular_and_graph` | Discovered `5` tabular + `2` graph patterns, association `verified` (`adj_p=0.02985`), SQL-ranked search `2.646 ms` |
 | `public_uci_comparison_leakage_free` *(Real Public Data, seeds 42/43/44)* | Fold-isolated CV: Baseline `0.9851 ± 0.0139` vs. PCA `0.9833` vs. Vector Cosine `0.9851` vs. UPI `0.9814 ± 0.0166`; Wine→Breast Cancer flagged `inconclusive` (`delta=-0.007`) |
-| `quality_and_lifecycle` | 24-col / `552` Pearson+Spearman hypotheses BH FDR Precision `1.0`, Recall `1.0`, F1 `1.0`, FDR `0.0`; supervised/semi-supervised few-shot `0.9259` vs baseline `0.9259`; Drift Delay `0` samples; Peak Memory `1551.45 KB` |
-| `scale_and_occurrences` | Batch-inserted `25,000` decoupled occurrences in `544.56 ms`, `4` concurrent paginated queries in `9.422 ms` |
+| `quality_and_lifecycle` | 24-col / `552` Pearson+Spearman hypotheses BH FDR Precision `1.0`, Recall `1.0`, F1 `1.0`, FDR `0.0`; supervised/semi-supervised few-shot `0.9259` vs baseline `0.9259`; Drift Delay `0` samples; Peak Memory `1556.69 KB` |
+| `scale_and_occurrences` | Batch-inserted `25,000` decoupled occurrences in `312.13 ms`, `4` concurrent paginated queries in `4.542 ms` |
 
 ---
 
@@ -233,25 +237,25 @@ UPI/
 ├── scripts/                    # Starter pack builder & standalone reproducible benchmark runner
 ├── sdk/typescript/             # Full typed TypeScript REST client + Node tests
 ├── src/upi/
-│   ├── core/                   # Universal Pattern Envelope, JSON Schema, JSON-LD, PROV-O, RDF/SHACL, migrations
-│   ├── dna/                    # 8-dimension Pattern DNA & domain/learned similarity
-│   ├── ingestion/              # Engine 1: Causal TS preprocessing, HMAC fingerprints, quality, PII redaction
+│   ├── core/                   # Universal Pattern Envelope, PatternExecutionContract, JSON Schema, PROV-O, RDF/SHACL
+│   ├── dna/                    # 8-dimension Pattern DNA, strict config_hash checks & domain/learned similarity
+│   ├── ingestion/              # Engine 1: Target-isolated TS/tabular, evaluation_mode, 256-bit HMAC FingerprintKeyring
 │   ├── discovery/              # Engine 2: Statistical, Temporal, Sequential, Structural, Semantic, AST, Audio, Media, Cross-Modal, Novelty
-│   ├── detectors/              # Pluggable PatternDetector ABC, DetectorRegistry & 7 domain/modality detectors
-│   ├── validation/             # Bootstrap, permutation/binomial, DerSimonian-Laird & Fisher/Stouffer meta-analysis, BH FDR, strict 5-state replication
+│   ├── detectors/              # Layered PatternDetector ABC (units/sampling/version), UnsupportedDetectorError, 1D/multi-D/windowed plugins
+│   ├── validation/             # Centralized evaluate_replication_policy(), DerSimonian-Laird & raw-p Fisher/Stouffer meta-analysis, BH FDR
 │   ├── matching/               # Hybrid DNA matching & DetectorRegistry-backed OccurrenceScanner
 │   ├── contradiction/          # 6-class contradiction analyzer (preserves both patterns)
 │   ├── composition/            # Pattern Grammar (->, &, |, when, *, +) & sequence verification
-│   ├── transfer/               # Arbitrary-estimator & walk-forward transferability + metric registry + negative-transfer detection
+│   ├── transfer/               # Batch transfer FDR + holdout, arbitrary estimators, metric registry, walk-forward CV
 │   ├── evolution/              # Immutable split, merge, specialize, generalize, retire, revive
 │   ├── drift/                  # KS input, frequency, outcome, quality drift & regression guards
 │   ├── explanation/            # Human & machine explanations separating correlation from causation
-│   ├── storage/                # SQLite (thread-safe WAL), PostgreSQL+pgvector, DuckDB, S3 adapters
-│   ├── packs/                  # JSON-only signed Pattern Packs (Ed25519 key pinning/rotation/revocation & PII/fingerprint scrub)
-│   ├── privacy/                # Secret/PII pack inspector, Laplace differential privacy & federated DP aggregation
-│   ├── adapters/               # Scikit-learn (DetectorRegistry pipeline), PyTorch, MLflow, River, STUMPY, OpenML & HF loaders
+│   ├── storage/                # Thread-safe SQLite WAL & DuckDB, PostgreSQL+pgvector, MinIO/S3 (with CI/Docker compose harness)
+│   ├── packs/                  # Strict key-to-publisher binding, PEP 440 SemVer, full-pack privacy/anti-code-exec verification
+│   ├── privacy/                # Secret/PII & anti-exec pack inspector, Laplace DP & federated DP aggregation
+│   ├── adapters/               # Scikit-learn (UPITabularPreprocessor, UPIPatternFeatureTransformer), PyTorch, MLflow, OpenML & HF
 │   ├── sdk/, api/, cli/, mcp/, ui/, benchmarks/
-└── tests/                      # 55 automated unit, integration, security, cross-project & v0.4.0 acceptance tests
+└── tests/                      # 66 automated unit, integration, security, live-backend, cross-repo & v0.5.0 acceptance tests
 ```
 
 ---

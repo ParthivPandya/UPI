@@ -29,6 +29,7 @@ from sklearn.preprocessing import StandardScaler, label_binarize
 from upi.core.models import PatternDefinition
 from upi.detectors.registry import DetectorRegistry
 from upi.ingestion.engine import DatasetBundle
+from upi.validation.engine import benjamini_hochberg_adjust, bonferroni_adjust
 
 METRIC_REGISTRY: dict[tuple[str, str], dict[str, Any]] = {
     ("accuracy", "classification"): {"direction": "higher_is_better", "averaging": "micro", "min_effect": 0.01, "eq_margin": 0.02},
@@ -86,6 +87,38 @@ class TransferExperimentReport(BaseModel):
     explanation: str
     limitations: list[str] = Field(default_factory=list)
     reproducibility_seed: int = 42
+
+
+class TransferCandidateEvaluation(BaseModel):
+    """Per-candidate transfer summary inside a multi-pattern FDR batch evaluation."""
+
+    pattern_id: str
+    raw_p_value: float
+    adjusted_p_value: float
+    fdr_accepted: bool
+    performance_delta: float
+    cv_verdict: str
+    accepted: bool
+    rejection_reason: str | None = None
+    report: TransferExperimentReport
+
+
+class TransferBatchReport(BaseModel):
+    """Batch transfer evaluation with family-wise FDR control, holdout verification, and full candidate registry."""
+
+    target_domain: str
+    task_type: str
+    metric_name: str
+    correction_method: str
+    hypothesis_count: int
+    holdout_fraction: float
+    min_effect_margin: float | None = None
+    accepted_pattern_ids: list[str] = Field(default_factory=list)
+    rejected_pattern_ids: list[str] = Field(default_factory=list)
+    candidate_results: list[TransferCandidateEvaluation] = Field(default_factory=list)
+    selected_pattern_id: str | None = None
+    holdout_report: TransferExperimentReport | None = None
+    explanation: str = ""
 
 
 class TransferabilityEngine:
@@ -345,6 +378,7 @@ class TransferabilityEngine:
         feature_indices: list[int] | None = None,
         groups: np.ndarray | None = None,
         detector: Any = None,
+        target_schema: dict[str, Any] | None = None,
         pattern_feature_fn: Any = None,
         pattern_feature_transformer: Any = None,
         estimator: Any = None,
@@ -358,6 +392,12 @@ class TransferabilityEngine:
         seed: int = 42,
     ) -> TransferExperimentReport:
         """Run a fold-isolated transfer experiment with validated metrics and arbitrary estimator support."""
+        if target_schema is not None and pattern_feature_fn is None and pattern_feature_transformer is None:
+            det_check = detector or self.detectors.resolve(pattern)
+            ok, issues = det_check.is_compatible(pattern, target_schema)
+            if not ok:
+                raise ValueError(f"Detector compatibility check failed before transfer execution: {'; '.join(issues)}")
+
         X = np.asarray(X_target, dtype=float)
         y = np.asarray(y_target)
         limitations: list[str] = []
@@ -642,7 +682,164 @@ class TransferabilityEngine:
             reproducibility_seed=seed,
         )
 
-    @staticmethod
-    def _default_pattern_feature(X: np.ndarray, pattern: PatternDefinition) -> np.ndarray:
-        """Delegate cleanly to DetectorRegistry (retained for backward compatibility)."""
-        return DetectorRegistry().resolve(pattern).transform(pattern, X)
+    def evaluate_transfer_batch(
+        self,
+        patterns: list[PatternDefinition],
+        X_target: np.ndarray,
+        y_target: np.ndarray,
+        *,
+        target_domain: str = "target",
+        task_type: Literal["auto", "classification", "regression"] = "auto",
+        strict_task_type: bool = False,
+        cv_strategy: Literal[
+            "auto", "stratified", "kfold", "group", "walk_forward", "purged_walk_forward"
+        ] = "auto",
+        eval_metric: str = "auto",
+        correction_method: Literal["benjamini_hochberg", "bonferroni"] = "benjamini_hochberg",
+        holdout_fraction: float = 0.0,
+        target_schema: dict[str, Any] | None = None,
+        estimator: Any = None,
+        estimator_factory: Any = None,
+        n_splits: int = 5,
+        alpha: float = 0.05,
+        min_effect_margin: float | None = None,
+        seed: int = 42,
+    ) -> TransferBatchReport:
+        """
+        Evaluate a family of candidate patterns jointly with BH/Bonferroni multiple-testing correction,
+        preserving rejected candidates and optionally verifying the best survivor on an independent holdout.
+        """
+        if not patterns:
+            raise ValueError("patterns list cannot be empty in evaluate_transfer_batch().")
+        X_arr = np.asarray(X_target, dtype=float)
+        y_arr = np.asarray(y_target)
+        if not 0.0 <= holdout_fraction < 0.5:
+            raise ValueError("holdout_fraction must be in [0.0, 0.5).")
+
+        if holdout_fraction > 0.0 and len(X_arr) >= 20:
+            n_hold = max(4, round(len(X_arr) * holdout_fraction))
+            if cv_strategy in ("walk_forward", "purged_walk_forward"):
+                X_search, y_search = X_arr[:-n_hold], y_arr[:-n_hold]
+                X_hold, y_hold = X_arr[-n_hold:], y_arr[-n_hold:]
+            else:
+                rng = np.random.default_rng(seed)
+                perm = rng.permutation(len(X_arr))
+                hold_idx, search_idx = perm[:n_hold], perm[n_hold:]
+                X_search, y_search = X_arr[search_idx], y_arr[search_idx]
+                X_hold, y_hold = X_arr[hold_idx], y_arr[hold_idx]
+        else:
+            X_search, y_search = X_arr, y_arr
+            X_hold, y_hold = None, None
+
+        reports: list[TransferExperimentReport] = []
+        raw_pvals: list[float] = []
+        for idx, pat in enumerate(patterns):
+            rep = self.evaluate_transfer(
+                pat,
+                X_search,
+                y_search,
+                target_domain=target_domain,
+                task_type=task_type,
+                strict_task_type=strict_task_type,
+                cv_strategy=cv_strategy,
+                eval_metric=eval_metric,
+                target_schema=target_schema,
+                estimator=estimator,
+                estimator_factory=estimator_factory,
+                n_splits=n_splits,
+                alpha=alpha,
+                min_effect_margin=min_effect_margin,
+                seed=seed + idx,
+            )
+            reports.append(rep)
+            # Only penalize p-values strictly on positive-improvement candidates (two-sided small p for harm stays flagged)
+            raw_pvals.append(float(rep.p_value if rep.performance_delta > 0 else 1.0))
+
+        adj_pvals = (
+            bonferroni_adjust(raw_pvals)
+            if correction_method == "bonferroni"
+            else benjamini_hochberg_adjust(raw_pvals)
+        )
+        eff_req = float(min_effect_margin) if min_effect_margin is not None else 0.01
+
+        candidates: list[TransferCandidateEvaluation] = []
+        accepted_ids: list[str] = []
+        rejected_ids: list[str] = []
+        best_acc_rep: TransferCandidateEvaluation | None = None
+        best_pat: PatternDefinition | None = None
+
+        for pat, rep, raw_p, adj_p in zip(patterns, reports, raw_pvals, adj_pvals):
+            fdr_ok = adj_p <= alpha
+            eff_ok = rep.performance_delta >= eff_req and rep.verdict == "positive_transfer"
+            acc = bool(fdr_ok and eff_ok)
+            reason = None
+            if not acc:
+                if rep.negative_transfer_detected:
+                    reason = "negative_transfer_detected"
+                elif not fdr_ok:
+                    reason = f"fdr_rejected(adj_p={adj_p:.4f} > alpha={alpha})"
+                elif rep.verdict != "positive_transfer":
+                    reason = f"cv_verdict_{rep.verdict}"
+                else:
+                    reason = f"delta_below_margin({rep.performance_delta:.4f} < {eff_req:.4f})"
+                rejected_ids.append(pat.pattern_id)
+            else:
+                accepted_ids.append(pat.pattern_id)
+
+            item = TransferCandidateEvaluation(
+                pattern_id=pat.pattern_id,
+                raw_p_value=round(raw_p, 6),
+                adjusted_p_value=round(adj_p, 6),
+                fdr_accepted=fdr_ok,
+                performance_delta=rep.performance_delta,
+                cv_verdict=rep.verdict,
+                accepted=acc,
+                rejection_reason=reason,
+                report=rep,
+            )
+            candidates.append(item)
+            if acc and (best_acc_rep is None or item.performance_delta > best_acc_rep.performance_delta):
+                best_acc_rep = item
+                best_pat = pat
+
+        holdout_report: TransferExperimentReport | None = None
+        if best_pat is not None and X_hold is not None and len(X_hold) >= max(4, n_splits):
+            holdout_report = self.evaluate_transfer(
+                best_pat,
+                X_hold,
+                y_hold,
+                target_domain=target_domain,
+                task_type=task_type,
+                strict_task_type=strict_task_type,
+                cv_strategy="kfold" if reports[0].task_type != "classification" else cv_strategy,
+                eval_metric=reports[0].metric_name,
+                estimator=estimator,
+                estimator_factory=estimator_factory,
+                n_splits=min(n_splits, max(2, len(X_hold) // 2)),
+                alpha=alpha,
+                min_effect_margin=min_effect_margin,
+                seed=seed + 999,
+            )
+
+        return TransferBatchReport(
+            target_domain=target_domain,
+            task_type=reports[0].task_type,
+            metric_name=reports[0].metric_name,
+            correction_method=correction_method,
+            hypothesis_count=len(patterns),
+            holdout_fraction=holdout_fraction,
+            min_effect_margin=min_effect_margin,
+            accepted_pattern_ids=accepted_ids,
+            rejected_pattern_ids=rejected_ids,
+            candidate_results=candidates,
+            selected_pattern_id=best_pat.pattern_id if best_pat else None,
+            holdout_report=holdout_report,
+            explanation=(
+                f"Evaluated {len(patterns)} candidate patterns under {correction_method} FDR control: "
+                f"{len(accepted_ids)} accepted, {len(rejected_ids)} rejected."
+            ),
+        )
+
+    def _default_pattern_feature(self, X: np.ndarray, pattern: PatternDefinition) -> np.ndarray:
+        """Delegate cleanly to DetectorRegistry (uses configured registry; zero silent fallback)."""
+        return self.detectors.resolve(pattern).transform(pattern, X)

@@ -10,7 +10,7 @@
   "patterns": [
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-33987BFE873A",
+      "pattern_id": "UPI-NOVEL-2FA37FC2948B",
       "name": "Nested iteration AST pattern",
       "description": "Detected 1 nested loop structures.",
       "pattern_family": "software",
@@ -18,8 +18,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.171440Z",
-      "updated_at": "2026-12-13T09:30:57.171441Z",
+      "created_at": "2026-12-13T10:11:00.859049Z",
+      "updated_at": "2026-12-13T10:11:00.859049Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -63,7 +63,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-81A518706BFA"
+        "detector_id": "UPI-DET-305F966AAA37",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": null,
@@ -91,8 +92,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -126,7 +129,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-AST-BE3694C9CF67",
+        "pattern_id": "UPI-AST-44AD55A00E1B",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -258,12 +261,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.1,
-        "previous_candidate_id": "UPI-AST-BE3694C9CF67"
+        "previous_candidate_id": "UPI-AST-44AD55A00E1B"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-109C3E9360D9",
+      "pattern_id": "UPI-NOVEL-DCA55063EE8B",
       "name": "Broad exception handler AST pattern",
       "description": "Detected 1 bare or broad 'except Exception' handlers.",
       "pattern_family": "software",
@@ -271,8 +274,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.171283Z",
-      "updated_at": "2026-12-13T09:30:57.171287Z",
+      "created_at": "2026-12-13T10:11:00.858930Z",
+      "updated_at": "2026-12-13T10:11:00.858932Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -317,7 +320,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-81A518706BFA"
+        "detector_id": "UPI-DET-305F966AAA37",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": null,
@@ -345,8 +349,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -380,7 +386,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-AST-6EDC1A6A6424",
+        "pattern_id": "UPI-AST-1286C0678244",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -513,12 +519,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.1,
-        "previous_candidate_id": "UPI-AST-6EDC1A6A6424"
+        "previous_candidate_id": "UPI-AST-1286C0678244"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-1E4EBD49497D",
+      "pattern_id": "UPI-NOVEL-B0ACD4D16842",
       "name": "State transition: rate_limit -> lock_account",
       "description": "Transition 'rate_limit' -> 'lock_account' (confidence=1.00, lift=6.67).",
       "pattern_family": "sequential",
@@ -526,8 +532,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.158820Z",
-      "updated_at": "2026-12-13T09:30:57.158821Z",
+      "created_at": "2026-12-13T10:11:00.847254Z",
+      "updated_at": "2026-12-13T10:11:00.847255Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -585,7 +591,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "lock_account",
@@ -613,8 +620,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -648,7 +657,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-TRN-858AB72BDD6F",
+        "pattern_id": "UPI-TRN-A83552A3FC1A",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -795,12 +804,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-TRN-858AB72BDD6F"
+        "previous_candidate_id": "UPI-TRN-A83552A3FC1A"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-F6302C3343B0",
+      "pattern_id": "UPI-NOVEL-883E99AFA65C",
       "name": "State transition: auth_fail -> rate_limit",
       "description": "Transition 'auth_fail' -> 'rate_limit' (confidence=1.00, lift=6.67).",
       "pattern_family": "sequential",
@@ -808,8 +817,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.158763Z",
-      "updated_at": "2026-12-13T09:30:57.158764Z",
+      "created_at": "2026-12-13T10:11:00.847196Z",
+      "updated_at": "2026-12-13T10:11:00.847197Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -867,7 +876,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "rate_limit",
@@ -895,8 +905,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -930,7 +942,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-TRN-41BB2117BE4C",
+        "pattern_id": "UPI-TRN-9DA7951C8B50",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1077,12 +1089,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-TRN-41BB2117BE4C"
+        "previous_candidate_id": "UPI-TRN-9DA7951C8B50"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-DE6B5ED2C8AF",
+      "pattern_id": "UPI-NOVEL-0CAAA7373BAF",
       "name": "State transition: login -> auth_fail",
       "description": "Transition 'login' -> 'auth_fail' (confidence=0.60, lift=4.00).",
       "pattern_family": "sequential",
@@ -1090,8 +1102,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.158698Z",
-      "updated_at": "2026-12-13T09:30:57.158700Z",
+      "created_at": "2026-12-13T10:11:00.847133Z",
+      "updated_at": "2026-12-13T10:11:00.847134Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1149,7 +1161,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "auth_fail",
@@ -1177,8 +1190,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -1212,7 +1227,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-TRN-6445D64F3B21",
+        "pattern_id": "UPI-TRN-0E8F405F05D8",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1359,12 +1374,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-TRN-6445D64F3B21"
+        "previous_candidate_id": "UPI-TRN-0E8F405F05D8"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-CE4F8BA4AC2B",
+      "pattern_id": "UPI-NOVEL-BB214AC43639",
       "name": "Frequent sequence: auth_fail -> rate_limit -> lock_account",
       "description": "Ordered sequence 'auth_fail -> rate_limit -> lock_account' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -1372,8 +1387,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.158541Z",
-      "updated_at": "2026-12-13T09:30:57.158542Z",
+      "created_at": "2026-12-13T10:11:00.846972Z",
+      "updated_at": "2026-12-13T10:11:00.846973Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1432,7 +1447,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "lock_account",
@@ -1460,8 +1476,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -1495,7 +1513,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-4BC71B3663B8",
+        "pattern_id": "UPI-SEQ-93FAE49069E3",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1639,12 +1657,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-4BC71B3663B8"
+        "previous_candidate_id": "UPI-SEQ-93FAE49069E3"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-9E88DB8E2A29",
+      "pattern_id": "UPI-NOVEL-82CE51D45833",
       "name": "Frequent sequence: login -> auth_fail -> rate_limit",
       "description": "Ordered sequence 'login -> auth_fail -> rate_limit' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -1652,8 +1670,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.158437Z",
-      "updated_at": "2026-12-13T09:30:57.158438Z",
+      "created_at": "2026-12-13T10:11:00.846818Z",
+      "updated_at": "2026-12-13T10:11:00.846818Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1712,7 +1730,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "rate_limit",
@@ -1740,8 +1759,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -1775,7 +1796,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-1A3172D66809",
+        "pattern_id": "UPI-SEQ-89FE4DB27A09",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1919,12 +1940,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-1A3172D66809"
+        "previous_candidate_id": "UPI-SEQ-89FE4DB27A09"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-954EC93701E2",
+      "pattern_id": "UPI-NOVEL-CDDFCAEA2231",
       "name": "Frequent sequence: login -> ok",
       "description": "Ordered sequence 'login -> ok' observed in 2/5 sequences (support=0.40).",
       "pattern_family": "sequential",
@@ -1932,8 +1953,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.158317Z",
-      "updated_at": "2026-12-13T09:30:57.158317Z",
+      "created_at": "2026-12-13T10:11:00.846719Z",
+      "updated_at": "2026-12-13T10:11:00.846720Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1989,7 +2010,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "ok",
@@ -2017,8 +2039,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -2052,7 +2076,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-1B33D5083C86",
+        "pattern_id": "UPI-SEQ-ACBB25AFC75E",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -2194,12 +2218,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-1B33D5083C86"
+        "previous_candidate_id": "UPI-SEQ-ACBB25AFC75E"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-A05EF4BDC7F3",
+      "pattern_id": "UPI-NOVEL-EAA1375F3DCD",
       "name": "Frequent sequence: rate_limit -> lock_account",
       "description": "Ordered sequence 'rate_limit -> lock_account' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -2207,8 +2231,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.158254Z",
-      "updated_at": "2026-12-13T09:30:57.158254Z",
+      "created_at": "2026-12-13T10:11:00.846631Z",
+      "updated_at": "2026-12-13T10:11:00.846632Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -2264,7 +2288,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "lock_account",
@@ -2292,8 +2317,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -2327,7 +2354,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-7AAD977E57CB",
+        "pattern_id": "UPI-SEQ-D434A46F2530",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -2469,12 +2496,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-7AAD977E57CB"
+        "previous_candidate_id": "UPI-SEQ-D434A46F2530"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-D6C61BE0A8C0",
+      "pattern_id": "UPI-NOVEL-6C628030622A",
       "name": "Frequent sequence: auth_fail -> rate_limit",
       "description": "Ordered sequence 'auth_fail -> rate_limit' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -2482,8 +2509,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.158153Z",
-      "updated_at": "2026-12-13T09:30:57.158154Z",
+      "created_at": "2026-12-13T10:11:00.846558Z",
+      "updated_at": "2026-12-13T10:11:00.846558Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -2539,7 +2566,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "rate_limit",
@@ -2567,8 +2595,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -2602,7 +2632,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-D711DF0793EC",
+        "pattern_id": "UPI-SEQ-6BF1F3AA424B",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -2744,12 +2774,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-D711DF0793EC"
+        "previous_candidate_id": "UPI-SEQ-6BF1F3AA424B"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-60B68DD218BF",
+      "pattern_id": "UPI-NOVEL-99A3D56D58BC",
       "name": "Frequent sequence: login -> auth_fail",
       "description": "Ordered sequence 'login -> auth_fail' observed in 3/5 sequences (support=0.60).",
       "pattern_family": "sequential",
@@ -2757,8 +2787,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.157988Z",
-      "updated_at": "2026-12-13T09:30:57.157990Z",
+      "created_at": "2026-12-13T10:11:00.846428Z",
+      "updated_at": "2026-12-13T10:11:00.846430Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -2814,7 +2844,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-6712947EEAA1"
+        "detector_id": "UPI-DET-BD88AADFFE4B",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "auth_fail",
@@ -2842,8 +2873,10 @@
         ],
         "source_ids": [],
         "row_fingerprints": [],
-        "fingerprint_method": "none",
-        "fingerprint_coverage": 0.0,
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
         "validation_methodology": "unvalidated",
@@ -2877,7 +2910,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SEQ-A4C397967200",
+        "pattern_id": "UPI-SEQ-E95A4DDE3EEB",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -3019,7 +3052,7 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SEQ-A4C397967200"
+        "previous_candidate_id": "UPI-SEQ-E95A4DDE3EEB"
       }
     }
   ],
@@ -3027,17 +3060,22 @@
   "benchmark_summary": {},
   "reviews": [],
   "download_count": 0,
-  "publisher_id": "UPI Community",
+  "publisher_id": "publisher.upi_community",
   "governance": {
     "data_license": "Apache-2.0",
     "consent_scope": "research_and_validation",
     "retention_days": 365,
     "pii_checked": true,
-    "stripped_fields": []
+    "declarative_detectors_only": true,
+    "stripped_fields": [
+      "evidence.row_fingerprints",
+      "evidence.fingerprint_key_metadata"
+    ]
   },
-  "content_sha256": "24826a6c0b3c41d5c43d0bb68f9574e12489b5c14d55ae5fe5faeb6049d5cf1a",
-  "signing_key_id": "ed25519-046fbbae16a836be",
-  "signature": "ThKm9M8FZMDngD6ES7vZrri1pktZVtXxmCWpMOQ3i8PrM4CpShshfM+66Zt0PIQUHH0m4Rc6M27yDYJYpvfEDQ==",
+  "detector_manifest": {},
+  "content_sha256": "9708f5f27022eb6ad1f5484f8863b9caa9251930e8940932412d197c659e04cb",
+  "signing_key_id": "ed25519-e1c39d9195aa95b2",
+  "signature": "Qwcn6ekQzbwvZ6+QhZyCrXDu4P1nR6d93VDJaRqvHTARomdMCYs6IYRpb4+u7CLqlGy6jTxNb++8LZpu/J9JDw==",
   "signature_algorithm": "Ed25519",
-  "created_at": "2026-12-13T09:30:57.200652Z"
+  "created_at": "2026-12-13T10:11:00.868851Z"
 }

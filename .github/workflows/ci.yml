@@ -15,17 +15,17 @@ jobs:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
       - name: Install UPI with dev and adapter dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,mcp,s3]"
+          pip install -e ".[dev,mcp,s3,duckdb]"
 
       - name: Run Ruff lint
         run: ruff check src tests
@@ -41,7 +41,7 @@ jobs:
 
       - name: Verify TypeScript SDK client (Python 3.12)
         if: matrix.python-version == '3.12'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -59,3 +59,62 @@ jobs:
           /tmp/upi-clean-env/bin/pip install dist/*.whl
           /tmp/upi-clean-env/bin/python -c "import upi, tomllib; from pathlib import Path; assert upi.__version__ == tomllib.loads(Path('pyproject.toml').read_text())['project']['version']"
           /tmp/upi-clean-env/bin/upi --help
+
+  live-backends-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: upi
+          POSTGRES_PASSWORD: upi_test_password
+          POSTGRES_DB: upi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      minio:
+        image: minio/minio:latest
+        env:
+          MINIO_ROOT_USER: upiadmin
+          MINIO_ROOT_PASSWORD: upiadmin_password
+        ports:
+          - 9000:9000
+        options: >-
+          server /data
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install UPI with live backend extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,postgres,duckdb,s3]"
+      - name: Wait for MinIO S3 readiness and create bucket
+        run: |
+          python -c "
+          import time, boto3
+          from botocore.client import Config
+          s3 = boto3.client('s3', endpoint_url='http://127.0.0.1:9000', aws_access_key_id='upiadmin', aws_secret_access_key='upiadmin_password', config=Config(signature_version='s3v4'), region_name='us-east-1')
+          for _ in range(30):
+              try:
+                  s3.list_buckets()
+                  break
+              except Exception:
+                  time.sleep(1)
+          existing = [b['Name'] for b in s3.list_buckets().get('Buckets', [])]
+          if 'upi-test-bucket' not in existing:
+              s3.create_bucket(Bucket='upi-test-bucket')
+          "
+      - name: Run live PostgreSQL+pgvector, DuckDB, and MinIO integration suite
+        env:
+          UPI_TEST_POSTGRES_DSN: "postgresql://upi:upi_test_password@127.0.0.1:5432/upi_test"
+          UPI_TEST_MINIO_ENDPOINT: "http://127.0.0.1:9000"
+          UPI_TEST_MINIO_BUCKET: "upi-test-bucket"
+          UPI_TEST_MINIO_ACCESS_KEY: "upiadmin"
+          UPI_TEST_MINIO_SECRET_KEY: "upiadmin_password"
+        run: pytest tests/test_backends_integration.py -v

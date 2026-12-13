@@ -237,6 +237,7 @@ class PatternDNAEngine:
         domain_weights: dict[str, float] | None = None,
         match_threshold: float = 0.6,
         min_coverage: float = 0.5,
+        migration_adapters: dict[tuple[str, str], Any] | None = None,
     ) -> DNAComparisonResult:
         """Compare two PatternDNA instances across present dimensions with explicit coverage and uncertainty."""
         dim_scores: dict[str, float] = {}
@@ -257,17 +258,32 @@ class PatternDNAEngine:
                 continue
             present_dims.append(dim)
 
-            # Check algorithm_id & major schema version compatibility before numerical comparison
+            # Check algorithm_id, major schema version, AND config_hash compatibility before numerical comparison
             maj_a = sig_a.version.split(".")[0]
             maj_b = sig_b.version.split(".")[0]
-            if sig_a.algorithm_id != sig_b.algorithm_id or maj_a != maj_b:
-                compat_issues.append(
-                    f"Dimension '{dim}' incompatible signature versions/encoders "
-                    f"({sig_a.algorithm_id}@{sig_a.version} vs {sig_b.algorithm_id}@{sig_b.version})."
+            migrated_from: str | None = None
+            cfg_mismatch = bool(sig_a.config_hash and sig_b.config_hash and sig_a.config_hash != sig_b.config_hash)
+            if sig_a.algorithm_id != sig_b.algorithm_id or maj_a != maj_b or cfg_mismatch:
+                adapter = (
+                    migration_adapters.get((sig_a.config_hash, sig_b.config_hash))
+                    if migration_adapters and cfg_mismatch
+                    else None
                 )
-                dim_scores[dim] = 0.0
-                mismatching.append(dim)
-                continue
+                if adapter is not None and sig_a.algorithm_id == sig_b.algorithm_id and maj_a == maj_b:
+                    sig_a = adapter(sig_a)
+                    migrated_from = f"{dim}:{sig_b.config_hash}"
+                else:
+                    reason = (
+                        f"config_hash mismatch ({sig_a.config_hash[:10]} != {sig_b.config_hash[:10]})"
+                        if cfg_mismatch
+                        else f"encoder/version mismatch ({sig_a.algorithm_id}@{sig_a.version} vs {sig_b.algorithm_id}@{sig_b.version})"
+                    )
+                    compat_issues.append(f"INCOMPATIBLE_SIGNATURE: Dimension '{dim}' {reason}.")
+                    dim_scores[dim] = 0.0
+                    mismatching.append(dim)
+                    continue
+            if migrated_from:
+                limitations.append(f"Applied explicit config migration adapter for {migrated_from}.")
 
             scores_parts: list[float] = []
             if sig_a.tokens or sig_b.tokens:
@@ -354,7 +370,8 @@ class PatternDNAEngine:
             explanation_parts.append(f"Context differences: {'; '.join(context_diffs)}.")
 
         claims = {
-            "representation_similar": bool(composite is not None and composite >= match_threshold and min_cov_met),
+            "signature_status": "INCOMPATIBLE_SIGNATURE" if any("INCOMPATIBLE_SIGNATURE" in c for c in compat_issues) else "COMPATIBLE",
+            "representation_similar": bool(composite is not None and composite >= match_threshold and min_cov_met and not compat_issues),
             "patterns_equivalent": bool(composite is not None and composite >= 0.90 and domain_match and modality_match and min_cov_met and not compat_issues),
             "context_applicable": "requires_PatternApplicabilityReport",
             "predictively_validated": "requires_TransferExperimentReport",

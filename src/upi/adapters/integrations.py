@@ -6,10 +6,47 @@ from typing import Any
 
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
 from upi.core.models import PatternDefinition
 from upi.detectors.registry import DetectorRegistry
+
+
+class UPITabularPreprocessor(BaseEstimator, TransformerMixin):
+    """
+    Leakage-safe Scikit-learn compatible preprocessor for raw/evaluation Datasets.
+    Fits median imputation, missingness indicators, and StandardScaler STRICTLY on training folds
+    so preprocessing parameters remain completely separate from Pattern Knowledge.
+    """
+
+    def __init__(self, *, scale: bool = True, add_missing_indicators: bool = True) -> None:
+        self.scale = scale
+        self.add_missing_indicators = add_missing_indicators
+
+    def fit(self, X: np.ndarray, y: Any = None) -> UPITabularPreprocessor:
+        arr = np.asarray(X, dtype=float)
+        self.n_features_in_ = arr.shape[1]
+        self.imputer_ = SimpleImputer(strategy="median", add_indicator=self.add_missing_indicators)
+        imp_arr = self.imputer_.fit_transform(arr)
+        self.scaler_: StandardScaler | None = None
+        if self.scale:
+            self.scaler_ = StandardScaler()
+            self.scaler_.fit(imp_arr)
+        return self
+
+    def transform(self, X: np.ndarray) -> np.ndarray:
+        check_is_fitted(self, ["n_features_in_", "imputer_"])
+        arr = np.asarray(X, dtype=float)
+        out = self.imputer_.transform(arr)
+        if self.scaler_ is not None:
+            out = self.scaler_.transform(out)
+        return np.asarray(out, dtype=float)
+
+    def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
+        check_is_fitted(self, ["n_features_in_", "imputer_"])
+        return self.imputer_.get_feature_names_out(input_features)
 
 
 class UPIPatternFeatureTransformer(BaseEstimator, TransformerMixin):

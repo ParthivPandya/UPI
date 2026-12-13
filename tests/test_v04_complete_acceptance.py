@@ -26,7 +26,7 @@ from upi import (
 )
 from upi.core.models import ContextSpec, EvidenceBundle, EvidencePolarity, VisibilityTier
 from upi.dna.engine import PatternDNAEngine
-from upi.ingestion import assess_sample_overlap, compute_sample_overlap_ratio
+from upi.ingestion import assess_dataset_overlap, assess_sample_overlap, compute_sample_overlap_ratio
 from upi.packs.manager import TrustedKeyStore, generate_ed25519_keypair
 from upi.storage.s3_adapter import S3ObjectStorageAdapter
 from upi.transfer.engine import TransferabilityEngine
@@ -81,7 +81,7 @@ def test_unknown_overlap_status_hmac_and_pack_privacy_sanitization():
     df2.iloc[40:, :] += 2.0
     ds1 = eng.ingest(df1, domain="priv")
     ds2 = eng.ingest(df2, domain="priv")
-    r_ov, st_ov, _ = assess_sample_overlap(ds1.row_fingerprints, ds2.row_fingerprints)
+    r_ov, st_ov, _ = assess_dataset_overlap(ds1, ds2)
     assert r_ov is not None and r_ov >= 0.75
     assert st_ov == "ESTIMATED_HIGH"
 
@@ -305,7 +305,9 @@ def test_universal_detectors_all_families_dna_named_features_publisher_rotation_
     ks = TrustedKeyStore()
     kid1 = ks.register_publisher("acme.ai", pub1)
     eng = PatternEngine(":memory:")
-    pack1 = eng.packs.create_pack("acme.pack", "Acme", [p_temp], ed25519_private_pem=priv1)
+    pack1 = eng.packs.create_pack(
+        "acme.pack", "Acme", [p_temp], publisher_id="acme.ai", ed25519_private_pem=priv1
+    )
     assert eng.packs.install_pack(pack1, eng.storage, trusted_keys=ks, expected_publisher_id="acme.ai") == 1
 
     kid2 = ks.rotate_publisher_key("acme.ai", kid1, pub2)
@@ -313,7 +315,9 @@ def test_universal_detectors_all_families_dna_named_features_publisher_rotation_
     # Old revoked key rejected immediately
     ok_old, msg_old = eng.packs.verify_pack(pack1, trusted_keys=ks)
     assert not ok_old and "revoked" in msg_old
-    pack2 = eng.packs.create_pack("acme.pack", "Acme", [p_temp], version="1.1.0", ed25519_private_pem=priv2)
+    pack2 = eng.packs.create_pack(
+        "acme.pack", "Acme", [p_temp], version="1.1.0", publisher_id="acme.ai", ed25519_private_pem=priv2
+    )
     ok_new, _ = eng.packs.verify_pack(pack2, trusted_keys=ks, pinned_key_fingerprint=kid2)
     assert ok_new
 

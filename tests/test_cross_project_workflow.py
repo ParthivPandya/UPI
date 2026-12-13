@@ -134,5 +134,47 @@ def test_project_a_to_project_b_synthetic_and_real_clinical_subprocesses(tmp_pat
     assert ob["estimator_used"] == "RandomForestClassifier"
     assert ob["applicable"] is True
     assert ob["compatible"] is True
+    assert ob["evidence_level"] == "partitioned_project_reuse"
     assert ob["replication_status"] == "INDEPENDENCE_VERIFIED"
     assert ob["adoption_decision"] == "ADOPT"
+
+    # 4. Genuine External Multi-Repo AST Workflow (cpython stdlib asyncio -> stdlib email -> upi src/)
+    ex_ext = tmp_path / "ex_ext"
+    ra_ext = subprocess.run(
+        [sys.executable, str(script_a), "--exchange-dir", str(ex_ext), "--db-path", str(tmp_path / "a_ext.db"), "--mode", "external_cross_repo"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    oa_ext = json.loads(ra_ext.stdout)
+    assert oa_ext["evidence_level"] == "external_replication"
+    assert oa_ext["verification_state"] == "verified"
+
+    rb_ext = subprocess.run(
+        [
+            sys.executable,
+            str(script_b),
+            "--exchange-dir",
+            str(ex_ext),
+            "--db-path",
+            str(tmp_path / "b_ext.db"),
+            "--mode",
+            "external_cross_repo",
+            "--pinned-fingerprint",
+            oa_ext["signing_key_id"],
+            "--expected-pack-id",
+            oa_ext["pack_id"],
+            "--expected-pattern-id",
+            oa_ext["pattern_id"],
+        ],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    ob_ext = json.loads(rb_ext.stdout)
+    assert ob_ext["evidence_level"] == "external_replication"
+    assert ob_ext["compatible"] is True
+    assert ob_ext["replication_status"] == "INDEPENDENCE_VERIFIED"
+    assert ob_ext["adoption_decision"] == "ADOPT"

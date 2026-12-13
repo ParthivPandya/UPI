@@ -1,6 +1,6 @@
 """Universal Detector Plugin package."""
 
-from upi.detectors.base import PatternDetector
+from upi.detectors.base import PatternDetector, UnsupportedDetectorError
 from upi.detectors.plugins import (
     GraphPatternDetector,
     MultimodalPatternDetector,
@@ -22,4 +22,5 @@ __all__ = [
     "SoftwareASTPatternDetector",
     "StatisticalPatternDetector",
     "TemporalPatternDetector",
+    "UnsupportedDetectorError",
 ]

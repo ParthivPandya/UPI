@@ -25,33 +25,78 @@ def _extract_feature_matrix(X: Any, attrs: list[str] | None = None) -> np.ndarra
 
 
 class TemporalPatternDetector(PatternDetector):
-    """Detects recurring z-normalized motifs, discords, and periodicity signals in time-series data."""
+    """Detects recurring z-normalized motifs, discords, and periodicity signals in 1D, multi-D, or windowed series."""
 
     detector_name = "upi.detector.temporal.v1"
     supported_families = (PatternFamily.TEMPORAL,)
     supported_modalities = (Modality.TIME_SERIES, Modality.SENSOR, Modality.AUDIO)
 
+    def __init__(self) -> None:
+        self.last_input_mode: str = "uninitialized"
+
+    @staticmethod
+    def _window_similarity_series(series: np.ndarray, ref: np.ndarray) -> np.ndarray:
+        """Compute causal sliding-window motif similarity for a 1D time series -> (N, 1)."""
+        n = len(series)
+        w = len(ref)
+        out = np.zeros((n, 1), dtype=float)
+        for t in range(w - 1, n):
+            win = series[t - w + 1 : t + 1]
+            std = float(np.std(win))
+            zw = (win - float(np.mean(win))) / std if std > 1e-8 else np.zeros_like(win)
+            out[t, 0] = 1.0 / (1.0 + float(np.linalg.norm(zw - ref)))
+        return out
+
     def transform(self, pattern: PatternDefinition, X: Any) -> np.ndarray:
-        arr = _extract_feature_matrix(X)
         temp = pattern.representations.temporal or {}
         shape = temp.get("shape_vector") or temp.get("centroid")
-        if isinstance(shape, list) and len(shape) >= 4 and arr.shape[1] >= len(shape):
+        raw_arr = np.asarray(X, dtype=float)
+
+        # 1. Explicit 1D continuous time-series path -> causal sliding window similarity (N, 1)
+        if raw_arr.ndim == 1:
+            self.last_input_mode = "1d_continuous_sliding"
+            if isinstance(shape, list) and len(shape) >= 4 and len(raw_arr) >= len(shape):
+                return self._window_similarity_series(raw_arr, np.asarray(shape, dtype=float))
+            period = temp.get("period")
+            if isinstance(period, (int, float)) and period > 1 and len(raw_arr) > round(float(period)):
+                p_int = round(float(period))
+                out = np.zeros((len(raw_arr), 1), dtype=float)
+                win_len = max(p_int * 2, 8)
+                for t in range(win_len - 1, len(raw_arr)):
+                    seg = raw_arr[t - win_len + 1 : t + 1]
+                    if np.std(seg[:-p_int]) > 1e-8 and np.std(seg[p_int:]) > 1e-8:
+                        c = float(np.corrcoef(seg[:-p_int], seg[p_int:])[0, 1])
+                        out[t, 0] = c if np.isfinite(c) else 0.0
+                return out
+            # Deterministic sliding energy fallback
+            return np.abs(raw_arr).reshape(-1, 1)
+
+        arr = _extract_feature_matrix(X)
+        if isinstance(shape, list) and len(shape) >= 4:
             ref = np.asarray(shape, dtype=float)
             w = len(ref)
-            feats = []
-            for row in arr:
-                best = np.inf
-                for i in range(len(row) - w + 1):
-                    win = row[i : i + w]
-                    std = float(np.std(win))
-                    zw = (win - float(np.mean(win))) / std if std > 1e-8 else np.zeros_like(win)
-                    best = min(best, float(np.linalg.norm(zw - ref)))
-                feats.append(1.0 / (1.0 + best))
-            return np.asarray(feats, dtype=float).reshape(-1, 1)
+            # 2. Pre-windowed matrix (n_windows, >=w) -> per-window best match (e.g., walk-forward CV)
+            if arr.shape[1] >= w:
+                self.last_input_mode = "windowed_2d_rows"
+                feats = []
+                for row in arr:
+                    best = np.inf
+                    for i in range(len(row) - w + 1):
+                        win = row[i : i + w]
+                        std = float(np.std(win))
+                        zw = (win - float(np.mean(win))) / std if std > 1e-8 else np.zeros_like(win)
+                        best = min(best, float(np.linalg.norm(zw - ref)))
+                    feats.append(1.0 / (1.0 + best))
+                return np.asarray(feats, dtype=float).reshape(-1, 1)
+            # 3. Multivariate continuous series (N, C) with C < w -> causal sliding across channel 0
+            if arr.shape[0] >= w:
+                self.last_input_mode = "multivariate_continuous_sliding"
+                return self._window_similarity_series(arr[:, 0], ref)
 
         period = temp.get("period")
         if isinstance(period, (int, float)) and period > 1 and arr.shape[1] >= round(float(period)):
             p_int = round(float(period))
+            self.last_input_mode = "windowed_2d_periodic"
             feats = []
             for row in arr:
                 if len(row) > p_int and np.std(row[:-p_int]) > 1e-8 and np.std(row[p_int:]) > 1e-8:
@@ -61,10 +106,15 @@ class TemporalPatternDetector(PatternDetector):
                 feats.append(lag_corr if np.isfinite(lag_corr) else 0.0)
             return np.asarray(feats, dtype=float).reshape(-1, 1)
 
-        # Fallback: normalized variance/slope summary across sequence window
+        self.last_input_mode = "summary_fallback"
         means = np.mean(arr, axis=1, keepdims=True)
         stds = np.std(arr, axis=1, keepdims=True)
         return np.hstack([means, stds])
+
+    def explain(self, pattern: PatternDefinition, X: Any) -> list[str]:
+        return [
+            f"TemporalPatternDetector@{self.version} mode='{self.last_input_mode}' for '{pattern.pattern_id}'."
+        ]
 
     def scan(self, pattern: PatternDefinition, dataset: DatasetBundle) -> list[PatternOccurrence]:
         data = dataset.data
@@ -185,38 +235,64 @@ class StatisticalPatternDetector(PatternDetector):
 
 
 class SequentialPatternDetector(PatternDetector):
-    """Detects ordered event subsequences and state transition patterns."""
+    """Detects ordered event subsequences, n-gram state transitions, and encoded sequence conformance."""
 
     detector_name = "upi.detector.sequential.v1"
     supported_families = (PatternFamily.SEQUENTIAL,)
     supported_modalities = (Modality.SEQUENTIAL, Modality.EVENT_STREAM, Modality.LOGS, Modality.TABULAR)
 
+    def __init__(self) -> None:
+        self.last_matching_mode: str = "uninitialized"
+
     def transform(self, pattern: PatternDefinition, X: Any) -> np.ndarray:
         seqs = pattern.structure.sequences or []
         if isinstance(X, list) and seqs:
+            self.last_matching_mode = "symbolic_subsequence_and_transition"
             target = seqs[0]
             k = len(target)
+            bigrams = {(target[i], target[i + 1]) for i in range(max(0, k - 1))}
             feats = []
             for item in X:
-                seq = item if isinstance(item, (list, tuple)) else str(item).split()
+                seq = list(item) if isinstance(item, (list, tuple)) else str(item).split()
                 exact = 0.0
                 for i in range(max(0, len(seq) - k + 1)):
-                    if list(seq[i : i + k]) == target:
+                    if seq[i : i + k] == target:
                         exact = 1.0
                         break
+                seq_bigrams = {(seq[i], seq[i + 1]) for i in range(max(0, len(seq) - 1))}
+                trans_rate = len(seq_bigrams & bigrams) / max(1, len(bigrams)) if bigrams else 0.0
                 overlap = len(set(seq) & set(target)) / max(1, len(target))
-                feats.append([exact, overlap])
+                feats.append([exact, trans_rate, overlap])
             return np.asarray(feats, dtype=float)
 
-        # Numeric encoded event ID sequence rows (e.g. from downstream tabular pipeline)
         mat = _extract_feature_matrix(X)
+        tok_map = (pattern.representations.symbolic or {}).get("token_to_id")
+        if seqs and isinstance(tok_map, dict) and all(str(t) in tok_map for t in seqs[0]):
+            self.last_matching_mode = "encoded_subsequence_match"
+            t_ids = [float(tok_map[str(t)]) for t in seqs[0]]
+            k = len(t_ids)
+            feats_enc = []
+            for row in mat:
+                exact = 0.0
+                for i in range(max(0, len(row) - k + 1)):
+                    if np.allclose(row[i : i + k], t_ids):
+                        exact = 1.0
+                        break
+                feats_enc.append([exact])
+            return np.asarray(feats_enc, dtype=float)
+
+        self.last_matching_mode = "numeric_transition_proxy"
         if seqs and mat.shape[1] >= 2:
-            # Transition monotonicity & step variance over sequence positions
             diffs = np.diff(mat, axis=1)
             pos_ratio = np.mean(diffs > 0, axis=1, keepdims=True)
             step_mag = np.mean(np.abs(diffs), axis=1, keepdims=True)
             return np.hstack([pos_ratio, step_mag])
         return np.ones((len(mat), 1), dtype=float)
+
+    def explain(self, pattern: PatternDefinition, X: Any) -> list[str]:
+        return [
+            f"SequentialPatternDetector@{self.version} matching_mode='{self.last_matching_mode}' for '{pattern.pattern_id}'."
+        ]
 
     def scan(self, pattern: PatternDefinition, dataset: DatasetBundle) -> list[PatternOccurrence]:
         data = dataset.data
@@ -284,15 +360,19 @@ class GraphPatternDetector(PatternDetector):
 
 
 class SemanticPatternDetector(PatternDetector):
-    """Computes semantic concept/entity overlap and embedding cosine features."""
+    """Computes semantic concept/entity overlap (explicitly separated: lexical vs dense embedding)."""
 
     detector_name = "upi.detector.semantic.v1"
     supported_families = (PatternFamily.SEMANTIC,)
     supported_modalities = (Modality.TEXT, Modality.DOCUMENT, Modality.TABULAR)
 
+    def __init__(self) -> None:
+        self.last_matching_mode: str = "uninitialized"
+
     def transform(self, pattern: PatternDefinition, X: Any) -> np.ndarray:
         terms = {t.lower() for t in (pattern.structure.entities + pattern.tags)}
         if isinstance(X, list):
+            self.last_matching_mode = "lexical_token_overlap"
             feats = []
             for doc in X:
                 words = set(str(doc).lower().split())
@@ -302,12 +382,22 @@ class SemanticPatternDetector(PatternDetector):
         mat = _extract_feature_matrix(X)
         emb = pattern.representations.embedding
         if isinstance(emb, list) and len(emb) == mat.shape[1]:
+            self.last_matching_mode = "embedding_cosine_similarity"
             ref = np.asarray(emb, dtype=float)
             ref_norm = max(1e-8, float(np.linalg.norm(ref)))
             row_norms = np.maximum(1e-8, np.linalg.norm(mat, axis=1, keepdims=True))
             cos = (mat @ ref.reshape(-1, 1)) / (row_norms * ref_norm)
             return cos
+        self.last_matching_mode = "numeric_mean_fallback"
         return np.mean(mat, axis=1, keepdims=True)
+
+    def explain(self, pattern: PatternDefinition, X: Any) -> list[str]:
+        note = (
+            "Lexical word overlap only (NOT dense semantic embedding equivalence)."
+            if "lexical" in self.last_matching_mode
+            else f"Mode '{self.last_matching_mode}'."
+        )
+        return [f"SemanticPatternDetector@{self.version}: {note}"]
 
     def scan(self, pattern: PatternDefinition, dataset: DatasetBundle) -> list[PatternOccurrence]:
         if not (isinstance(dataset.data, list) and pattern.structure.entities):

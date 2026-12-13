@@ -1,22 +1,20 @@
-# Feature Support Matrix (`upi-engine v0.4.0`)
+# Feature Support Matrix (`upi-engine v0.5.0`)
 
-> **Transparency Notice:** Capabilities are separated cleanly by verification tier so core tested features are never conflated with experimental descriptors or live-container external adapters.
+> **Transparency Notice:** Capabilities are separated cleanly by verification tier so core tested features are never conflated with experimental descriptors or hosted roadmap items.
 
 | Feature / Component | Status | Notes & Limitations |
 |---|---|---|
-| Universal Pattern Envelope (`PatternDefinition` + 8 entities + `EvaluationRequest`/`ReplicationEvidence`) | **Beta (Tested)** | Versioned Pydantic v2 + JSON Schema + migration `1.0.0 -> 1.1.0` + `overlap_status`/`meta_analysis` |
-| 8-Dimension Pattern DNA | **Beta (Tested)** | `named_features` alignment, `signature_compatibility_issues`, `dimension_coverage`, `uncertainty`, and `benchmark_calibration()` |
-| Ingestion: Causal TS, Tabular, Sequential, Graph, Text, Python AST | **Beta (Tested)** | Zero `.bfill()`, monotonic `order_policy`, `missing_indicators`, keyed HMAC-SHA256 stride fingerprints, `UNKNOWN` overlap integrity |
+| Universal Pattern Envelope + `PatternExecutionContract` | **Beta (Tested)** | Versioned Pydantic v2 + JSON Schema + 3-part Knowledge/Detector/Evaluation contract + conformance check |
+| 8-Dimension Pattern DNA | **Beta (Tested)** | `named_features`, strict `config_hash` gating (`INCOMPATIBLE_SIGNATURE`), migration adapters, `benchmark_calibration()` |
+| Ingestion: Causal TS, Tabular, Sequential, Graph, Text, Code | **Beta (Tested)** | Feature/target/horizon separation, `evaluation_mode=True` raw preservation, `UPITabularPreprocessor`, 256-bit `FingerprintKeyring` |
 | Ingestion & Descriptors: Image, Video, Audio, Spatial, Cross-Modal | **Experimental** | Uses lightweight gradient/FFT/energy descriptors—NOT deep neural semantic audio/video understanding |
-| Universal Detector Plugins (`PatternDetector` + `DetectorRegistry`) | **Beta (Tested)** | 7 concrete detectors (`Temporal`, `Statistical`, `Sequential`, `Graph`, `Semantic`, `SoftwareAST`, `Multimodal`) backing scanner & transfer |
-| Discovery: Statistical (Pearson/Spearman + BH FDR, KMeans, IsolationForest) | **Beta (Tested)** | Accounts for full `2 * n_pairs` hypothesis family across Pearson and Spearman tests |
-| Discovery: Temporal (Motifs, Discords, Change Points, FFT, Shapelets) | **Beta (Tested)** | Non-overlapping windows, moving-block bootstrap CIs, and block-permutation null tests |
-| Validation: 5-State Replication, Raw-P Meta-Analysis & Causal Guard | **Beta (Tested)** | Strict `INDEPENDENCE_VERIFIED` policy, DerSimonian-Laird + raw-p Fisher/Stouffer, dependence penalty, directional & experimental causal gates |
-| Transferability Engine | **Beta (Tested)** | Metric registry (zero silent fallback), multiclass PR-AUC/Brier, scale-normalized MAE/RMSE margins, inside-fold imputer, arbitrary `estimator`, `walk_forward`/`purged_walk_forward` CV |
-| SQLite Registry (`SQLiteStorageBackend`) | **Beta (Tested)** | Thread-safe `RLock`, WAL mode, SQL `viewer_tenant_id` filtering before ranked search, `sqlcipher3` encryption hook |
-| PostgreSQL (`pgvector`), DuckDB, S3 Adapters | **Adapter (`boto3` Stubber / Mock-Tested)** | `S3ObjectStorageAdapter` tested with `botocore.stub.Stubber` (`[s3]`); `[postgres]` & `[duckdb]` require live service in production |
-| Pattern Packs & Privacy Policy (Ed25519 / HMAC-SHA256) | **Beta (Tested)** | Public `row_fingerprints` stripping, secret/PII scanner (`PrivacyPolicy`), key pinning (`pinned_key_fingerprint`), rotation & revocation |
-| REST API (FastAPI `/v1/...`), CLI (`upi`), MCP Server, TypeScript SDK | **Beta (Tested)** | Fail-closed auth, RBAC, streamed body limit, Node-tested TypeScript client incl. `scanOccurrences`, `analyzeContradiction`, `composePatterns` |
-| Cross-Project Workflow & Multi-Dataset Benchmarks | **Beta (Tested)** | Verified UCI Breast Cancer (`RandomForestClassifier`), UCI Wine, UCI Digits, UPI Source AST Audit + synthetic industrial walk-forward ablations |
+| Universal Detector Plugins (`PatternDetector` + `DetectorRegistry`) | **Beta (Tested)** | 6-layer compatibility (units/sampling/version/schema/modality), `UnsupportedDetectorError` (no silent fallback), 1D/multi-D/windowed TS, lexical-vs-embedding semantic attribution |
+| Validation: Centralized Replication Policy, Raw-P Meta-Analysis & Causal Guard | **Beta (Tested)** | `evaluate_replication_policy()` shared across SDK/API/CLI, `UNKNOWN` never coerced to `VERIFIED`, DerSimonian-Laird + Fisher/Stouffer |
+| Transferability Engine & Batch FDR | **Beta (Tested)** | `evaluate_transfer_batch()` BH/Bonferroni FDR + untouched holdout verification, `METRIC_REGISTRY`, arbitrary `estimator`, inside-fold `SimpleImputer`, `walk_forward` CV |
+| SQLite & DuckDB Embedded Backends | **Beta (Live Tested)** | Thread-safe `RLock` SQLite WAL & DuckDB live disk persistence + crash recovery + concurrent reads tested in CI |
+| PostgreSQL (`pgvector`) & MinIO/S3 Adapters | **Live CI Container-Tested** | Live `pgvector/pgvector:pg16` + `minio/minio` service integration in CI (`tests/test_backends_integration.py`) + local `docker-compose.backends.yml` |
+| Pattern Packs & Privacy/Code Safety (`Ed25519` / `HMAC-SHA256`) | **Beta (Tested)** | Strict key-to-publisher binding, `packaging.version` PEP 440/SemVer ranges/prereleases, full serialized pack privacy scan, anti-code-exec guard |
+| REST API (FastAPI `/v1/...`), CLI (`upi`), MCP Server, TypeScript SDK | **Beta (Tested)** | `trusted_publishers` binding in `create_app`, fail-closed auth, RBAC, TS SDK full parity |
+| Cross-Project & Multi-Repo Evidence Suites | **Beta (Tested)** | Separates `partitioned_project_reuse` (UCI BC A/B) from genuine `external_replication` (`asyncio -> email -> src/upi/`) + Wine/Digits/Diabetes |
 | Federated DP Coordination | **Experimental** | Laplace count/rate mechanism + `PrivacyBudget`; requires secure transport & minimum cohort review |
-| Hosted Community Hub / `.NET`, `Java`, `Rust` SDKs | **Planned (P2/P3)** | Local/directory signed packs tested end-to-end (`examples/cross_project_workflow/`); hosted portal pending |
+| Hosted Community Hub / `.NET`, `Java`, `Rust` SDKs | **Planned (P2/P3)** | Cross-project signed packs & execution contracts tested; hosted web portal & non-Python/TS native SDKs pending |

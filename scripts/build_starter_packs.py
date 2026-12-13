@@ -46,6 +46,7 @@ def main() -> None:
         "industrial.vibration-motifs",
         "Industrial Vibration Motifs & Periodicity",
         eng1.list_patterns(),
+        publisher_id="publisher.upi_community",
         description="Independently evaluated time-series motif, shapelet, and FFT periodicity patterns for vibration monitoring.",
         ed25519_private_pem=priv_pem,
     )
@@ -71,6 +72,7 @@ def main() -> None:
         "software.security-and-ast",
         "Software Security Sequences & Python AST Patterns",
         eng2.list_patterns(),
+        publisher_id="publisher.upi_community",
         description="Authentication failure sequences and Python AST anti-patterns (nested loops, broad excepts).",
         ed25519_private_pem=priv_pem,
     )
@@ -98,6 +100,7 @@ def main() -> None:
         "systems.telemetry-patterns",
         "Systems Telemetry Associations & Regimes",
         eng3.list_patterns(),
+        publisher_id="publisher.upi_community",
         description="Validated statistical load-latency associations and multivariate regime clusters.",
         ed25519_private_pem=priv_pem,
     )

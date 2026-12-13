@@ -1,9 +1,16 @@
 {
-  "manifest_version": "2.0.0",
-  "upi_version": "0.4.0",
+  "manifest_version": "3.0.0",
+  "upi_version": "0.5.0",
+  "evidence_taxonomy": {
+    "project_reuse": "Different applications consume the same pattern over partitioned subsets of one source archive",
+    "dataset_replication": "Multiple stratified splits/folds on distinct public datasets with BH FDR control",
+    "external_replication": "Independently authored codebases / unrelated public collections validating the pattern",
+    "synthetic_ablation": "Controlled synthetic simulations isolating walk-forward & null-FDR behavior"
+  },
   "datasets": [
     {
       "id": "uci_wine",
+      "evidence_level": "dataset_replication",
       "origin": "real_public_bundled_sklearn",
       "loader": "sklearn.datasets.load_wine",
       "source_url": "https://archive.ics.uci.edu/dataset/109/wine",
@@ -11,15 +18,26 @@
       "split_protocol": "Stratified 5-fold CV (fold-isolated discovery, zero test-fold leakage) per seed [42, 43, 44]"
     },
     {
-      "id": "uci_breast_cancer",
+      "id": "uci_breast_cancer_partitioned",
+      "evidence_level": "project_reuse",
       "origin": "real_public_bundled_sklearn",
       "loader": "sklearn.datasets.load_breast_cancer",
       "source_url": "https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic",
       "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
-      "split_protocol": "Disjoint cross-project cohort split (Cohort A even rows -> Cohort B odd rows) with RandomForestClassifier ROC-AUC/Brier + Wine-to-BC cross-domain negative check"
+      "split_protocol": "UCI_Breast_Cancer_Project_A_Subset (even rows) -> UCI_Breast_Cancer_Project_B_Subset (odd rows) explicitly labeled as partitioned project reuse"
+    },
+    {
+      "id": "uci_diabetes_batch_fdr",
+      "evidence_level": "dataset_replication",
+      "origin": "real_public_bundled_sklearn",
+      "loader": "sklearn.datasets.load_diabetes",
+      "source_url": "https://archive.ics.uci.edu/dataset/34/diabetes",
+      "license": "BSD-3-Clause (scikit-learn bundled public dataset)",
+      "split_protocol": "Discover candidate clinical feature patterns on training subset (n=221); evaluate full family via BH-corrected evaluate_transfer_batch with independent holdout"
     },
     {
       "id": "uci_digits",
+      "evidence_level": "dataset_replication",
       "origin": "real_public_bundled_sklearn",
       "loader": "sklearn.datasets.load_digits",
       "source_url": "https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits",
@@ -27,21 +45,24 @@
       "split_protocol": "Multiclass macro-PR-AUC and multiclass Brier transfer evaluation"
     },
     {
-      "id": "upi_source_ast_audit",
-      "origin": "real_codebase_repository",
-      "source_path": "src/upi/",
-      "license": "Apache-2.0",
-      "split_protocol": "Static AST structural discovery across real UPI package source modules"
+      "id": "external_multi_repo_ast_reuse",
+      "evidence_level": "external_replication",
+      "origin": "three_independent_real_codebases",
+      "source_path": "cpython asyncio -> cpython email -> src/upi/",
+      "license": "PSF-2.0 & Apache-2.0",
+      "split_protocol": "Genuine external source replication: AST structural patterns discovered in stdlib asyncio, replicated on stdlib email, scanned and evaluated on src/upi/"
     },
     {
       "id": "industrial_vibration_plant_abc",
+      "evidence_level": "synthetic_ablation",
       "origin": "synthetic_deterministic",
       "generator": "upi.benchmarks.suite._benchmark_industrial_timeseries",
       "license": "Apache-2.0",
-      "split_protocol": "Plant A discovery -> Plant B verified replication -> Plant C walk-forward transfer (140 windows)"
+      "split_protocol": "Synthetic Plant A discovery -> Plant B replication -> Plant C walk-forward transfer (140 windows)"
     },
     {
       "id": "null_noise_fdr_24cols",
+      "evidence_level": "synthetic_ablation",
       "origin": "synthetic_deterministic",
       "generator": "upi.benchmarks.suite._benchmark_quality_memory_and_drift",
       "license": "Apache-2.0",
@@ -50,6 +71,8 @@
   ],
   "ablations": [
     "baseline_linear_from_scratch",
+    "engineered_features_baseline",
+    "vector_cosine_retrieval",
     "unvalidated_per_sample_noise_augmentation",
     "upi_validated_pattern_transfer"
   ]

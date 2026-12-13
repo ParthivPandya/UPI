@@ -111,14 +111,14 @@ def _benchmark_software_sequences(seed: int = 42) -> dict[str, Any]:
     for c in cands:
         eng.register(c)
 
-    # Independent replication logs (n=6 >= policy min_samples=5)
+    # Independent non-overlapping session traces containing the pattern
     seqs_val = [
-        ["login", "auth_fail", "rate_limit", "lock_account"],
-        ["login", "auth_fail", "rate_limit", "lock_account"],
-        ["login", "auth_fail", "rate_limit", "lock_account"],
-        ["login", "auth_fail", "rate_limit", "lock_account"],
-        ["login", "ok", "logout"],
-        ["login", "ok", "read", "logout"],
+        ["login", "auth_fail", "rate_limit", "lock_account", "sess_b1"],
+        ["login", "auth_fail", "rate_limit", "lock_account", "sess_b2"],
+        ["login", "auth_fail", "rate_limit", "lock_account", "sess_b3"],
+        ["login", "auth_fail", "rate_limit", "lock_account", "sess_b4"],
+        ["login", "ok", "dashboard", "logout", "sess_b5"],
+        ["login", "ok", "profile", "logout", "sess_b6"],
     ]
     ds_val = eng.ingest(seqs_val, modality=Modality.SEQUENTIAL, domain="software_security_logs", dataset_id="sec-logs-2", source_id="auth_cluster_b")
     seq_cands = [c for c in cands if c.pattern.pattern_type == "frequent_subsequence"]

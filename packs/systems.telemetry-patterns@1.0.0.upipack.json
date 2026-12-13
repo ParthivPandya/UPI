@@ -10,7 +10,7 @@
   "patterns": [
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-863F82FDD222",
+      "pattern_id": "UPI-NOVEL-A7C648D839B2",
       "name": "Multivariate anomaly signature (4 instances)",
       "description": "Outlier regime identified by IsolationForest.",
       "pattern_family": "statistical",
@@ -18,8 +18,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:31:00.061052Z",
-      "updated_at": "2026-12-13T09:31:00.061058Z",
+      "created_at": "2026-12-13T10:11:02.942002Z",
+      "updated_at": "2026-12-13T10:11:02.942006Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -62,7 +62,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-F5752C6E880F"
+        "detector_id": "UPI-DET-99FEC97D9E96",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": null,
@@ -93,6 +94,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
@@ -133,7 +136,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-ANOM-79F962C77FA6",
+        "pattern_id": "UPI-ANOM-E9B0A9114B4F",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -268,12 +271,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-ANOM-79F962C77FA6"
+        "previous_candidate_id": "UPI-ANOM-E9B0A9114B4F"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-3FE8539551AF",
+      "pattern_id": "UPI-NOVEL-8F341C5CD85D",
       "name": "Statistical regime cluster #2",
       "description": "Dense multivariate regime covering 40/80 observations.",
       "pattern_family": "statistical",
@@ -281,8 +284,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:59.836735Z",
-      "updated_at": "2026-12-13T09:30:59.836736Z",
+      "created_at": "2026-12-13T10:11:02.726729Z",
+      "updated_at": "2026-12-13T10:11:02.726731Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -327,7 +330,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-F5752C6E880F"
+        "detector_id": "UPI-DET-99FEC97D9E96",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "regime_2",
@@ -358,6 +362,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
@@ -398,7 +404,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-CLST-626A7E49CB08",
+        "pattern_id": "UPI-CLST-871DD5D1D46E",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -538,12 +544,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-CLST-626A7E49CB08"
+        "previous_candidate_id": "UPI-CLST-871DD5D1D46E"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-6FC027C8A86E",
+      "pattern_id": "UPI-NOVEL-252F34220E01",
       "name": "Statistical regime cluster #1",
       "description": "Dense multivariate regime covering 15/80 observations.",
       "pattern_family": "statistical",
@@ -551,8 +557,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:59.836417Z",
-      "updated_at": "2026-12-13T09:30:59.836418Z",
+      "created_at": "2026-12-13T10:11:02.726421Z",
+      "updated_at": "2026-12-13T10:11:02.726422Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -597,7 +603,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-F5752C6E880F"
+        "detector_id": "UPI-DET-99FEC97D9E96",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "regime_1",
@@ -628,6 +635,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
@@ -668,7 +677,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-CLST-F9599773BE9B",
+        "pattern_id": "UPI-CLST-6EB966B34862",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -808,12 +817,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-CLST-F9599773BE9B"
+        "previous_candidate_id": "UPI-CLST-6EB966B34862"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-3A4C42F001EB",
+      "pattern_id": "UPI-NOVEL-796FDBB606A4",
       "name": "Statistical regime cluster #0",
       "description": "Dense multivariate regime covering 25/80 observations.",
       "pattern_family": "statistical",
@@ -821,8 +830,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:59.835945Z",
-      "updated_at": "2026-12-13T09:30:59.835949Z",
+      "created_at": "2026-12-13T10:11:02.725935Z",
+      "updated_at": "2026-12-13T10:11:02.725939Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -867,7 +876,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-F5752C6E880F"
+        "detector_id": "UPI-DET-99FEC97D9E96",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "regime_0",
@@ -898,6 +908,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
@@ -938,7 +950,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-CLST-FD732166506F",
+        "pattern_id": "UPI-CLST-7424B07F1269",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1078,12 +1090,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-CLST-FD732166506F"
+        "previous_candidate_id": "UPI-CLST-7424B07F1269"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-89D68C0042E6",
+      "pattern_id": "UPI-NOVEL-6F7E8EC80111",
       "name": "Positive association: cpu_load <-> latency_ms",
       "description": "Statistical positive pearson association between 'cpu_load' and 'latency_ms' (r=0.995, raw_p=1.28e-79, adj_p=0.00e+00, m=2).",
       "pattern_family": "statistical",
@@ -1091,8 +1103,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.239242Z",
-      "updated_at": "2026-12-13T09:30:57.239247Z",
+      "created_at": "2026-12-13T10:11:00.904766Z",
+      "updated_at": "2026-12-13T10:11:00.904769Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -1159,7 +1171,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-F5752C6E880F"
+        "detector_id": "UPI-DET-99FEC97D9E96",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "positive_covarying",
@@ -1190,6 +1203,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {
@@ -1236,7 +1251,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-STAT-CB06C54C48D4",
+        "pattern_id": "UPI-STAT-DF4E366AFE2D",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1391,7 +1406,7 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-STAT-CB06C54C48D4"
+        "previous_candidate_id": "UPI-STAT-DF4E366AFE2D"
       }
     }
   ],
@@ -1399,19 +1414,22 @@
   "benchmark_summary": {},
   "reviews": [],
   "download_count": 0,
-  "publisher_id": "UPI Community",
+  "publisher_id": "publisher.upi_community",
   "governance": {
     "data_license": "Apache-2.0",
     "consent_scope": "research_and_validation",
     "retention_days": 365,
     "pii_checked": true,
+    "declarative_detectors_only": true,
     "stripped_fields": [
-      "evidence.row_fingerprints"
+      "evidence.row_fingerprints",
+      "evidence.fingerprint_key_metadata"
     ]
   },
-  "content_sha256": "b62f39a98d6fdd27705bdafd09ad9fb133f735f1001dbc88fbbcc313af3f3076",
-  "signing_key_id": "ed25519-046fbbae16a836be",
-  "signature": "azgaL0WnETHQubEib0UBh4t8SWO2wLgezrZSLXcT51b75lZWzqsq1Ovyi3i56B3/bDh1PkrwT5dFAc6EqYtOCA==",
+  "detector_manifest": {},
+  "content_sha256": "b59ffa748f5d5a166c914f895b51f3c66be0640d6dbd23c77c50edeec8fa705a",
+  "signing_key_id": "ed25519-e1c39d9195aa95b2",
+  "signature": "vTPedKAdhGIQseJ5HcVERV8po6N5N1GmRRoolpQhGXauxw38EHAQxK4hv4NA+k0ylwJGt6Eont9xG7TcbHQ+BQ==",
   "signature_algorithm": "Ed25519",
-  "created_at": "2026-12-13T09:31:01.242724Z"
+  "created_at": "2026-12-13T10:11:03.696122Z"
 }

@@ -18,10 +18,12 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
     load_pem_public_key,
 )
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import InvalidVersion, Version
 
 from upi.core.models import PatternDefinition, PatternPack, PatternRelationship, VisibilityTier
 from upi.core.serialization import canonical_json_hash
-from upi.privacy.policy import PrivacyPolicy, inspect_and_sanitize_pack_payload
+from upi.privacy.policy import PrivacyPolicy, inspect_full_pack_payload, scan_for_executable_code
 from upi.storage.base import StorageBackend
 
 
@@ -38,8 +40,13 @@ def compute_key_id(public_pem: bytes) -> str:
     return f"ed25519-{hashlib.sha256(public_pem).hexdigest()[:16]}"
 
 
-def _parse_semver(ver: str) -> tuple[int, ...]:
-    return tuple(int(p) if p.isdigit() else 0 for p in ver.split("."))
+def _parse_semver(ver: str) -> Version:
+    """Parse strict SemVer/PEP 440 version including prerelease tags cleanly (strips +build metadata)."""
+    base = ver.split("+", 1)[0].strip()
+    try:
+        return Version(base)
+    except InvalidVersion as exc:
+        raise ValueError(f"Invalid semantic version string '{ver}'.") from exc
 
 
 class TrustedKeyStore:
@@ -116,21 +123,18 @@ class PatternPackManager:
         dependencies: list[str] | None = None,
         relationships: list[PatternRelationship] | None = None,
         benchmark_summary: dict[str, Any] | None = None,
+        detector_manifest: dict[str, Any] | None = None,
         publisher_id: str = "",
         privacy_policy: PrivacyPolicy | None = None,
         signing_secret: str | None = None,
         ed25519_private_pem: bytes | None = None,
         signing_key_id: str | None = None,
     ) -> PatternPack:
+        _parse_semver(version)
         pol = privacy_policy or PrivacyPolicy(data_license=license_name)
         is_public = all(p.visibility == VisibilityTier.PUBLIC for p in patterns)
-        raw_dicts = [p.model_dump(mode="json") for p in patterns]
-        sanitized_dicts, scan = inspect_and_sanitize_pack_payload(raw_dicts, policy=pol, is_public=is_public)
-        if not scan.passed:
-            raise ValueError(f"Pack privacy check blocked export due to sensitive data: {', '.join(scan.findings)}")
-        sanitized_patterns = [PatternDefinition.model_validate(d) for d in sanitized_dicts]
 
-        pack = PatternPack(
+        candidate_pack = PatternPack(
             pack_id=pack_id,
             name=name,
             version=version,
@@ -139,17 +143,29 @@ class PatternPackManager:
             license=license_name,
             publisher_id=publisher_id or author,
             dependencies=dependencies or [],
-            patterns=sanitized_patterns,
+            patterns=patterns,
             relationships=relationships or [],
             benchmark_summary=benchmark_summary or {},
+            detector_manifest=detector_manifest or {},
             governance={
                 "data_license": pol.data_license,
                 "consent_scope": pol.consent_scope,
                 "retention_days": pol.retention_days,
                 "pii_checked": True,
-                "stripped_fields": scan.stripped_fields,
+                "declarative_detectors_only": True,
             },
         )
+        sanitized_dict, scan = inspect_full_pack_payload(
+            candidate_pack.model_dump(mode="json"),
+            policy=pol,
+            is_public=is_public,
+        )
+        if not scan.passed:
+            raise ValueError(
+                f"Pack privacy/safety check blocked export due to sensitive data or unsafe code: {', '.join(scan.findings)}"
+            )
+        sanitized_dict["governance"]["stripped_fields"] = scan.stripped_fields
+        pack = PatternPack.model_validate(sanitized_dict)
         if ed25519_private_pem is not None:
             key = load_pem_private_key(ed25519_private_pem, password=None)
             if not isinstance(key, Ed25519PrivateKey):
@@ -186,6 +202,7 @@ class PatternPackManager:
             "license": pack.license,
             "publisher_id": pack.publisher_id,
             "governance": pack.governance,
+            "detector_manifest": pack.detector_manifest,
             "dependencies": list(pack.dependencies),
             "patterns": [p.model_dump(mode="json") for p in pack.patterns],
             "relationships": [r.model_dump(mode="json") for r in pack.relationships],
@@ -208,6 +225,9 @@ class PatternPackManager:
         expected_digest = self.compute_digest(pack)
         if not pack.content_sha256 or pack.content_sha256 != expected_digest:
             return False, "Content SHA-256 missing or mismatch (pack or metadata tampered/corrupted)."
+        code_hits = scan_for_executable_code(pack.model_dump(mode="json"))
+        if code_hits:
+            return False, f"Disallowed executable code in Pattern Pack: {', '.join(code_hits)}."
         store = trusted_keys or self.trusted_keys
         if pack.signature:
             if pack.signature_algorithm == "Ed25519":
@@ -226,10 +246,22 @@ class PatternPackManager:
                     return False, f"Signing key_id mismatch (expected {actual_kid}, got {pack.signing_key_id})."
                 if pinned_key_fingerprint and actual_kid != pinned_key_fingerprint:
                     return False, f"Key fingerprint mismatch against pinned publisher trust ({pinned_key_fingerprint} != {actual_kid})."
+                bound_pub = store.get_publisher(actual_kid)
                 if expected_publisher_id:
-                    bound_pub = store.get_publisher(actual_kid)
-                    if bound_pub != expected_publisher_id and pack.publisher_id != expected_publisher_id:
-                        return False, f"Publisher identity mismatch (expected '{expected_publisher_id}')."
+                    # Strictly require BOTH trusted key-store binding AND matching pack publisher identity (zero self-declared trust!)
+                    if bound_pub != expected_publisher_id:
+                        return False, (
+                            f"Trusted key binding mismatch: key '{actual_kid}' is bound to '{bound_pub}', "
+                            f"expected publisher '{expected_publisher_id}'."
+                        )
+                    if pack.publisher_id != expected_publisher_id:
+                        return False, (
+                            f"Pack metadata publisher_id mismatch: expected '{expected_publisher_id}', got '{pack.publisher_id}'."
+                        )
+                elif bound_pub and pack.publisher_id and bound_pub != pack.publisher_id:
+                    return False, (
+                        f"Publisher impersonation rejected: key '{actual_kid}' belongs to '{bound_pub}', not '{pack.publisher_id}'."
+                    )
                 try:
                     pub.verify(base64.b64decode(pack.signature), expected_digest.encode("utf-8"))
                 except (InvalidSignature, ValueError, TypeError, KeyError):
@@ -260,21 +292,26 @@ class PatternPackManager:
 
     @staticmethod
     def _check_dependencies(pack: PatternPack, storage: StorageBackend) -> None:
-        installed: dict[str, str] = {}
+        installed: dict[str, Version] = {}
         for p in storage.list_packs():
-            if p.pack_id not in installed or _parse_semver(p.version) > _parse_semver(installed[p.pack_id]):
-                installed[p.pack_id] = p.version
+            parsed = _parse_semver(p.version)
+            if p.pack_id not in installed or parsed > installed[p.pack_id]:
+                installed[p.pack_id] = parsed
         for dep in pack.dependencies:
-            if ">=" in dep:
-                dep_id, min_ver = [x.strip() for x in dep.split(">=", 1)]
+            m_idx = next((i for i, ch in enumerate(dep) if ch in "<>=!~"), -1)
+            if m_idx != -1:
+                dep_id = dep[:m_idx].strip()
+                spec_str = dep[m_idx:].strip()
                 if dep_id not in installed:
-                    raise ValueError(f"Missing dependency '{dep_id}' (requires >={min_ver}).")
-                if _parse_semver(installed[dep_id]) < _parse_semver(min_ver):
-                    raise ValueError(f"Dependency '{dep_id}' version {installed[dep_id]} < required {min_ver}.")
-            elif "==" in dep:
-                dep_id, req_ver = [x.strip() for x in dep.split("==", 1)]
-                if dep_id not in installed or installed[dep_id] != req_ver:
-                    raise ValueError(f"Dependency '{dep_id}' requires =={req_ver} (found {installed.get(dep_id)}).")
+                    raise ValueError(f"Missing dependency '{dep_id}' (requires {spec_str}).")
+                try:
+                    spec = SpecifierSet(spec_str, prereleases=True)
+                except InvalidSpecifier as exc:
+                    raise ValueError(f"Invalid version specifier in dependency '{dep}'.") from exc
+                if not spec.contains(installed[dep_id]):
+                    raise ValueError(
+                        f"Dependency '{dep_id}' version {installed[dep_id]} does not satisfy '{spec_str}'."
+                    )
             else:
                 if dep not in installed:
                     raise ValueError(f"Missing pack dependency: {dep}")

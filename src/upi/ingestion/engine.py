@@ -62,17 +62,108 @@ class DatasetBundle(BaseModel):
     missing_indicators: Any = None
     row_fingerprints: list[str] = Field(default_factory=list)
     fingerprint_method: str = "none"
+    fingerprint_key_id: str = "none"
+    fingerprint_key_scope: str = "ephemeral"
+    fingerprint_bits: int = 256
     fingerprint_coverage: float = 0.0
+    target_column: str | None = None
+    feature_columns: list[str] = Field(default_factory=list)
+    excluded_columns: list[str] = Field(default_factory=list)
+    forecast_horizon: int = 0
+    target_data: Any = None
     provenance: dict[str, Any] = Field(default_factory=dict)
     data: Any = None
 
 
-class UniversalIngestionEngine:
-    """Ingests files, in-memory objects, or streams across modalities with causal-safe preprocessing."""
+class FingerprintKeyring:
+    """Manages keyed HMAC-SHA256 fingerprint keys, scopes, and explicit key rotation."""
 
-    def __init__(self, fingerprint_key: bytes | None = None) -> None:
-        # Process/engine-scoped secret HMAC key ensures private equality without exposing raw record hashes
-        self._fingerprint_key = fingerprint_key or secrets.token_bytes(32)
+    def __init__(
+        self,
+        initial_key: bytes | None = None,
+        *,
+        key_id: str | None = None,
+        scope: str | None = None,
+    ) -> None:
+        self._keys: dict[str, tuple[bytes, str]] = {}
+        self._revoked_or_retired: dict[str, str] = {}
+        raw_key = initial_key or secrets.token_bytes(32)
+        auto_scope = scope or ("shared" if initial_key is not None else "process_local")
+        kid = key_id or self._derive_key_id(raw_key, auto_scope)
+        self._active_key_id = kid
+        self._keys[kid] = (raw_key, auto_scope)
+
+    @staticmethod
+    def _derive_key_id(key: bytes, scope: str) -> str:
+        prefix = "hmac-loc" if scope == "process_local" else "hmac-sha256"
+        return f"{prefix}-{hashlib.sha256(key).hexdigest()[:12]}"
+
+    @property
+    def active_key_id(self) -> str:
+        return self._active_key_id
+
+    @property
+    def active_key(self) -> bytes:
+        return self._keys[self._active_key_id][0]
+
+    @property
+    def active_scope(self) -> str:
+        return self._keys[self._active_key_id][1]
+
+    def register_key(self, key: bytes, *, key_id: str | None = None, scope: str = "shared") -> str:
+        kid = key_id or self._derive_key_id(key, scope)
+        self._keys[kid] = (key, scope)
+        return kid
+
+    def rotate_key(
+        self,
+        new_key: bytes | None = None,
+        *,
+        new_key_id: str | None = None,
+        scope: str | None = None,
+    ) -> str:
+        old_kid = self._active_key_id
+        _, old_scope = self._keys[old_kid]
+        self._revoked_or_retired[old_kid] = "rotated"
+        raw = new_key or secrets.token_bytes(32)
+        eff_scope = scope or old_scope
+        kid = new_key_id or self._derive_key_id(raw, eff_scope)
+        self._keys[kid] = (raw, eff_scope)
+        self._active_key_id = kid
+        return kid
+
+    def get_key(self, key_id: str) -> tuple[bytes, str] | None:
+        return self._keys.get(key_id)
+
+
+class UniversalIngestionEngine:
+    """Ingests files, in-memory objects, or streams across modalities with causal-safe & target-isolated preprocessing."""
+
+    def __init__(
+        self,
+        fingerprint_key: bytes | None = None,
+        *,
+        fingerprint_key_id: str | None = None,
+        fingerprint_key_scope: str | None = None,
+        keyring: FingerprintKeyring | None = None,
+    ) -> None:
+        self.keyring = keyring or FingerprintKeyring(
+            fingerprint_key,
+            key_id=fingerprint_key_id,
+            scope=fingerprint_key_scope,
+        )
+        self._fingerprint_key = self.keyring.active_key
+
+    def rotate_fingerprint_key(
+        self,
+        new_key: bytes | None = None,
+        *,
+        new_key_id: str | None = None,
+        scope: str | None = None,
+    ) -> str:
+        kid = self.keyring.rotate_key(new_key, new_key_id=new_key_id, scope=scope)
+        self._fingerprint_key = self.keyring.active_key
+        return kid
 
     def ingest(
         self,
@@ -84,18 +175,28 @@ class UniversalIngestionEngine:
         dataset_version: str = "1.0.0",
         source_id: str = "",
         missing_strategy: str | None = None,
+        evaluation_mode: bool = False,
         timestamp_column: str | None = None,
         order_policy: Literal["preserve", "sort", "reject"] = "preserve",
         redact_pii: bool = False,
         target_column: str | None = None,
+        exclude_columns: list[str] | None = None,
+        forecast_horizon: int = 0,
+        include_target_in_features: bool = False,
         fingerprint_key: bytes | None = None,
+        fingerprint_key_id: str | None = None,
+        fingerprint_key_scope: str | None = None,
     ) -> DatasetBundle:
         mod = Modality(modality) if isinstance(modality, str) else modality
-        eff_missing = missing_strategy or (
-            "forward_only"
-            if mod in (Modality.TIME_SERIES, Modality.SENSOR, Modality.AUDIO)
-            else "drop_or_impute"
-        )
+        if missing_strategy is not None:
+            eff_missing = missing_strategy
+        elif mod in (Modality.TIME_SERIES, Modality.SENSOR, Modality.AUDIO):
+            eff_missing = "forward_only"
+        elif evaluation_mode:
+            eff_missing = "preserve"
+        else:
+            eff_missing = "drop_or_impute"
+
         source_uri = "memory"
         raw = source
 
@@ -104,7 +205,7 @@ class UniversalIngestionEngine:
             if p.exists() and p.is_file():
                 source_uri = str(p.resolve())
                 raw = self._load_file(p, mod)
-            elif mod in (Modality.TEXT, Modality.CODE, Modality.LOGS, Modality.DOCUMENT):
+            elif mod in (Modality.TEXT, Modality.DOCUMENT, Modality.CODE, Modality.LOGS):
                 raw = str(source)
             else:
                 raise FileNotFoundError(f"Ingestion source file not found: {source}")
@@ -115,11 +216,27 @@ class UniversalIngestionEngine:
             missing_strategy=eff_missing,
             redact_pii=redact_pii,
             target_column=target_column,
+            exclude_columns=exclude_columns,
+            forecast_horizon=forecast_horizon,
+            include_target_in_features=include_target_in_features,
             timestamp_column=timestamp_column,
             order_policy=order_policy,
         )
         ds_hash = self._compute_hash(normalized, mod)
-        hmac_key = fingerprint_key or self._fingerprint_key
+
+        if fingerprint_key is not None:
+            hmac_key = fingerprint_key
+            key_scope = fingerprint_key_scope or "shared"
+            key_id = fingerprint_key_id or FingerprintKeyring._derive_key_id(fingerprint_key, key_scope)
+        elif fingerprint_key_id is not None and self.keyring.get_key(fingerprint_key_id) is not None:
+            hmac_key, registered_scope = self.keyring.get_key(fingerprint_key_id)  # type: ignore[misc]
+            key_id = fingerprint_key_id
+            key_scope = fingerprint_key_scope or registered_scope
+        else:
+            hmac_key = self.keyring.active_key
+            key_id = self.keyring.active_key_id
+            key_scope = fingerprint_key_scope or self.keyring.active_scope
+
         row_fps, fp_method, fp_cov = self._compute_row_fingerprints(normalized, mod, hmac_key)
         ds_id = dataset_id or f"ds-{mod.value}-{ds_hash[:10]}"
 
@@ -145,17 +262,31 @@ class UniversalIngestionEngine:
             missing_indicators=ts_meta.get("missing_indicators"),
             row_fingerprints=row_fps,
             fingerprint_method=fp_method,
+            fingerprint_key_id=key_id if fp_method != "none" else "none",
+            fingerprint_key_scope=key_scope if fp_method != "none" else "none",
+            fingerprint_bits=256 if fp_method != "none" else 0,
             fingerprint_coverage=fp_cov,
+            target_column=target_column,
+            feature_columns=list(ts_meta.get("feature_columns", schema_info.get("columns", []))),
+            excluded_columns=list(ts_meta.get("excluded_columns", [])),
+            forecast_horizon=forecast_horizon,
+            target_data=ts_meta.get("target_data"),
             provenance={
                 "source_id": source_id,
                 "source_uri": source_uri,
                 "missing_strategy": eff_missing,
+                "evaluation_mode": evaluation_mode,
                 "order_policy": order_policy,
                 "causal_preprocessing": bool(ts_meta.get("causal_preprocessing", eff_missing != "drop_or_impute" or mod != Modality.TABULAR)),
                 "bfill_used": False,
                 "fitted_on_full_dataset": bool(ts_meta.get("fitted_on_full_dataset", False)),
                 "pii_redacted": redact_pii,
                 "target_column": target_column,
+                "feature_columns": list(ts_meta.get("feature_columns", schema_info.get("columns", []))),
+                "excluded_columns": list(ts_meta.get("excluded_columns", [])),
+                "forecast_horizon": forecast_horizon,
+                "fingerprint_key_id": key_id if fp_method != "none" else "none",
+                "fingerprint_key_scope": key_scope if fp_method != "none" else "none",
             },
             data=normalized,
         )
@@ -203,14 +334,30 @@ class UniversalIngestionEngine:
         missing_strategy: str,
         redact_pii: bool,
         target_column: str | None,
+        exclude_columns: list[str] | None,
+        forecast_horizon: int,
+        include_target_in_features: bool,
         timestamp_column: str | None,
         order_policy: str,
     ) -> tuple[Any, DataQualityReport, dict[str, Any], dict[str, Any]]:
         if mod in (Modality.TABULAR, Modality.NUMERICAL):
-            return self._normalize_tabular(raw, missing_strategy, redact_pii, target_column)
+            return self._normalize_tabular(
+                raw,
+                missing_strategy,
+                redact_pii,
+                target_column,
+                exclude_columns=exclude_columns,
+                include_target_in_features=include_target_in_features,
+            )
         if mod in (Modality.TIME_SERIES, Modality.SENSOR, Modality.AUDIO):
             return self._normalize_timeseries(
-                raw, missing_strategy, timestamp_column=timestamp_column, order_policy=order_policy
+                raw,
+                missing_strategy,
+                timestamp_column=timestamp_column,
+                order_policy=order_policy,
+                target_column=target_column,
+                exclude_columns=exclude_columns,
+                forecast_horizon=forecast_horizon,
             )
         if mod in (Modality.SEQUENTIAL, Modality.EVENT_STREAM, Modality.LOGS):
             data, q, info = self._normalize_sequences(raw, redact_pii)
@@ -233,11 +380,24 @@ class UniversalIngestionEngine:
         if mod == Modality.MULTIMODAL:
             data, q, info = self._normalize_multimodal(raw, missing_strategy, redact_pii)
             return data, q, info, {}
-        return self._normalize_tabular(raw, missing_strategy, redact_pii, target_column)
+        return self._normalize_tabular(
+            raw,
+            missing_strategy,
+            redact_pii,
+            target_column,
+            exclude_columns=exclude_columns,
+            include_target_in_features=include_target_in_features,
+        )
 
     @staticmethod
     def _normalize_tabular(
-        raw: Any, missing_strategy: str, redact_pii: bool, target_column: str | None
+        raw: Any,
+        missing_strategy: str,
+        redact_pii: bool,
+        target_column: str | None,
+        *,
+        exclude_columns: list[str] | None = None,
+        include_target_in_features: bool = False,
     ) -> tuple[pd.DataFrame, DataQualityReport, dict[str, Any], dict[str, Any]]:
         if isinstance(raw, pd.DataFrame):
             df = raw.copy()
@@ -253,6 +413,20 @@ class UniversalIngestionEngine:
             for col in df.select_dtypes(include=["object", "string"]).columns:
                 df[col] = df[col].astype(str).map(redact_pii_text)
 
+        target_data: np.ndarray | None = None
+        excluded: list[str] = []
+        if target_column is not None:
+            if target_column not in df.columns:
+                raise KeyError(f"Requested target_column '{target_column}' not found in tabular columns.")
+            target_data = df[target_column].to_numpy()
+            if not include_target_in_features:
+                df = df.drop(columns=[target_column])
+                excluded.append(target_column)
+        for ex_col in exclude_columns or []:
+            if ex_col in df.columns:
+                df = df.drop(columns=[ex_col])
+                excluded.append(ex_col)
+
         missing_count = int(df.isna().sum().sum())
         total_cells = max(1, int(df.shape[0] * max(1, df.shape[1])))
         dup_count = int(df.duplicated().sum()) if len(df) > 0 else 0
@@ -267,7 +441,7 @@ class UniversalIngestionEngine:
                     df[col] = df[col].fillna(0.0 if pd.isna(med) else med)
                 else:
                     df[col] = df[col].fillna("MISSING")
-            warnings.append("Tabular median imputation ran at ingestion; pass missing_strategy='preserve' for CV-fold imputation.")
+            warnings.append("Tabular median imputation ran at ingestion; pass evaluation_mode=True or missing_strategy='preserve' for CV-fold imputation.")
         elif missing_count > 0 and missing_strategy == "forward_only":
             df = df.ffill()
         elif missing_count > 0 and missing_strategy == "zero":
@@ -295,6 +469,7 @@ class UniversalIngestionEngine:
         if missing_count > 0:
             warnings.append(f"Handled {missing_count} missing cells via '{missing_strategy}'.")
 
+        feature_cols = list(map(str, df.columns))
         quality = DataQualityReport(
             sample_count=len(df),
             feature_count=int(df.shape[1]),
@@ -304,12 +479,20 @@ class UniversalIngestionEngine:
             detected_types={str(c): str(df[c].dtype) for c in df.columns},
             warnings=warnings,
         )
-        schema_info = {"columns": list(map(str, df.columns)), "target_column": target_column}
+        schema_info = {
+            "columns": feature_cols,
+            "feature_columns": feature_cols,
+            "excluded_columns": excluded,
+            "target_column": target_column,
+        }
         ts_meta = {
             "timestamps": ts_vals,
             "timezone": tz_str,
             "timestamps_monotonic": ts_mono,
             "fitted_on_full_dataset": fitted_full,
+            "feature_columns": feature_cols,
+            "excluded_columns": excluded,
+            "target_data": target_data,
         }
         return df, quality, schema_info, ts_meta
 
@@ -320,11 +503,19 @@ class UniversalIngestionEngine:
         *,
         timestamp_column: str | None = None,
         order_policy: str = "preserve",
+        target_column: str | None = None,
+        exclude_columns: list[str] | None = None,
+        forecast_horizon: int = 0,
     ) -> tuple[np.ndarray, DataQualityReport, dict[str, Any], dict[str, Any]]:
+        if forecast_horizon < 0:
+            raise ValueError("forecast_horizon must be >= 0.")
         timestamps: list[str] = []
         timezone_str: str | None = None
         ts_monotonic = True
         warnings: list[str] = []
+        feature_columns: list[str] = []
+        excluded: list[str] = []
+        target_data: np.ndarray | None = None
 
         if isinstance(raw, pd.DataFrame):
             df_in = raw.copy()
@@ -351,20 +542,50 @@ class UniversalIngestionEngine:
                         else:
                             warnings.append(f"Non-monotonic timestamps detected on '{ts_col}'.")
                     timestamps = [t.isoformat() for t in parsed.dropna()]
-            num_df = df_in.select_dtypes(include=[np.number])
+
+            drop_cols: list[str] = []
+            if ts_col and ts_col in df_in.columns:
+                drop_cols.append(ts_col)
+                excluded.append(ts_col)
+            if target_column is not None:
+                if target_column not in df_in.columns:
+                    raise KeyError(f"Requested time-series target_column '{target_column}' not found in columns.")
+                target_data = df_in[target_column].to_numpy()
+                drop_cols.append(target_column)
+                excluded.append(target_column)
+            for ex_col in exclude_columns or []:
+                if ex_col in df_in.columns and ex_col not in drop_cols:
+                    drop_cols.append(ex_col)
+                    excluded.append(ex_col)
+
+            feat_df = df_in.drop(columns=drop_cols) if drop_cols else df_in
+            num_df = feat_df.select_dtypes(include=[np.number])
+            feature_columns = [str(c) for c in num_df.columns]
             arr = num_df.to_numpy(dtype=float)
         elif isinstance(raw, pd.Series):
             arr = raw.to_numpy(dtype=float)
+            feature_columns = [str(raw.name or "series")]
         else:
             arr = np.asarray(raw, dtype=float)
 
         if arr.ndim == 0:
             arr = arr.reshape(1)
 
+        if forecast_horizon > 0:
+            if len(arr) <= forecast_horizon:
+                raise ValueError(
+                    f"Series length {len(arr)} is insufficient for forecast_horizon={forecast_horizon}."
+                )
+            arr = arr[:-forecast_horizon]
+            if target_data is not None:
+                target_data = target_data[forecast_horizon:]
+            if timestamps:
+                timestamps = timestamps[:-forecast_horizon]
+
         missing_mask = np.isnan(arr)
         missing_count = int(missing_mask.sum())
         if missing_count > 0:
-            if missing_strategy == "keep_nan":
+            if missing_strategy in ("keep_nan", "preserve"):
                 pass
             elif missing_strategy == "zero":
                 arr = np.where(missing_mask, 0.0, arr)
@@ -376,17 +597,24 @@ class UniversalIngestionEngine:
 
         length = int(arr.shape[0])
         channels = 1 if arr.ndim == 1 else int(arr.shape[1])
+        if not feature_columns:
+            feature_columns = [f"ch_{i}" for i in range(channels)]
         quality = DataQualityReport(
             sample_count=length,
             feature_count=channels,
             missing_values=missing_count,
             missing_ratio=round(missing_count / max(1, arr.size), 4),
-            detected_types={"series": "float64"},
+            detected_types={c: "float64" for c in feature_columns},
             warnings=warnings,
         )
         schema_info = {
             "length": length,
             "channels": channels,
+            "columns": feature_columns,
+            "feature_columns": feature_columns,
+            "excluded_columns": excluded,
+            "target_column": target_column,
+            "forecast_horizon": forecast_horizon,
             "has_timestamps": len(timestamps) > 0,
             "timezone": timezone_str,
             "timestamps_monotonic": ts_monotonic,
@@ -399,6 +627,9 @@ class UniversalIngestionEngine:
             "missing_indicators": missing_mask.astype(np.uint8) if missing_count > 0 else None,
             "causal_preprocessing": True,
             "fitted_on_full_dataset": False,
+            "feature_columns": feature_columns,
+            "excluded_columns": excluded,
+            "target_data": target_data,
         }
         return arr, quality, schema_info, ts_meta
 
@@ -564,7 +795,8 @@ class UniversalIngestionEngine:
 
     @staticmethod
     def _hmac_tag(key: bytes, payload: str) -> str:
-        return hmac.new(key, payload.encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+        # Full 256-bit (64 hex chars) keyed HMAC-SHA256 prevents 64-bit collision ambiguity
+        return hmac.new(key, payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
     @classmethod
     def _compute_row_fingerprints(
@@ -613,13 +845,18 @@ class UniversalIngestionEngine:
                     fps.append(cls._hmac_tag(hmac_key, json.dumps(vals)))
                     if len(fps) >= max_rows:
                         break
-        elif isinstance(data, list) and mod in (Modality.TEXT, Modality.DOCUMENT) and data:
+        elif isinstance(data, list) and mod in (Modality.TEXT, Modality.DOCUMENT, Modality.SEQUENTIAL, Modality.EVENT_STREAM, Modality.LOGS) and data:
             total_rows = len(data)
             step = max(1, total_rows // max_rows)
             for idx in range(0, total_rows, step):
                 fps.append(cls._hmac_tag(hmac_key, json.dumps(data[idx], default=str, sort_keys=True)))
                 if len(fps) >= max_rows:
                     break
+        elif mod == Modality.CODE and isinstance(data, dict) and data.get("sources"):
+            sources = data["sources"]
+            total_rows = len(sources)
+            for fname, code_text in sorted(sources.items())[:max_rows]:
+                fps.append(cls._hmac_tag(hmac_key, json.dumps({"file": fname, "src": code_text}, sort_keys=True)))
 
         if not fps:
             return [], "none", 0.0
@@ -633,11 +870,15 @@ def assess_sample_overlap(
     *,
     method_a: str = "hmac_sha256",
     method_b: str = "hmac_sha256",
+    key_id_a: str = "none",
+    key_id_b: str = "none",
+    key_scope_a: str = "none",
+    key_scope_b: str = "none",
     coverage_a: float = 1.0,
     coverage_b: float = 1.0,
 ) -> tuple[float | None, str, float]:
     """
-    Estimate overlap WITHOUT ever confusing missing fingerprints with zero overlap.
+    Estimate overlap WITHOUT ever confusing missing, rotated, ephemeral, or mismatched HMAC keys with zero overlap.
     Returns (overlap_ratio_or_None, status ['UNKNOWN'|'ESTIMATED_LOW'|'ESTIMATED_HIGH'|'VERIFIED'], min_coverage).
     """
     sa = set(fps_a)
@@ -646,6 +887,12 @@ def assess_sample_overlap(
     if not sa or not sb or method_a in ("none", "stripped_for_public_pack") or method_b in ("none", "stripped_for_public_pack"):
         return None, "UNKNOWN", 0.0
     if method_a != method_b:
+        return None, "UNKNOWN", 0.0
+    if key_id_a != key_id_b or key_id_a == "none" or key_id_b == "none":
+        return None, "UNKNOWN", 0.0
+    if key_scope_a == "ephemeral" or key_scope_b == "ephemeral":
+        return None, "UNKNOWN", 0.0
+    if key_scope_a != "none" and key_scope_b != "none" and key_scope_a != key_scope_b:
         return None, "UNKNOWN", 0.0
 
     ratio = round(len(sa & sb) / max(1, min(len(sa), len(sb))), 4)
@@ -656,7 +903,38 @@ def assess_sample_overlap(
     return ratio, "ESTIMATED_LOW", min_cov
 
 
-def compute_sample_overlap_ratio(fps_a: list[str], fps_b: list[str]) -> float | None:
-    """Return overlap ratio or None when fingerprints are unavailable (never maps UNKNOWN to 0.0)."""
-    ratio, _, _ = assess_sample_overlap(fps_a, fps_b)
+def assess_dataset_overlap(ds_a: DatasetBundle, ds_b: DatasetBundle) -> tuple[float | None, str, float]:
+    """Compare sample overlap across two DatasetBundles respecting HMAC key ID and key scope."""
+    return assess_sample_overlap(
+        ds_a.row_fingerprints,
+        ds_b.row_fingerprints,
+        method_a=ds_a.fingerprint_method,
+        method_b=ds_b.fingerprint_method,
+        key_id_a=ds_a.fingerprint_key_id,
+        key_id_b=ds_b.fingerprint_key_id,
+        key_scope_a=ds_a.fingerprint_key_scope,
+        key_scope_b=ds_b.fingerprint_key_scope,
+        coverage_a=ds_a.fingerprint_coverage,
+        coverage_b=ds_b.fingerprint_coverage,
+    )
+
+
+def compute_sample_overlap_ratio(
+    fps_a: list[str],
+    fps_b: list[str],
+    *,
+    key_id_a: str = "none",
+    key_id_b: str = "none",
+    key_scope_a: str = "none",
+    key_scope_b: str = "none",
+) -> float | None:
+    """Return overlap ratio or None when fingerprints/keys are incompatible or unavailable."""
+    ratio, _, _ = assess_sample_overlap(
+        fps_a,
+        fps_b,
+        key_id_a=key_id_a,
+        key_id_b=key_id_b,
+        key_scope_a=key_scope_a,
+        key_scope_b=key_scope_b,
+    )
     return ratio

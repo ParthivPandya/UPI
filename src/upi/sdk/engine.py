@@ -13,19 +13,22 @@ from upi.core.migrations import migrate_envelope
 from upi.core.models import (
     ApplicabilityProfile,
     DetectorCompatibilityReport,
+    DetectorImplementation,
     EvaluationRecord,
     EvaluationRequest,
     EvidenceBundle,
     Modality,
     PatternApplicabilityReport,
     PatternDefinition,
-    PatternFamily,
+    PatternExecutionContract,
     PatternOccurrence,
     PatternPack,
     PatternVersion,
     ReplicationEvidence,
 )
 from upi.core.serialization import to_json_ld, to_prov_o, to_rdf_turtle, to_shacl_turtle
+from upi.detectors.base import UnsupportedDetectorError
+from upi.detectors.registry import DetectorRegistry
 from upi.discovery.base import DiscoveryCandidate
 from upi.discovery.engine import PatternDiscoveryEngine
 from upi.dna.engine import PatternDNAEngine
@@ -40,7 +43,12 @@ from upi.matching.scanner import OccurrenceScanner
 from upi.packs.manager import PatternPackManager, TrustedKeyStore
 from upi.storage.base import StorageBackend
 from upi.storage.sqlite_backend import SQLiteStorageBackend
-from upi.transfer.engine import CompatibilityReport, TransferabilityEngine, TransferExperimentReport
+from upi.transfer.engine import (
+    CompatibilityReport,
+    TransferabilityEngine,
+    TransferBatchReport,
+    TransferExperimentReport,
+)
 from upi.validation.engine import ValidationEngine
 
 
@@ -57,20 +65,31 @@ class PatternEngine:
             self.storage = SQLiteStorageBackend(storage)
 
         self.dna_engine = PatternDNAEngine()
+        self.detectors = DetectorRegistry()
         self.ingestion = UniversalIngestionEngine()
         self.discovery = PatternDiscoveryEngine(self.dna_engine)
         self.validation = ValidationEngine()
         self.matching = HybridMatchingEngine(self.dna_engine)
-        self.scanner = OccurrenceScanner()
+        self.scanner = OccurrenceScanner(self.detectors)
         self.contradiction = ContradictionEngine(self.dna_engine)
         self.composition = PatternCompositionEngine()
-        self.transfer = TransferabilityEngine()
+        self.transfer = TransferabilityEngine(self.detectors)
         self.evolution = PatternEvolutionEngine(self.storage)
         self.drift = DriftMonitor()
         self.explanation = PatternExplanationEngine()
         self.packs = PatternPackManager()
 
     # --- Engine 1: Ingestion ---
+    def rotate_fingerprint_key(
+        self,
+        new_key: bytes | None = None,
+        *,
+        new_key_id: str | None = None,
+        scope: str | None = None,
+    ) -> str:
+        """Rotate the active HMAC fingerprint key without producing false zero-overlap across keys."""
+        return self.ingestion.rotate_fingerprint_key(new_key, new_key_id=new_key_id, scope=scope)
+
     def ingest(
         self,
         source: Any,
@@ -81,11 +100,17 @@ class PatternEngine:
         dataset_version: str = "1.0.0",
         source_id: str = "",
         missing_strategy: str | None = None,
+        evaluation_mode: bool = False,
         timestamp_column: str | None = None,
         order_policy: str = "preserve",
         redact_pii: bool = False,
         target_column: str | None = None,
+        exclude_columns: list[str] | None = None,
+        forecast_horizon: int = 0,
+        include_target_in_features: bool = False,
         fingerprint_key: bytes | None = None,
+        fingerprint_key_id: str | None = None,
+        fingerprint_key_scope: str | None = None,
     ) -> DatasetBundle:
         return self.ingestion.ingest(
             source,
@@ -95,11 +120,17 @@ class PatternEngine:
             dataset_version=dataset_version,
             source_id=source_id,
             missing_strategy=missing_strategy,
+            evaluation_mode=evaluation_mode,
             timestamp_column=timestamp_column,
             order_policy=order_policy,  # type: ignore[arg-type]
             redact_pii=redact_pii,
             target_column=target_column,
+            exclude_columns=exclude_columns,
+            forecast_horizon=forecast_horizon,
+            include_target_in_features=include_target_in_features,
             fingerprint_key=fingerprint_key,
+            fingerprint_key_id=fingerprint_key_id,
+            fingerprint_key_scope=fingerprint_key_scope,
         )
 
     # --- Engine 2: Discovery ---
@@ -213,25 +244,31 @@ class PatternEngine:
             n_permutations=n_permutations,
         )
         if dataset is not None and record.is_eligible:
-            pattern.evidence.dataset_refs = sorted(set(pattern.evidence.dataset_refs + [dataset.dataset_id]))
-            if dataset.dataset_hash:
-                pattern.evidence.dataset_hashes = sorted(
-                    set(pattern.evidence.dataset_hashes + [dataset.dataset_hash])
-                )
-            if dataset.source_id:
-                pattern.evidence.source_ids = sorted(set(pattern.evidence.source_ids + [dataset.source_id]))
-            if dataset.row_fingerprints:
-                combined_fps = list(dict.fromkeys(pattern.evidence.row_fingerprints + dataset.row_fingerprints))
-                pattern.evidence.row_fingerprints = combined_fps[:500]
-                pattern.evidence.fingerprint_method = dataset.fingerprint_method
-                pattern.evidence.fingerprint_coverage = round(
-                    max(pattern.evidence.fingerprint_coverage, dataset.fingerprint_coverage),
-                    4,
-                )
+            self._record_dataset_evidence_provenance(pattern, dataset)
         if self.storage.get_pattern(pattern.pattern_id) is not None:
             self.storage.add_evaluation(record)
             self.storage.save_pattern(pattern, operation="evaluate", rationale="Updated lifecycle after evaluation")
         return record
+
+    @staticmethod
+    def _record_dataset_evidence_provenance(pattern: PatternDefinition, dataset: DatasetBundle) -> None:
+        pattern.evidence.dataset_refs = sorted(set(pattern.evidence.dataset_refs + [dataset.dataset_id]))
+        if dataset.dataset_hash:
+            pattern.evidence.dataset_hashes = sorted(
+                set(pattern.evidence.dataset_hashes + [dataset.dataset_hash])
+            )
+        if dataset.source_id:
+            pattern.evidence.source_ids = sorted(set(pattern.evidence.source_ids + [dataset.source_id]))
+        if dataset.row_fingerprints:
+            combined_fps = list(dict.fromkeys(pattern.evidence.row_fingerprints + dataset.row_fingerprints))
+            pattern.evidence.row_fingerprints = combined_fps[:500]
+            pattern.evidence.fingerprint_method = dataset.fingerprint_method
+            pattern.evidence.fingerprint_key_id = dataset.fingerprint_key_id
+            pattern.evidence.fingerprint_key_scope = dataset.fingerprint_key_scope
+            pattern.evidence.fingerprint_coverage = round(
+                max(pattern.evidence.fingerprint_coverage, dataset.fingerprint_coverage),
+                4,
+            )
 
     def evaluate_batch(
         self,
@@ -276,21 +313,7 @@ class PatternEngine:
         )
         for pat, rec in zip(patterns, records):
             if dataset is not None and rec.is_eligible:
-                pat.evidence.dataset_refs = sorted(set(pat.evidence.dataset_refs + [dataset.dataset_id]))
-                if dataset.dataset_hash:
-                    pat.evidence.dataset_hashes = sorted(
-                        set(pat.evidence.dataset_hashes + [dataset.dataset_hash])
-                    )
-                if dataset.source_id:
-                    pat.evidence.source_ids = sorted(set(pat.evidence.source_ids + [dataset.source_id]))
-                if dataset.row_fingerprints:
-                    combined_fps = list(dict.fromkeys(pat.evidence.row_fingerprints + dataset.row_fingerprints))
-                    pat.evidence.row_fingerprints = combined_fps[:500]
-                    pat.evidence.fingerprint_method = dataset.fingerprint_method
-                    pat.evidence.fingerprint_coverage = round(
-                        max(pat.evidence.fingerprint_coverage, dataset.fingerprint_coverage),
-                        4,
-                    )
+                self._record_dataset_evidence_provenance(pat, dataset)
             if self.storage.get_pattern(pat.pattern_id) is not None:
                 self.storage.add_evaluation(rec)
                 self.storage.save_pattern(pat, operation="evaluate", rationale="Batch FDR evaluation")
@@ -402,52 +425,64 @@ class PatternEngine:
         target_dataset: DatasetBundle | None = None,
         target_modality: Modality | str | None = None,
         available_features: list[str] | None = None,
+        target_schema: dict[str, Any] | None = None,
     ) -> DetectorCompatibilityReport:
-        """Verify whether this runtime and target schema satisfy the pattern's detector contract."""
+        """Verify layered detector compatibility (modality, schema, units, sampling interval, version, applicability)."""
         pat = self.storage.get_pattern(pattern_id)
         if not pat:
             raise KeyError(f"Pattern not found: {pattern_id}")
 
         det_id = pat.representations.detector_id
-        det = self.storage.get_detector(det_id) if det_id else None
+        det_impl = self.storage.get_detector(det_id) if det_id else None
         req_mod = pat.context.modality
         tgt_mod = Modality(target_modality) if isinstance(target_modality, str) else target_modality
         if tgt_mod is None and target_dataset is not None:
             tgt_mod = target_dataset.modality
 
+        schema: dict[str, Any] = dict(target_schema or {})
+        if target_dataset is not None:
+            schema.setdefault("modality", target_dataset.modality.value)
+            schema.setdefault("domain", target_dataset.domain)
+            schema.setdefault("sample_count", target_dataset.quality.sample_count)
+            for k, v in (target_dataset.schema_info or {}).items():
+                schema.setdefault(k, v)
+        if tgt_mod is not None:
+            schema["modality"] = tgt_mod.value
+        if available_features is not None:
+            schema["columns"] = list(available_features)
+
         missing_feats: list[str] = []
-        schema_issues: list[str] = []
+        cols = schema.get("columns") or schema.get("feature_columns")
+        if isinstance(cols, list) and pat.structure.attributes:
+            missing_feats = [f for f in pat.structure.attributes if f not in cols]
+
         reasons: list[str] = []
         warnings: list[str] = []
+        if det_impl is None and pat.algorithm_id != "manual":
+            warnings.append(f"DetectorImplementation '{det_id or pat.algorithm_id}' metadata not stored locally; resolving via DetectorRegistry.")
 
-        if tgt_mod is not None and tgt_mod != req_mod:
-            schema_issues.append(f"Modality mismatch: detector requires '{req_mod.value}', target is '{tgt_mod.value}'.")
-
-        req_feats = list(pat.structure.attributes)
-        if available_features is not None:
-            avail = set(available_features)
-            missing_feats = [f for f in req_feats if f not in avail]
-        elif target_dataset is not None and hasattr(target_dataset.data, "columns"):
-            avail = set(map(str, target_dataset.data.columns))
-            missing_feats = [f for f in req_feats if f not in avail]
-
-        if missing_feats:
-            schema_issues.append(f"Missing required attributes: {', '.join(missing_feats)}.")
-
-        if det is None and pat.algorithm_id != "manual":
-            warnings.append(f"DetectorImplementation '{det_id or pat.algorithm_id}' metadata not stored locally; falling back to OccurrenceScanner.")
-
-        scanner_supported = (
-            pat.pattern_type == "time_series_motif"
-            or pat.pattern_type == "bivariate_association"
-            or pat.pattern_family in (PatternFamily.SEQUENTIAL, PatternFamily.SOFTWARE, PatternFamily.STATISTICAL, PatternFamily.TEMPORAL)
-        )
-        if not scanner_supported:
-            warnings.append("Generic OccurrenceScanner fallback only; verify pattern-specific parameters.")
-
-        compatible = len(schema_issues) == 0
-        if compatible:
-            reasons.append(f"Detector '{pat.algorithm_id}@{pat.algorithm_version}' compatible with target schema.")
+        try:
+            det_plugin = self.detectors.resolve(pat)
+            layer = det_plugin.check_compatibility(pat, schema)
+            schema_issues = list(layer["issues"])
+            compatible = bool(layer["compatible"])
+            scanner_supported = True
+            units_ok = bool(layer["units_compatible"])
+            sampling_ok = bool(layer["sampling_compatible"])
+            version_ok = bool(layer["version_compatible"])
+            applicability_ok = bool(layer["applicability_compatible"])
+            if compatible:
+                reasons.append(
+                    f"Detector '{det_plugin.detector_name}@{det_plugin.version}' passed layered schema/units/sampling/version checks."
+                )
+        except UnsupportedDetectorError as exc:
+            schema_issues = [str(exc)]
+            compatible = False
+            scanner_supported = False
+            units_ok = True
+            sampling_ok = True
+            version_ok = False
+            applicability_ok = False
 
         return DetectorCompatibilityReport(
             pattern_id=pat.pattern_id,
@@ -458,6 +493,10 @@ class PatternEngine:
             target_modality=tgt_mod,
             compatible=compatible,
             executable_scanner_supported=scanner_supported,
+            units_compatible=units_ok,
+            sampling_compatible=sampling_ok,
+            version_compatible=version_ok,
+            applicability_compatible=applicability_ok,
             missing_features=missing_feats,
             schema_issues=schema_issues,
             reasons=reasons,
@@ -655,6 +694,7 @@ class PatternEngine:
         feature_indices: list[int] | None = None,
         groups: np.ndarray | None = None,
         detector: Any = None,
+        target_schema: dict[str, Any] | None = None,
         pattern_feature_fn: Any = None,
         pattern_feature_transformer: Any = None,
         estimator: Any = None,
@@ -682,6 +722,7 @@ class PatternEngine:
             feature_indices=feature_indices,
             groups=groups,
             detector=detector,
+            target_schema=target_schema,
             pattern_feature_fn=pattern_feature_fn,
             pattern_feature_transformer=pattern_feature_transformer,
             estimator=estimator,
@@ -693,6 +734,93 @@ class PatternEngine:
             min_effect_margin=min_effect_margin,
             equivalence_margin=equivalence_margin,
             seed=seed,
+        )
+
+    def evaluate_transfer_batch(
+        self,
+        pattern_ids: list[str],
+        X_target: np.ndarray,
+        y_target: np.ndarray,
+        *,
+        target_domain: str = "target",
+        task_type: Literal["auto", "classification", "regression"] = "auto",
+        strict_task_type: bool = False,
+        cv_strategy: Literal[
+            "auto", "stratified", "kfold", "group", "walk_forward", "purged_walk_forward"
+        ] = "auto",
+        eval_metric: str = "auto",
+        correction_method: Literal["benjamini_hochberg", "bonferroni"] = "benjamini_hochberg",
+        holdout_fraction: float = 0.0,
+        target_schema: dict[str, Any] | None = None,
+        estimator: Any = None,
+        estimator_factory: Any = None,
+        n_splits: int = 5,
+        alpha: float = 0.05,
+        min_effect_margin: float | None = None,
+        seed: int = 42,
+    ) -> TransferBatchReport:
+        pats = []
+        for pid in pattern_ids:
+            pat = self.storage.get_pattern(pid)
+            if not pat:
+                raise KeyError(f"Pattern not found: {pid}")
+            pats.append(pat)
+        return self.transfer.evaluate_transfer_batch(
+            pats,
+            X_target,
+            y_target,
+            target_domain=target_domain,
+            task_type=task_type,
+            strict_task_type=strict_task_type,
+            cv_strategy=cv_strategy,
+            eval_metric=eval_metric,
+            correction_method=correction_method,
+            holdout_fraction=holdout_fraction,
+            target_schema=target_schema,
+            estimator=estimator,
+            estimator_factory=estimator_factory,
+            n_splits=n_splits,
+            alpha=alpha,
+            min_effect_margin=min_effect_margin,
+            seed=seed,
+        )
+
+    def build_execution_contract(
+        self, pattern_id: str, *, X_sample: Any | None = None
+    ) -> PatternExecutionContract:
+        """Assemble the 3-part Universal Pattern Execution Contract (Knowledge + Detector + Evaluations + Conformance)."""
+        pat = self.storage.get_pattern(pattern_id)
+        if not pat:
+            raise KeyError(f"Pattern not found: {pattern_id}")
+        det_impl = (
+            self.storage.get_detector(pat.representations.detector_id)
+            if pat.representations.detector_id
+            else None
+        )
+        det_plugin = self.detectors.resolve(pat)
+        if det_impl is None:
+            det_impl = DetectorImplementation(
+                detector_id=det_plugin.detector_name,
+                algorithm_id=pat.algorithm_id,
+                algorithm_version=det_plugin.version,
+                supported_modalities=list(det_plugin.supported_modalities),
+                input_requirements={
+                    "attributes": list(pat.structure.attributes),
+                    "operating_conditions": dict(pat.context.operating_conditions),
+                },
+            )
+        evals = self.storage.list_evaluations(pattern_id)
+        checks: dict[str, bool] = {}
+        passed = False
+        if X_sample is not None:
+            checks = self.detectors.verify_conformance(det_plugin, pat, X_sample)
+            passed = all(checks.values())
+        return PatternExecutionContract(
+            knowledge=pat,
+            detector_spec=det_impl,
+            evaluation_records=evals,
+            conformance_checks=checks,
+            conformance_passed=passed,
         )
 
     def explain(self, pattern_id: str) -> PatternExplanation:
@@ -746,7 +874,7 @@ class PatternEngine:
 
     def install_pack(
         self,
-        pack_path: str | Path,
+        pack_path: PatternPack | str | Path,
         *,
         signing_secret: str | None = None,
         ed25519_public_pem: bytes | None = None,
@@ -757,7 +885,7 @@ class PatternEngine:
         pinned_key_fingerprint: str | None = None,
         expected_publisher_id: str | None = None,
     ) -> int:
-        pack = self.packs.load_pack(pack_path)
+        pack = pack_path if isinstance(pack_path, PatternPack) else self.packs.load_pack(pack_path)
         return self.packs.install_pack(
             pack,
             self.storage,

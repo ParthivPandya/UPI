@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "upi-engine"
-version = "0.4.0"
+version = "0.5.0"
 description = "Universal Pattern Intelligence (UPI) - Open-source infrastructure for discovering, representing, validating, exchanging, and reusing machine-discovered knowledge."
 readme = "README.md"
 license = "Apache-2.0"
@@ -38,6 +38,7 @@ dependencies = [
     "typer>=0.12",
     "rich>=13.7",
     "cryptography>=42.0",
+    "packaging>=24.0",
 ]
 
 [project.urls]

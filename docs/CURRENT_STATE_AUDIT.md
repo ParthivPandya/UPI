@@ -1,31 +1,30 @@
 # Current State Audit — Universal Pattern Intelligence (UPI)
 
-**Updated:** 2026-12-13 (`upi-engine v0.4.0`)  
+**Updated:** 2026-12-13 (`upi-engine v0.5.0`)  
 **Repository:** https://github.com/ParthivPandya/UPI  
 
 ## 1. Executive Summary
 
-UPI has progressed to **`upi-engine v0.4.0`** (Beta), resolving all three external development audits: zero-future-leakage causal time-series ingestion (`order_policy`, forward-only imputation, `missing_indicators`, fold-isolated tabular imputation), strict 5-state independent replication (`INDEPENDENCE_VERIFIED` vs. self-declared `ASSERTED_INDEPENDENT` -> `PRELIMINARY`), keyed HMAC-SHA256 privacy-preserving overlap checks (`UNKNOWN` never mapped to `0.0`), DerSimonian-Laird + raw-p Fisher/Stouffer meta-analysis, validated metric registry (binary/multiclass Brier & PR-AUC, scale-aware margins), arbitrary user estimator support, a `PatternDetector` + `DetectorRegistry` plugin layer, named-feature DNA compatibility gating, pack privacy scrubbing + key rotation/revocation/pinning, `boto3` S3 Stubber roundtrip tests, TypeScript SDK parity, and multi-dataset real UCI + AST benchmarks.
+UPI has progressed to **`upi-engine v0.5.0`** (Beta), resolving all four external development audits: full feature/target/horizon separation across time-series & tabular ingestion, `evaluation_mode=True` raw preservation + `UPITabularPreprocessor`, key-scoped 256-bit HMAC fingerprints (`FingerprintKeyring`) preventing false cross-process independence, single centralized `evaluate_replication_policy()`, strict `TrustedKeyStore` key-to-publisher binding (`trusted_publishers`), `packaging.version` PEP 440/SemVer dependency resolution, full-pack metadata privacy & anti-code-exec scanning, 6-layer detector compatibility (units, sampling interval, version, schema, modality, no silent fallback), `PatternDNA` `config_hash` gating (`INCOMPATIBLE_SIGNATURE`), `PatternExecutionContract`, `evaluate_transfer_batch()` FDR + holdout testing, thread-safe live DuckDB persistence, live PostgreSQL+`pgvector` & MinIO service integration tests, and genuine 3-repo external AST reuse benchmarks.
 
 ## 2. Implemented Modules & Status Matrix
 
 | Module | Path | Current Status |
 |---|---|---|
-| Core Envelope, Schema, JSON-LD, PROV-O, RDF/SHACL, Migrations | `src/upi/core/` | Implemented (`EvaluationRequest`, `ReplicationEvidence`, `overlap_status`, `fingerprint_method`, `meta_analysis`, `governance`) |
-| 8-Dimension Pattern DNA & Calibration | `src/upi/dna/` | Implemented (`named_features`, `signature_compatibility_issues`, `aligned_feature_overlap`, `claim_distinctions`, `benchmark_calibration`) |
-| Universal Data Ingestion | `src/upi/ingestion/` | Causal forward-only TS fill (zero `.bfill()`), monotonic order checks, `missing_indicators`, HMAC-SHA256 stride fingerprints, `UNKNOWN` overlap integrity |
-| Pluggable Discovery + Novelty + BH FDR | `src/upi/discovery/` | Corrected across full `2 * n_pairs` Pearson+Spearman hypothesis family + fingerprint provenance propagation |
-| Universal Detector Plugins & Scanner | `src/upi/detectors/`, `src/upi/matching/` | Implemented (`PatternDetector` ABC, `DetectorRegistry`, 7 domain/modality detectors, `OccurrenceScanner` delegation, SQL tenant isolation) |
-| Evidence & Validation Engine | `src/upi/validation/` | 5-state `INDEPENDENCE_VERIFIED` policy, raw-p Fisher/Stouffer + DerSimonian-Laird meta-analysis, source dependence penalty, causal & directional guards |
-| Contradiction, Composition, Transferability, Evolution, Drift | `src/upi/{contradiction,composition,transfer,evolution,drift}/` | Metric registry (zero silent fallback), multiclass PR-AUC/Brier, scale-aware margins, fold-isolated imputer, arbitrary `estimator`/`estimator_factory`, `walk_forward`/`purged_walk_forward` CV |
-| Replaceable Storage (`SQLite`, `PostgreSQL+pgvector`, `DuckDB`, `S3`) | `src/upi/storage/` | SQLite WAL live-tested; `S3ObjectStorageAdapter` `boto3` Stubber roundtrip tested (`[s3]`); `[postgres]`/`[duckdb]` require live service in prod |
-| Signed Pattern Packs & Privacy Policy | `src/upi/packs/`, `src/upi/privacy/` | `PUBLIC` pack `row_fingerprints` stripping, secret/PII scrubber (`PrivacyPolicy`), key pinning (`pinned_key_fingerprint`), rotation & revocation |
-| Python SDK, FastAPI (`/v1/...`), CLI, MCP, TypeScript SDK | `src/upi/{sdk,api,cli,mcp}/`, `sdk/typescript/` | Complete parity incl. TS `scanOccurrences`, `analyzeContradiction`, `composePatterns` |
-| Cross-Project Workflow & Multi-Dataset Benchmarks | `examples/cross_project_workflow/`, `benchmarks/`, `scripts/` | Real UCI Breast Cancer (`RandomForestClassifier`), UCI Wine, UCI Digits, UPI Source AST Audit + synthetic industrial ablations |
+| Core Envelope, Execution Contract, JSON Schema, PROV-O, RDF/SHACL | `src/upi/core/` | Implemented (`PatternExecutionContract`, `DetectorCompatibilityReport` units/sampling/version, `fingerprint_key_id`/`scope`, `detector_manifest`) |
+| 8-Dimension Pattern DNA & Config Compatibility | `src/upi/dna/` | Strict `config_hash` + `algorithm_id` + version verification (`INCOMPATIBLE_SIGNATURE`), explicit migration adapters |
+| Universal Data Ingestion | `src/upi/ingestion/` | Feature/target/horizon separation in `_normalize_timeseries` & `_normalize_tabular`, `evaluation_mode=True`, 256-bit HMAC `FingerprintKeyring`, `UNKNOWN` key-mismatch integrity |
+| Pluggable Discovery + Novelty + BH FDR | `src/upi/discovery/` | Corrected `2 * n_pairs` BH FDR + full key ID/scope fingerprint provenance propagation |
+| Universal Detector Plugins & Scanner | `src/upi/detectors/`, `src/upi/matching/` | 6-layer compatibility enforcement, `UnsupportedDetectorError` (no silent fallback), 1D/multi-D/windowed TS, lexical-vs-embedding attribution, conformance checks |
+| Evidence & Validation Engine | `src/upi/validation/` | Single centralized `evaluate_replication_policy()`, DerSimonian-Laird + raw-p Fisher/Stouffer, directional & causal guards |
+| Transferability, Batch FDR, Contradiction, Composition, Evolution, Drift | `src/upi/{transfer,contradiction,composition,evolution,drift}/` | Metric registry, `evaluate_transfer_batch()` BH/Bonferroni FDR + holdout, inside-fold `SimpleImputer`, arbitrary `estimator`, `UPITabularPreprocessor` |
+| Replaceable Storage (`SQLite`, `PostgreSQL+pgvector`, `DuckDB`, `S3`) | `src/upi/storage/` | Thread-safe SQLite + DuckDB live disk persistence/recovery tested; live Docker/CI service job for PostgreSQL+`pgvector` & MinIO S3 (`docker-compose.backends.yml`) |
+| Signed Pattern Packs & Privacy/Code Safety | `src/upi/packs/`, `src/upi/privacy/` | Strict key-to-publisher binding (`expected_publisher_id`), `packaging.version` SemVer/SpecifierSet, full serialized pack scan, anti-code-exec enforcement |
+| Python SDK, FastAPI (`/v1/...`), CLI, MCP, TypeScript SDK | `src/upi/{sdk,api,cli,mcp}/`, `sdk/typescript/` | Includes `trusted_publishers` in `create_app`, `build_execution_contract()`, `evaluate_transfer_batch()`, `UPITabularPreprocessor`, full TS client parity |
+| Cross-Project Workflows & External Multi-Repo Benchmarks | `examples/cross_project_workflow/`, `benchmarks/`, `scripts/` | Separates `partitioned_project_reuse` (UCI BC subsets) from genuine `external_replication` (`asyncio -> email -> src/upi/`) + UCI Wine/Digits/Diabetes + ablations |
 
 ## 3. Remaining Known Gaps (P2/P3)
-- Live cloud-hosted Postgres+pgvector, DuckDB, and S3 integration CI against real service containers.
-- Public community marketplace web portal with publisher moderation & identity verification.
-- Native `.NET`, `Java`, and `Rust` SDK packages.
+- Hosted public web marketplace portal with interactive review/moderation workflows.
+- Native `.NET`, `Java`, and `Rust` SDK implementations consuming `PatternExecutionContract`.
 - Deep neural multimodal encoders (Image/Audio/Video/Spatial currently remain lightweight gradient/FFT descriptor adapters).
-- Large-scale external archive evaluations (e.g., UCR / OpenML-CC18 multi-dataset suites).
+- Automated external 128-dataset UCR Time Series Archive & OpenML-CC18 evaluation runners (require external network archive mirrors).

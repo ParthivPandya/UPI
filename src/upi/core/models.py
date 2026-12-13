@@ -149,6 +149,7 @@ class RepresentationBundle(BaseModel):
     embedding: list[float] | None = None
     multimodal: dict[str, Any] | None = None
     detector_id: str | None = None
+    executable_detector_ref: str | None = None
 
 
 class OutcomeSpec(BaseModel):
@@ -179,6 +180,8 @@ class EvidenceSummary(BaseModel):
     source_ids: list[str] = Field(default_factory=list)
     row_fingerprints: list[str] = Field(default_factory=list)
     fingerprint_method: str = "none"  # none | hmac_sha256 | stripped_for_public_pack
+    fingerprint_key_id: str = "none"
+    fingerprint_key_scope: str = "none"
     fingerprint_coverage: float = 0.0
     sample_count: int = 0
     statistical_assessments: dict[str, Any] = Field(default_factory=dict)
@@ -361,6 +364,8 @@ class EvaluationRecord(BaseModel):
     reproducibility_config: dict[str, Any] = Field(default_factory=dict)
     overlap_status: str = "UNKNOWN"  # UNKNOWN | ESTIMATED_LOW | ESTIMATED_HIGH | VERIFIED
     fingerprint_method: str = "none"
+    fingerprint_key_id: str = "none"
+    fingerprint_key_scope: str = "none"
     fingerprint_coverage: float = 0.0
     replication_status: str = "UNKNOWN"  # UNKNOWN | SAME_DATASET | OVERLAPPING | ASSERTED_INDEPENDENT | INDEPENDENCE_REVIEW_REQUIRED | INDEPENDENCE_VERIFIED
     meta_analysis: dict[str, Any] = Field(default_factory=dict)
@@ -375,6 +380,8 @@ class ReplicationEvidence(BaseModel):
     cohort_id: str = ""
     collection_period: str = ""
     row_fingerprints: list[str] = Field(default_factory=list)
+    fingerprint_key_id: str = "none"
+    fingerprint_key_scope: str = "none"
     sample_overlap_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
     independence_method: Literal[
         "none", "self_declared", "verified_cohort", "verified_split_archive", "external_audit"
@@ -421,10 +428,27 @@ class DetectorCompatibilityReport(BaseModel):
     target_modality: Modality | None = None
     compatible: bool
     executable_scanner_supported: bool = True
+    units_compatible: bool = True
+    sampling_compatible: bool = True
+    version_compatible: bool = True
+    applicability_compatible: bool = True
     missing_features: list[str] = Field(default_factory=list)
     schema_issues: list[str] = Field(default_factory=list)
     reasons: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+class PatternExecutionContract(BaseModel):
+    """Universal 3-part independently versioned execution contract: Knowledge + Detector Spec + Evaluations."""
+
+    contract_version: str = "1.0.0"
+    contract_id: str = Field(default_factory=lambda: new_pattern_id("UPI-CTR"))
+    knowledge: PatternDefinition
+    detector_spec: DetectorImplementation
+    evaluation_records: list[EvaluationRecord] = Field(default_factory=list)
+    conformance_passed: bool = False
+    conformance_checks: dict[str, bool] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=utc_now)
 
 
 class PatternApplicabilityReport(BaseModel):
@@ -500,6 +524,7 @@ class PatternPack(BaseModel):
     download_count: int = 0
     publisher_id: str = ""
     governance: dict[str, Any] = Field(default_factory=dict)
+    detector_manifest: dict[str, Any] = Field(default_factory=dict)
     content_sha256: str = ""
     signing_key_id: str | None = None
     signature: str | None = None

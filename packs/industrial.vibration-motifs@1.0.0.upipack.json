@@ -10,7 +10,7 @@
   "patterns": [
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-9DFE26103B1A",
+      "pattern_id": "UPI-NOVEL-918F52592272",
       "name": "Candidate temporal shapelet (w=16, offset=116)",
       "description": "High-energy discriminative subsequence candidate for shapelet-based matching.",
       "pattern_family": "temporal",
@@ -18,8 +18,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.019240Z",
-      "updated_at": "2026-12-13T09:30:57.019242Z",
+      "created_at": "2026-12-13T10:11:00.744899Z",
+      "updated_at": "2026-12-13T10:11:00.744900Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -79,7 +79,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-E1054290E6E4"
+        "detector_id": "UPI-DET-E0CCD389F4E2",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": null,
@@ -110,6 +111,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
@@ -150,7 +153,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-SHP-33E73BC7A130",
+        "pattern_id": "UPI-SHP-A452AE8D1C32",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -298,12 +301,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-SHP-33E73BC7A130"
+        "previous_candidate_id": "UPI-SHP-A452AE8D1C32"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-2FCD5CC1FCFD",
+      "pattern_id": "UPI-NOVEL-6DABA8493831",
       "name": "Periodic temporal pattern (period≈16.0)",
       "description": "Dominant spectral periodicity detected via FFT (period=16.0, SNR=7.78).",
       "pattern_family": "temporal",
@@ -311,8 +314,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.018899Z",
-      "updated_at": "2026-12-13T09:30:57.018903Z",
+      "created_at": "2026-12-13T10:11:00.744631Z",
+      "updated_at": "2026-12-13T10:11:00.744633Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -355,7 +358,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-E1054290E6E4"
+        "detector_id": "UPI-DET-E0CCD389F4E2",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": null,
@@ -386,6 +390,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
@@ -425,7 +431,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-PER-FAE18B3E558B",
+        "pattern_id": "UPI-PER-02420EF15805",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -563,12 +569,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-PER-FAE18B3E558B"
+        "previous_candidate_id": "UPI-PER-02420EF15805"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-BAB59678AAF5",
+      "pattern_id": "UPI-NOVEL-94B166AE4126",
       "name": "Temporal discord anomaly at t=50",
       "description": "Anomalous subsequence of length 16 with NN distance 4.181 vs median 0.850.",
       "pattern_family": "temporal",
@@ -576,8 +582,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.011930Z",
-      "updated_at": "2026-12-13T09:30:57.011933Z",
+      "created_at": "2026-12-13T10:11:00.737261Z",
+      "updated_at": "2026-12-13T10:11:00.737262Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -638,7 +644,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-E1054290E6E4"
+        "detector_id": "UPI-DET-E0CCD389F4E2",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": null,
@@ -667,6 +674,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 0.9563,
         "sample_count": 0,
         "statistical_assessments": {},
@@ -707,7 +716,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-DISC-6BFAD1F34A7C",
+        "pattern_id": "UPI-DISC-BDB5CB93313C",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -861,12 +870,12 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-DISC-6BFAD1F34A7C"
+        "previous_candidate_id": "UPI-DISC-BDB5CB93313C"
       }
     },
     {
       "envelope_version": "1.0.0",
-      "pattern_id": "UPI-NOVEL-84938E91C700",
+      "pattern_id": "UPI-NOVEL-E68637A12506",
       "name": "Repeating temporal motif (w=16, occurrences=3)",
       "description": "Z-normalized time-series motif of length 16 recurring 3 times.",
       "pattern_family": "temporal",
@@ -874,8 +883,8 @@
       "version": "1.0.0",
       "parent_pattern_id": null,
       "related_pattern_ids": [],
-      "created_at": "2026-12-13T09:30:57.009143Z",
-      "updated_at": "2026-12-13T09:30:57.009149Z",
+      "created_at": "2026-12-13T10:11:00.736906Z",
+      "updated_at": "2026-12-13T10:11:00.736910Z",
       "contributor": "upi-discovery-engine",
       "license": "Apache-2.0",
       "visibility": "public",
@@ -943,7 +952,8 @@
         "semantic": null,
         "embedding": null,
         "multimodal": null,
-        "detector_id": "UPI-DET-E1054290E6E4"
+        "detector_id": "UPI-DET-E0CCD389F4E2",
+        "executable_detector_ref": null
       },
       "outcomes": {
         "observed_outcome": "periodic_or_recurring_waveform",
@@ -974,6 +984,8 @@
         "source_ids": [],
         "row_fingerprints": [],
         "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
         "fingerprint_coverage": 1.0,
         "sample_count": 0,
         "statistical_assessments": {},
@@ -1014,7 +1026,7 @@
       },
       "dna_snapshot": {
         "dna_schema_version": "1.0.0",
-        "pattern_id": "UPI-TEMP-54774475B5F3",
+        "pattern_id": "UPI-TEMP-97DDDDF7A5D0",
         "pattern_version": "1.0.0",
         "structural": {
           "version": "1.0.0",
@@ -1170,7 +1182,7 @@
       ],
       "metadata": {
         "novelty_max_similarity": 0.0,
-        "previous_candidate_id": "UPI-TEMP-54774475B5F3"
+        "previous_candidate_id": "UPI-TEMP-97DDDDF7A5D0"
       }
     }
   ],
@@ -1178,19 +1190,22 @@
   "benchmark_summary": {},
   "reviews": [],
   "download_count": 0,
-  "publisher_id": "UPI Community",
+  "publisher_id": "publisher.upi_community",
   "governance": {
     "data_license": "Apache-2.0",
     "consent_scope": "research_and_validation",
     "retention_days": 365,
     "pii_checked": true,
+    "declarative_detectors_only": true,
     "stripped_fields": [
-      "evidence.row_fingerprints"
+      "evidence.row_fingerprints",
+      "evidence.fingerprint_key_metadata"
     ]
   },
-  "content_sha256": "1f69faefe42ebe9358fc66adf6be2bd617e11589d5a150f86bcf425f12e8f2d2",
-  "signing_key_id": "ed25519-046fbbae16a836be",
-  "signature": "VGbHR0u6l17eWJLWZo4+52FRrzSsPJdrN3lQZqyq8WEkYkji0NjplmJNWzlKQrfoaji0B0OY/3HsV7VOMLWVDg==",
+  "detector_manifest": {},
+  "content_sha256": "4bb8730ba5ec063eea8a8b88c6fd4f189b7d7ee56a0661ec0989134221e24dc4",
+  "signing_key_id": "ed25519-e1c39d9195aa95b2",
+  "signature": "NOA6nZfyMnXx14S7E1bvCErPtxqnxtbmxDNmWPau6e9xC7Q6BCPnnMaSYFmUyG0weNc1pVbqNdfgx4N++Ff8Dw==",
   "signature_algorithm": "Ed25519",
-  "created_at": "2026-12-13T09:30:57.145941Z"
+  "created_at": "2026-12-13T10:11:00.832572Z"
 }

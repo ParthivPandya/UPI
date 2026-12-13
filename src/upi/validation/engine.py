@@ -15,7 +15,6 @@ from upi.core.models import (
     EvidenceBundle,
     EvidenceClassification,
     EvidencePolarity,
-    Modality,
     PatternDefinition,
     PatternFamily,
     ReplicationEvidence,
@@ -51,6 +50,188 @@ def benjamini_hochberg(p_values: list[float], alpha: float = 0.05) -> list[bool]
     """Benjamini-Hochberg FDR multiple-testing correction. Returns list of reject-null booleans."""
     adj = benjamini_hochberg_adjust(p_values)
     return [p <= alpha for p in adj]
+
+
+def evaluate_replication_policy(
+    *,
+    pattern: PatternDefinition,
+    dataset: DatasetBundle | None,
+    evidences: list[EvidenceBundle],
+    replication: ReplicationEvidence | None,
+    is_independent_replication: bool | None,
+    shared_sample_overlap_ratio: float | None,
+    source_id: str,
+    cohort_id: str,
+    collection_period: str,
+    independence_method: str,
+    verified_methods: frozenset[str],
+) -> dict[str, Any]:
+    """
+    Single centralized replication & sample-overlap decision policy shared across SDK, API, and CLI.
+    Guarantees:
+      - Missing, rotated, ephemeral, or mismatched HMAC keys ALWAYS yield overlap_status='UNKNOWN' (never 0.0).
+      - UNKNOWN overlap cannot silently become INDEPENDENCE_VERIFIED via verified_cohort alone.
+      - Self-declared independence stays ASSERTED_INDEPENDENT (PRELIMINARY), never INDEPENDENCE_VERIFIED.
+    """
+    fp_method = "none"
+    fp_key_id = "none"
+    fp_key_scope = "none"
+    fp_coverage = 0.0
+    computed_overlap: float | None = None
+    overlap_status = "UNKNOWN"
+    overlap_detail = "no_overlap_evidence_available"
+
+    if dataset is not None and dataset.row_fingerprints:
+        target_fps = dataset.row_fingerprints
+        target_method = dataset.fingerprint_method
+        target_key_id = dataset.fingerprint_key_id
+        target_key_scope = dataset.fingerprint_key_scope
+        target_cov = dataset.fingerprint_coverage
+    elif replication is not None and replication.row_fingerprints:
+        target_fps = replication.row_fingerprints
+        target_method = "hmac_sha256"
+        target_key_id = replication.fingerprint_key_id
+        target_key_scope = replication.fingerprint_key_scope
+        target_cov = 1.0
+    else:
+        target_fps = []
+        target_method = "none"
+        target_key_id = dataset.fingerprint_key_id if dataset is not None else "none"
+        target_key_scope = dataset.fingerprint_key_scope if dataset is not None else "none"
+        target_cov = 0.0
+
+    key_incompatible = False
+    if pattern.evidence.row_fingerprints and target_fps:
+        computed_overlap, overlap_status, fp_coverage = assess_sample_overlap(
+            pattern.evidence.row_fingerprints,
+            target_fps,
+            method_a=pattern.evidence.fingerprint_method,
+            method_b=target_method,
+            key_id_a=pattern.evidence.fingerprint_key_id,
+            key_id_b=target_key_id,
+            key_scope_a=pattern.evidence.fingerprint_key_scope,
+            key_scope_b=target_key_scope,
+            coverage_a=pattern.evidence.fingerprint_coverage or 1.0,
+            coverage_b=target_cov,
+        )
+        if overlap_status == "UNKNOWN":
+            key_incompatible = True
+            overlap_detail = (
+                f"incompatible_or_ephemeral_fingerprint_keys("
+                f"{pattern.evidence.fingerprint_key_id}/{pattern.evidence.fingerprint_key_scope}"
+                f" vs {target_key_id}/{target_key_scope})"
+            )
+        else:
+            fp_method = pattern.evidence.fingerprint_method
+            fp_key_id = target_key_id
+            fp_key_scope = target_key_scope
+            overlap_detail = "no_overlap_verified" if overlap_status == "VERIFIED" else "overlap_assessed"
+    elif dataset is not None:
+        fp_key_id = dataset.fingerprint_key_id
+        fp_key_scope = dataset.fingerprint_key_scope
+
+    # Manual ratio cannot disguise incompatible HMAC keys if fingerprints conflicted
+    overlap_candidates = [v for v in (shared_sample_overlap_ratio, computed_overlap) if v is not None]
+    effective_overlap: float | None = max(overlap_candidates) if overlap_candidates else None
+    if shared_sample_overlap_ratio is not None and computed_overlap is None and not key_incompatible:
+        overlap_status = (
+            "ESTIMATED_HIGH"
+            if shared_sample_overlap_ratio >= 0.05
+            else ("VERIFIED" if independence_method in ("verified_split_archive", "external_audit") else "ESTIMATED_LOW")
+        )
+    elif effective_overlap is not None and effective_overlap >= 0.05:
+        overlap_status = "ESTIMATED_HIGH"
+
+    no_high_overlap = effective_overlap is None or effective_overlap < 0.05
+    unique_datasets = set(pattern.evidence.dataset_refs)
+    unique_hashes = {h for h in pattern.evidence.dataset_hashes if h}
+    verified_ev = any(
+        e.is_independent_replication
+        and (e.shared_sample_overlap_ratio is None or e.shared_sample_overlap_ratio < 0.05)
+        and e.independence_method in verified_methods
+        and bool(e.source_id or e.cohort_id)
+        for e in evidences
+    )
+    asserted_ev = any(
+        e.is_independent_replication and (e.shared_sample_overlap_ratio is None or e.shared_sample_overlap_ratio < 0.05)
+        for e in evidences
+    )
+
+    no_same_dataset = True
+    no_dup_hash = True
+    if dataset is not None:
+        unique_datasets.add(dataset.dataset_id)
+        if dataset.dataset_hash:
+            unique_hashes.add(dataset.dataset_hash)
+        if dataset.dataset_id in pattern.evidence.dataset_refs and len(pattern.evidence.dataset_refs) <= 1:
+            no_same_dataset = False
+        if dataset.dataset_hash and dataset.dataset_hash in pattern.evidence.dataset_hashes:
+            no_dup_hash = False
+    elif replication is not None:
+        unique_datasets.add(replication.dataset_id)
+        if replication.dataset_hash:
+            unique_hashes.add(replication.dataset_hash)
+
+    for e in evidences:
+        unique_datasets.add(e.dataset_id)
+        if e.dataset_hash:
+            unique_hashes.add(e.dataset_hash)
+
+    has_provenance_source = bool(source_id)
+    has_provenance_cohort = bool(cohort_id or collection_period)
+    method_is_verified = independence_method in verified_methods
+    verified_policy_ok = False
+    explicit_rep_ok = True
+
+    if is_independent_replication is False:
+        explicit_rep_ok = False
+        replication_status = "UNKNOWN"
+    elif not no_same_dataset or not no_dup_hash:
+        replication_status = "SAME_DATASET"
+    elif not no_high_overlap or overlap_status == "ESTIMATED_HIGH":
+        replication_status = "OVERLAPPING"
+    elif (is_independent_replication is True and len(unique_datasets) >= 2) or (verified_ev and len(unique_datasets) >= 2):
+        if verified_ev and len(unique_datasets) >= 2 and not key_incompatible:
+            replication_status = "INDEPENDENCE_VERIFIED"
+            verified_policy_ok = True
+        elif method_is_verified and has_provenance_source and has_provenance_cohort:
+            # Strict rule: UNKNOWN overlap (or incompatible HMAC keys!) CANNOT qualify merely via verified_cohort
+            if overlap_status == "UNKNOWN" and (
+                key_incompatible or independence_method not in ("verified_split_archive", "external_audit")
+            ):
+                replication_status = "INDEPENDENCE_REVIEW_REQUIRED"
+            else:
+                replication_status = "INDEPENDENCE_VERIFIED"
+                verified_policy_ok = True
+        elif method_is_verified:
+            replication_status = "INDEPENDENCE_REVIEW_REQUIRED"
+        else:
+            replication_status = "ASSERTED_INDEPENDENT"
+    elif asserted_ev and len(unique_datasets) >= 2:
+        replication_status = "ASSERTED_INDEPENDENT"
+    else:
+        if dataset is not None and is_independent_replication is None:
+            explicit_rep_ok = False
+        replication_status = "UNKNOWN"
+
+    return {
+        "overlap_status": overlap_status,
+        "overlap_detail": overlap_detail,
+        "key_incompatible": key_incompatible,
+        "effective_overlap": effective_overlap,
+        "fp_method": fp_method,
+        "fp_key_id": fp_key_id,
+        "fp_key_scope": fp_key_scope,
+        "fp_coverage": fp_coverage,
+        "unique_datasets": unique_datasets,
+        "unique_hashes": unique_hashes,
+        "replication_status": replication_status,
+        "verified_policy_ok": verified_policy_ok,
+        "no_same_dataset_only": no_same_dataset,
+        "no_duplicate_dataset_hash": no_dup_hash,
+        "no_high_sample_overlap": no_high_overlap,
+        "explicit_replication_declared": explicit_rep_ok,
+    }
 
 
 class ValidationEngine:
@@ -116,60 +297,58 @@ class ValidationEngine:
         if dataset is not None:
             source_id = source_id or dataset.source_id
 
-        # Overlap assessment: never convert missing fingerprints into zero overlap
-        fp_method = "none"
-        fp_coverage = 0.0
-        computed_overlap: float | None = None
-        overlap_status = "UNKNOWN"
-
-        target_fps = dataset.row_fingerprints if (dataset is not None and dataset.row_fingerprints) else (replication.row_fingerprints if replication is not None else [])
-        target_method = dataset.fingerprint_method if (dataset is not None and dataset.row_fingerprints) else (
-            "hmac_sha256" if (replication is not None and replication.row_fingerprints) else "none"
-        )
-        target_cov = dataset.fingerprint_coverage if (dataset is not None and dataset.row_fingerprints) else (1.0 if target_fps else 0.0)
-
-        if pattern.evidence.row_fingerprints and target_fps:
-            computed_overlap, overlap_status, fp_coverage = assess_sample_overlap(
-                pattern.evidence.row_fingerprints,
-                target_fps,
-                method_a=pattern.evidence.fingerprint_method,
-                method_b=target_method,
-                coverage_a=pattern.evidence.fingerprint_coverage or 1.0,
-                coverage_b=target_cov,
-            )
-            fp_method = pattern.evidence.fingerprint_method if overlap_status != "UNKNOWN" else "none"
-
-        overlap_candidates = [v for v in (shared_sample_overlap_ratio, computed_overlap) if v is not None]
-        effective_overlap: float | None = max(overlap_candidates) if overlap_candidates else None
-        if shared_sample_overlap_ratio is not None and computed_overlap is None:
-            overlap_status = "ESTIMATED_HIGH" if shared_sample_overlap_ratio >= 0.05 else (
-                "VERIFIED" if independence_method in ("verified_split_archive", "external_audit") else "ESTIMATED_LOW"
-            )
-        elif effective_overlap is not None and effective_overlap >= 0.05:
-            overlap_status = "ESTIMATED_HIGH"
-
         evidences = list(existing_evidence or [])
         metrics: dict[str, float] = {}
-        if effective_overlap is not None:
-            metrics["sample_overlap_ratio"] = effective_overlap
-
-        no_high_overlap = effective_overlap is None or effective_overlap < 0.05
-        leakage_checks: dict[str, bool] = {
-            "no_same_dataset_only": True,
-            "no_duplicate_dataset_hash": True,
-            "no_excessive_duplicates": True,
-            "no_high_sample_overlap": no_high_overlap,
-            "temporal_order_respected": True,
-            "causation_not_assumed": True,
-            "explicit_replication_declared": True,
-            "verified_independence_policy": False,
-        }
         passed_gates: list[str] = []
         failed_gates: list[str] = []
         meta_analysis: dict[str, Any] = {}
 
+        rep_pol = evaluate_replication_policy(
+            pattern=pattern,
+            dataset=dataset,
+            evidences=evidences,
+            replication=replication,
+            is_independent_replication=is_independent_replication,
+            shared_sample_overlap_ratio=shared_sample_overlap_ratio,
+            source_id=source_id,
+            cohort_id=cohort_id,
+            collection_period=collection_period,
+            independence_method=independence_method,
+            verified_methods=self.VERIFIED_INDEPENDENCE_METHODS,
+        )
+        overlap_status = rep_pol["overlap_status"]
+        fp_method = rep_pol["fp_method"]
+        fp_key_id = rep_pol["fp_key_id"]
+        fp_key_scope = rep_pol["fp_key_scope"]
+        fp_coverage = rep_pol["fp_coverage"]
+        effective_overlap = rep_pol["effective_overlap"]
+        replication_status = rep_pol["replication_status"]
+        unique_datasets = rep_pol["unique_datasets"]
+        unique_hashes = rep_pol["unique_hashes"]
+
+        if effective_overlap is not None:
+            metrics["sample_overlap_ratio"] = effective_overlap
+
+        leakage_checks: dict[str, bool] = {
+            "no_same_dataset_only": rep_pol["no_same_dataset_only"],
+            "no_duplicate_dataset_hash": rep_pol["no_duplicate_dataset_hash"],
+            "no_excessive_duplicates": True,
+            "no_high_sample_overlap": rep_pol["no_high_sample_overlap"],
+            "temporal_order_respected": True,
+            "causation_not_assumed": True,
+            "explicit_replication_declared": rep_pol["explicit_replication_declared"],
+            "verified_independence_policy": rep_pol["verified_policy_ok"],
+            "compatible_fingerprint_keys": not rep_pol["key_incompatible"],
+        }
+
+        if not rep_pol["no_same_dataset_only"]:
+            failed_gates.append("requires_independent_replication_dataset")
+        if not rep_pol["no_duplicate_dataset_hash"]:
+            failed_gates.append("duplicate_dataset_hash_detected")
         if effective_overlap is not None and effective_overlap >= 0.05:
             failed_gates.append(f"sample_overlap_too_high:{effective_overlap:.2f}")
+        if is_independent_replication is False:
+            failed_gates.append("explicitly_non_independent_replication")
 
         # Explicit causal-claim protection
         has_experimental_support = any(
@@ -198,14 +377,6 @@ class ValidationEngine:
                 failed_gates.append("excessive_duplicate_rows")
             else:
                 passed_gates.append("duplicate_ratio_ok")
-
-            if dataset.dataset_id in pattern.evidence.dataset_refs and len(pattern.evidence.dataset_refs) <= 1:
-                leakage_checks["no_same_dataset_only"] = False
-                failed_gates.append("requires_independent_replication_dataset")
-
-            if dataset.dataset_hash and dataset.dataset_hash in pattern.evidence.dataset_hashes:
-                leakage_checks["no_duplicate_dataset_hash"] = False
-                failed_gates.append("duplicate_dataset_hash_detected")
 
             # Chronological / temporal leakage guard across both NumPy time series and DataFrames
             if not dataset.timestamps_monotonic:
@@ -399,70 +570,7 @@ class ValidationEngine:
         else:
             passed_gates.append("contradiction_ratio_ok")
 
-        # Gate 5: Strict 5-state independent replication policy (self-declared CANNOT reach INDEPENDENCE_VERIFIED)
-        unique_datasets = set(pattern.evidence.dataset_refs)
-        unique_hashes = {h for h in pattern.evidence.dataset_hashes if h}
-        verified_ev = any(
-            e.is_independent_replication
-            and (e.shared_sample_overlap_ratio is None or e.shared_sample_overlap_ratio < 0.05)
-            and e.independence_method in self.VERIFIED_INDEPENDENCE_METHODS
-            and bool(e.source_id or e.cohort_id)
-            for e in evidences
-        )
-        asserted_ev = any(
-            e.is_independent_replication and (e.shared_sample_overlap_ratio is None or e.shared_sample_overlap_ratio < 0.05)
-            for e in evidences
-        )
-
-        has_provenance_source = bool(source_id)
-        has_provenance_cohort = bool(cohort_id or collection_period)
-        method_is_verified = independence_method in self.VERIFIED_INDEPENDENCE_METHODS
-
-        if dataset is not None:
-            unique_datasets.add(dataset.dataset_id)
-            if dataset.dataset_hash:
-                unique_hashes.add(dataset.dataset_hash)
-        elif replication is not None:
-            unique_datasets.add(replication.dataset_id)
-            if replication.dataset_hash:
-                unique_hashes.add(replication.dataset_hash)
-
-        for e in evidences:
-            unique_datasets.add(e.dataset_id)
-            if e.dataset_hash:
-                unique_hashes.add(e.dataset_hash)
-
-        if is_independent_replication is False:
-            leakage_checks["explicit_replication_declared"] = False
-            failed_gates.append("explicitly_non_independent_replication")
-            replication_status = "UNKNOWN"
-        elif not leakage_checks["no_same_dataset_only"] or not leakage_checks["no_duplicate_dataset_hash"]:
-            replication_status = "SAME_DATASET"
-        elif not leakage_checks["no_high_sample_overlap"] or overlap_status == "ESTIMATED_HIGH":
-            replication_status = "OVERLAPPING"
-        elif (is_independent_replication is True and len(unique_datasets) >= 2) or (verified_ev and len(unique_datasets) >= 2):
-            # Must satisfy full verified independence policy (method + source + cohort/period + non-high overlap)
-            if verified_ev and len(unique_datasets) >= 2:
-                replication_status = "INDEPENDENCE_VERIFIED"
-                leakage_checks["verified_independence_policy"] = True
-            elif method_is_verified and has_provenance_source and has_provenance_cohort:
-                # For tabular/continuous modalities with no prior fingerprints at all, require archive/audit attestation if overlap is UNKNOWN
-                if overlap_status == "UNKNOWN" and dataset is not None and pattern.context.modality in (Modality.TABULAR, Modality.NUMERICAL, Modality.TIME_SERIES) and independence_method not in ("verified_split_archive", "external_audit") and not pattern.evidence.row_fingerprints:
-                    replication_status = "INDEPENDENCE_REVIEW_REQUIRED"
-                else:
-                    replication_status = "INDEPENDENCE_VERIFIED"
-                    leakage_checks["verified_independence_policy"] = True
-            elif method_is_verified:
-                replication_status = "INDEPENDENCE_REVIEW_REQUIRED"
-            else:
-                replication_status = "ASSERTED_INDEPENDENT"
-        elif asserted_ev and len(unique_datasets) >= 2:
-            replication_status = "ASSERTED_INDEPENDENT"
-        else:
-            if dataset is not None and is_independent_replication is None:
-                leakage_checks["explicit_replication_declared"] = False
-            replication_status = "UNKNOWN"
-
+        # Gate 5: Replication policy evaluated cleanly via centralized evaluate_replication_policy() above
         metrics["unique_datasets"] = float(len(unique_datasets))
         metrics["unique_hashes"] = float(len(unique_hashes))
 
@@ -524,6 +632,8 @@ class ValidationEngine:
             confidence_dimensions=conf,
             overlap_status=overlap_status,
             fingerprint_method=fp_method,
+            fingerprint_key_id=fp_key_id,
+            fingerprint_key_scope=fp_key_scope,
             fingerprint_coverage=fp_coverage,
             replication_status=replication_status,
             meta_analysis=meta_analysis,
@@ -541,6 +651,7 @@ class ValidationEngine:
                 "collection_period": collection_period,
                 "independence_method": independence_method,
                 "independence_justification": independence_justification,
+                "overlap_detail": rep_pol["overlap_detail"],
             },
         )
 

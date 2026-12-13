@@ -18,6 +18,7 @@ from upi.core.models import (
     OutcomeSpec,
     PatternApplicabilityReport,
     PatternDefinition,
+    PatternExecutionContract,
     PatternFamily,
     PatternOccurrence,
     PatternPack,
@@ -30,8 +31,10 @@ from upi.core.models import (
     VerificationState,
     VisibilityTier,
 )
-from upi.detectors import DetectorRegistry, PatternDetector
+from upi.detectors import DetectorRegistry, PatternDetector, UnsupportedDetectorError
+from upi.ingestion import FingerprintKeyring, assess_dataset_overlap
 from upi.sdk.engine import PatternEngine
+from upi.transfer.engine import TransferBatchReport
 
 __all__ = [
     "ApplicabilityProfile",
@@ -46,6 +49,7 @@ __all__ = [
     "EvaluationState",
     "EvidenceBundle",
     "EvidenceClassification",
+    "FingerprintKeyring",
     "LifecycleSpec",
     "Modality",
     "OutcomeSpec",
@@ -53,6 +57,7 @@ __all__ = [
     "PatternDefinition",
     "PatternDetector",
     "PatternEngine",
+    "PatternExecutionContract",
     "PatternFamily",
     "PatternOccurrence",
     "PatternPack",
@@ -62,7 +67,10 @@ __all__ = [
     "ReplicationEvidence",
     "RepresentationBundle",
     "StructureSpec",
+    "TransferBatchReport",
+    "UnsupportedDetectorError",
     "VerificationState",
     "VisibilityTier",
     "__version__",
+    "assess_dataset_overlap",
 ]

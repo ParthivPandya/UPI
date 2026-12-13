@@ -3,7 +3,9 @@
 from upi.ingestion.engine import (
     DataQualityReport,
     DatasetBundle,
+    FingerprintKeyring,
     UniversalIngestionEngine,
+    assess_dataset_overlap,
     assess_sample_overlap,
     compute_sample_overlap_ratio,
 )
@@ -11,7 +13,9 @@ from upi.ingestion.engine import (
 __all__ = [
     "DataQualityReport",
     "DatasetBundle",
+    "FingerprintKeyring",
     "UniversalIngestionEngine",
+    "assess_dataset_overlap",
     "assess_sample_overlap",
     "compute_sample_overlap_ratio",
 ]

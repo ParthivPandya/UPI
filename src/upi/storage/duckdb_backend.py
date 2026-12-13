@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -34,23 +35,30 @@ class DuckDBAnalyticalStorageBackend(StorageBackend):
             raise ImportError("DuckDBAnalyticalStorageBackend requires `pip install duckdb`.") from exc
         self._meta = SQLiteStorageBackend(sqlite_path)
         self._duck = duckdb.connect(str(duckdb_path))
+        self._lock = threading.RLock()
         self.initialize()
 
     def initialize(self) -> None:
         self._meta.initialize()
-        self._duck.execute(
-            """
-            CREATE TABLE IF NOT EXISTS upi_occurrences_fast (
-                occurrence_id VARCHAR PRIMARY KEY,
-                pattern_id VARCHAR,
-                pattern_version VARCHAR,
-                dataset_id VARCHAR,
-                observed_at VARCHAR,
-                match_score DOUBLE,
-                payload_json VARCHAR
-            );
-            """
-        )
+        with self._lock:
+            self._duck.execute(
+                """
+                CREATE TABLE IF NOT EXISTS upi_occurrences_fast (
+                    occurrence_id VARCHAR PRIMARY KEY,
+                    pattern_id VARCHAR,
+                    pattern_version VARCHAR,
+                    dataset_id VARCHAR,
+                    observed_at VARCHAR,
+                    match_score DOUBLE,
+                    payload_json VARCHAR
+                );
+                """
+            )
+
+    def close(self) -> None:
+        with self._lock:
+            self._duck.close()
+        self._meta.close()
 
     def save_pattern(self, pattern: PatternDefinition, operation: str = "create", rationale: str = "") -> None:
         self._meta.save_pattern(pattern, operation=operation, rationale=rationale)
@@ -70,42 +78,45 @@ class DuckDBAnalyticalStorageBackend(StorageBackend):
     def add_occurrences(self, occurrences: list[PatternOccurrence]) -> int:
         if not occurrences:
             return 0
-        self._duck.executemany(
-            "INSERT OR REPLACE INTO upi_occurrences_fast VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [
-                (
-                    o.occurrence_id,
-                    o.pattern_id,
-                    o.pattern_version,
-                    o.dataset_id,
-                    o.observed_at.isoformat(),
-                    o.match_score,
-                    o.model_dump_json(),
-                )
-                for o in occurrences
-            ],
-        )
+        with self._lock:
+            self._duck.executemany(
+                "INSERT OR REPLACE INTO upi_occurrences_fast VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (
+                        o.occurrence_id,
+                        o.pattern_id,
+                        o.pattern_version,
+                        o.dataset_id,
+                        o.observed_at.isoformat(),
+                        o.match_score,
+                        o.model_dump_json(),
+                    )
+                    for o in occurrences
+                ],
+            )
         return len(occurrences)
 
     def list_occurrences(
         self, pattern_id: str, *, dataset_id: str | None = None, limit: int = 100, offset: int = 0
     ) -> list[PatternOccurrence]:
-        if dataset_id:
-            rows = self._duck.execute(
-                "SELECT payload_json FROM upi_occurrences_fast WHERE pattern_id = ? AND dataset_id = ? LIMIT ? OFFSET ?",
-                [pattern_id, dataset_id, limit, offset],
-            ).fetchall()
-        else:
-            rows = self._duck.execute(
-                "SELECT payload_json FROM upi_occurrences_fast WHERE pattern_id = ? LIMIT ? OFFSET ?",
-                [pattern_id, limit, offset],
-            ).fetchall()
+        with self._lock:
+            if dataset_id:
+                rows = self._duck.execute(
+                    "SELECT payload_json FROM upi_occurrences_fast WHERE pattern_id = ? AND dataset_id = ? LIMIT ? OFFSET ?",
+                    [pattern_id, dataset_id, limit, offset],
+                ).fetchall()
+            else:
+                rows = self._duck.execute(
+                    "SELECT payload_json FROM upi_occurrences_fast WHERE pattern_id = ? LIMIT ? OFFSET ?",
+                    [pattern_id, limit, offset],
+                ).fetchall()
         return [PatternOccurrence.model_validate_json(r[0]) for r in rows]
 
     def count_occurrences(self, pattern_id: str) -> int:
-        row = self._duck.execute(
-            "SELECT COUNT(*) FROM upi_occurrences_fast WHERE pattern_id = ?", [pattern_id]
-        ).fetchone()
+        with self._lock:
+            row = self._duck.execute(
+                "SELECT COUNT(*) FROM upi_occurrences_fast WHERE pattern_id = ?", [pattern_id]
+            ).fetchone()
         return int(row[0]) if row else 0
 
     def add_evidence(self, evidence: EvidenceBundle) -> None:

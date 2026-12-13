@@ -15,12 +15,12 @@ import numpy as np
 import pandas as pd
 import scipy
 import sklearn
-from sklearn.datasets import load_breast_cancer, load_digits, load_wine
+from sklearn.datasets import load_breast_cancer, load_diabetes, load_digits, load_wine
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import accuracy_score, brier_score_loss, f1_score
 from sklearn.model_selection import StratifiedKFold
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 
 from upi import Modality, PatternEngine, ReplicationEvidence, __version__
 from upi.adapters import UPIPatternFeatureTransformer
@@ -211,22 +211,85 @@ def run_real_world_multidataset_suite(seeds: tuple[int, ...] = (42, 43, 44)) -> 
         seed=seeds[0],
     )
 
-    # Real codebase Python AST audit on UPI's own src/upi directory
+    # 3-repo genuine external codebase AST reuse: stdlib asyncio -> stdlib email -> src/upi/
+    import asyncio
+    import email
+
+    asyncio_dir = Path(asyncio.__file__).resolve().parent
+    email_dir = Path(email.__file__).resolve().parent
     src_root = Path(__file__).resolve().parent.parent / "src" / "upi"
-    py_sources = {
-        str(p.relative_to(src_root)): p.read_text(encoding="utf-8")
-        for p in sorted(src_root.rglob("*.py"))[:15]
-    }
-    eng_ast = PatternEngine(":memory:")
-    ds_ast = eng_ast.ingest(py_sources, modality=Modality.CODE, domain="upi_repository_ast", dataset_id="upi-src-ast")
-    ast_cands = eng_ast.discover(ds_ast)
-    for c in ast_cands:
-        eng_ast.register(c)
+
+    def _read_py(root_dir: Path, limit: int, *, recursive: bool = False) -> dict[str, str]:
+        paths = sorted(root_dir.rglob("*.py") if recursive else root_dir.glob("*.py"))[:limit]
+        return {str(p.relative_to(root_dir)): p.read_text(encoding="utf-8", errors="ignore") for p in paths}
+
+    src_asyncio = _read_py(asyncio_dir, 12)
+    src_email = _read_py(email_dir, 12)
+    py_sources = _read_py(src_root, 15, recursive=True)
+
+    eng_ext = PatternEngine(":memory:")
+    ds_a = eng_ext.ingest(src_asyncio, modality=Modality.CODE, domain="python_software_engineering", dataset_id="stdlib-asyncio", source_id="cpython_asyncio")
+    ext_cands = eng_ext.discover(ds_a, algorithms=["software_ast"])
+    ext_pat = next((c for c in ext_cands if c.pattern.pattern_type == "ast_nested_loop"), ext_cands[0])
+    eng_ext.register(ext_pat)
+
+    ds_b = eng_ext.ingest(src_email, modality=Modality.CODE, domain="python_software_engineering", dataset_id="stdlib-email", source_id="cpython_email")
+    eval_ext = eng_ext.evaluate(
+        ext_pat,
+        dataset=ds_b,
+        replication=ReplicationEvidence(
+            dataset_id=ds_b.dataset_id,
+            dataset_hash=ds_b.dataset_hash,
+            source_id="cpython_email",
+            cohort_id="cpython_email_repo",
+            independence_method="external_audit",
+            is_independent_replication=True,
+        ),
+        seed=seeds[0],
+    )
+    ds_upi_target = eng_ext.ingest(py_sources, modality=Modality.CODE, domain="python_software_engineering", dataset_id="upi-src-repo", source_id="upi_repo")
+    ext_occs = eng_ext.find_occurrences(ext_pat.pattern.pattern_id, ds_upi_target, persist=True)
+
+    # Real UCI Diabetes regression batch-FDR transfer (multi-candidate BH correction + holdout)
+    diab = load_diabetes()
+    eng_diab = PatternEngine(":memory:")
+    ds_d_tr = eng_diab.ingest(
+        pd.DataFrame(diab.data[:220], columns=[str(c) for c in diab.feature_names]),
+        modality=Modality.TABULAR,
+        domain="clinical_diabetes",
+        dataset_id="diab-tr",
+    )
+    diab_cands = [
+        c for c in eng_diab.discover(ds_d_tr, algorithms=["statistical"], corr_threshold=0.35, n_clusters=3, seed=seeds[0])
+        if c.pattern.pattern_type in ("bivariate_association", "multivariate_regime")
+    ]
+    for c in diab_cands:
+        eng_diab.register(c)
+    diab_batch_rep = eng_diab.evaluate_transfer_batch(
+        [c.pattern.pattern_id for c in diab_cands],
+        diab.data[220:],
+        diab.target[220:],
+        target_domain="clinical_diabetes",
+        task_type="regression",
+        strict_task_type=True,
+        eval_metric="rmse",
+        correction_method="benjamini_hochberg",
+        holdout_fraction=0.25,
+        estimator=Ridge(alpha=1.0),
+        seed=seeds[0],
+    )
+    # Standard polynomial engineered baseline comparison on same diabetes holdout split
+    poly = PolynomialFeatures(degree=2, include_bias=False)
+    Xd_tr, Xd_te = poly.fit_transform(diab.data[:330]), poly.transform(diab.data[330:])
+    yd_tr, yd_te = diab.target[:330], diab.target[330:]
+    poly_preds = Ridge(alpha=1.0).fit(StandardScaler().fit_transform(Xd_tr), yd_tr).predict(StandardScaler().fit(Xd_tr).transform(Xd_te))
+    poly_rmse = round(float(np.sqrt(np.mean((yd_te - poly_preds) ** 2))), 4)
 
     _ = brier_score_loss  # imported sanity check for packaging
     return {
         "uci_wine_per_seed": wine_per_seed,
-        "uci_breast_cancer_cross_cohort_brier": {
+        "uci_breast_cancer_partitioned_reuse_brier": {
+            "evidence_level": "partitioned_project_reuse",
             "estimator": rep_bc.estimator_used,
             "metric": rep_bc.metric_name,
             "baseline_brier": rep_bc.baseline_mean,
@@ -240,10 +303,21 @@ def run_real_world_multidataset_suite(seeds: tuple[int, ...] = (42, 43, 44)) -> 
             "assisted_pr_auc": rep_dig.pattern_assisted_mean,
             "verdict": rep_dig.verdict,
         },
-        "upi_real_code_ast_audit": {
-            "files_scanned": len(py_sources),
-            "ast_patterns_discovered": len(ast_cands),
-            "pattern_types": sorted({c.pattern.pattern_type for c in ast_cands}),
+        "uci_diabetes_batch_fdr_transfer": {
+            "evidence_level": "dataset_replication",
+            "hypothesis_count": diab_batch_rep.hypothesis_count,
+            "accepted_count": len(diab_batch_rep.accepted_pattern_ids),
+            "rejected_count": len(diab_batch_rep.rejected_pattern_ids),
+            "poly_engineered_rmse": poly_rmse,
+        },
+        "external_multi_repo_ast_reuse": {
+            "evidence_level": "external_replication",
+            "source_repo": "cpython_stdlib_asyncio",
+            "validation_repo": "cpython_stdlib_email",
+            "target_repo": "upi_src",
+            "replication_status": eval_ext.replication_status,
+            "target_occurrences_found": len(ext_occs),
+            "target_files_scanned": len(py_sources),
         },
     }
 

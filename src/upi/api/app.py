@@ -107,6 +107,7 @@ def create_app(
     allow_unauthenticated_local: bool = False,
     require_signed_packs: bool = True,
     trusted_key_pems: list[bytes | str] | None = None,
+    trusted_publishers: dict[str, bytes | str] | None = None,
     rate_limit_per_min: int = 120,
     max_request_bytes: int = 2_000_000,
     max_rate_limit_keys: int = 10_000,
@@ -119,6 +120,9 @@ def create_app(
     for pem in trusted_key_pems or []:
         pem_bytes = pem.encode("utf-8") if isinstance(pem, str) else pem
         eng.packs.trusted_keys.register_key(pem_bytes)
+    for pub_id, pem in (trusted_publishers or {}).items():
+        pem_bytes = pem.encode("utf-8") if isinstance(pem, str) else pem
+        eng.packs.trusted_keys.register_publisher(pub_id, pem_bytes)
 
     key_roles = api_keys or {}
     req_timestamps: OrderedDict[str, list[float]] = OrderedDict()
