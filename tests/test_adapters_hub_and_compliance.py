@@ -23,21 +23,19 @@ from veripattern.privacy import export_compliance_evidence_bundle
 from veripattern.sdk import PatternEngine
 
 
-def test_live_xgboost_lightgbm_and_pytorch_adapters_inside_cv_folds():
+def test_live_xgboost_adapter_inside_cv_folds():
+    pytest.importorskip("xgboost")
     rng = np.random.default_rng(17)
     X = rng.normal(0.0, 1.0, size=(80, 4))
     y_clf = (X[:, 0] + X[:, 1] > 0.0).astype(int)
-    y_reg = 2.0 * X[:, 0] - 1.5 * X[:, 1] + rng.normal(0.0, 0.2, 80)
-
     df_clf = pd.DataFrame(X, columns=["a", "b", "c", "d"])
-    df_clf["label"] = y_clf
 
     eng = PatternEngine(":memory:")
-    ds = eng.ingest(df_clf.drop(columns=["label"]), modality=Modality.TABULAR, domain="ml_adapters")
+    ds = eng.ingest(df_clf, modality=Modality.TABULAR, domain="ml_adapters")
     cands = eng.discover(ds, algorithms=["statistical"])
     pats = [c.pattern for c in cands] or [
         PatternDefinition(
-            pattern_id="P-ADAPT-1",
+            pattern_id="P-ADAPT-XGB",
             name="Adapter Stat Pattern",
             pattern_family=PatternFamily.STATISTICAL,
             pattern_type="bivariate_association",
@@ -47,7 +45,6 @@ def test_live_xgboost_lightgbm_and_pytorch_adapters_inside_cv_folds():
     for p in pats:
         eng.register(p)
 
-    # 1. XGBoost live inside TransferabilityEngine & Pipeline
     assert XGBoostPatternAdapter.is_available() is True
     pipe_xgb = XGBoostPatternAdapter.build_pipeline(pats, is_clf=True, random_state=17).fit(X, y_clf)
     assert pipe_xgb.score(X, y_clf) >= 0.7
@@ -62,9 +59,27 @@ def test_live_xgboost_lightgbm_and_pytorch_adapters_inside_cv_folds():
     )
     assert "XGBClassifier" in rep_xgb.estimator_used
 
-    # 2. LightGBM live inside analyze() & TransferabilityEngine
+
+def test_live_lightgbm_adapter_inside_cv_folds():
+    pytest.importorskip("lightgbm")
+    rng = np.random.default_rng(17)
+    X = rng.normal(0.0, 1.0, size=(80, 4))
+    y_clf = (X[:, 0] + X[:, 1] > 0.0).astype(int)
+    df_clf = pd.DataFrame(X, columns=["a", "b", "c", "d"])
+    df_clf["label"] = y_clf
+
+    eng = PatternEngine(":memory:")
+    pat = PatternDefinition(
+        pattern_id="P-ADAPT-LGB",
+        name="Adapter LightGBM Pattern",
+        pattern_family=PatternFamily.STATISTICAL,
+        pattern_type="bivariate_association",
+        context=ContextSpec(domain="ml_adapters", modality=Modality.TABULAR),
+    )
+    eng.register(pat)
+
     assert LightGBMPatternAdapter.is_available() is True
-    pipe_lgb = LightGBMPatternAdapter.build_pipeline(pats, is_clf=True, random_state=17).fit(X, y_clf)
+    pipe_lgb = LightGBMPatternAdapter.build_pipeline([pat], is_clf=True, random_state=17).fit(X, y_clf)
     assert pipe_lgb.score(X, y_clf) >= 0.7
     rep_analyze = veripattern.analyze(
         df_clf,
@@ -76,10 +91,27 @@ def test_live_xgboost_lightgbm_and_pytorch_adapters_inside_cv_folds():
     )
     assert rep_analyze.leakage_report.passed is True
 
-    # 3. Live PyTorch Tabular MLP (Classifier + Regressor + ROC-AUC support)
+
+def test_live_pytorch_adapter_inside_cv_folds():
+    pytest.importorskip("torch")
+    rng = np.random.default_rng(17)
+    X = rng.normal(0.0, 1.0, size=(80, 4))
+    y_clf = (X[:, 0] + X[:, 1] > 0.0).astype(int)
+    y_reg = 2.0 * X[:, 0] - 1.5 * X[:, 1] + rng.normal(0.0, 0.2, 80)
+
+    eng = PatternEngine(":memory:")
+    pat = PatternDefinition(
+        pattern_id="P-ADAPT-PT",
+        name="Adapter PyTorch Pattern",
+        pattern_family=PatternFamily.STATISTICAL,
+        pattern_type="bivariate_association",
+        context=ContextSpec(domain="ml_adapters", modality=Modality.TABULAR),
+    )
+    eng.register(pat)
+
     pt_clf = PyTorchTabularClassifier(epochs=20, random_state=17)
     rep_pt = eng.evaluate_transfer(
-        pats[0].pattern_id,
+        pat.pattern_id,
         X,
         y_clf,
         task_type="classification",
@@ -92,7 +124,7 @@ def test_live_xgboost_lightgbm_and_pytorch_adapters_inside_cv_folds():
 
     pt_reg = PyTorchTabularRegressor(epochs=20, random_state=17)
     rep_pt_reg = eng.evaluate_transfer(
-        pats[0].pattern_id,
+        pat.pattern_id,
         X,
         y_reg,
         task_type="regression",
