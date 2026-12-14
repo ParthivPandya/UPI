@@ -1,4 +1,4 @@
-"""Mandatory 17-point Fourth-Audit acceptance suite covering every P0/P1 guarantee in upi-engine v0.5.0."""
+"""Mandatory 17-point Fourth-Audit acceptance suite covering every P0/P1 guarantee in veripattern v0.5.0."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from upi import (
+from veripattern import (
     FingerprintKeyring,
     Modality,
     PatternDefinition,
@@ -27,12 +27,12 @@ from upi import (
     __version__,
     assess_dataset_overlap,
 )
-from upi.adapters import UPIPatternFeatureTransformer, UPITabularPreprocessor
-from upi.core.models import ContextSpec, VisibilityTier
-from upi.detectors import SemanticPatternDetector, TemporalPatternDetector
-from upi.dna.engine import PatternDNAEngine
-from upi.ingestion import assess_sample_overlap
-from upi.packs.manager import TrustedKeyStore, generate_ed25519_keypair
+from veripattern.adapters import UPIPatternFeatureTransformer, UPITabularPreprocessor
+from veripattern.core.models import ContextSpec, VisibilityTier
+from veripattern.detectors import SemanticPatternDetector, TemporalPatternDetector
+from veripattern.dna.engine import PatternDNAEngine
+from veripattern.ingestion import assess_sample_overlap
+from veripattern.packs.manager import TrustedKeyStore, generate_ed25519_keypair
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -162,25 +162,25 @@ def test_05_06_replication_trust_and_strict_publisher_binding():
     assert rec_self.replication_status == "ASSERTED_INDEPENDENT"
     assert assoc.pattern.lifecycle.verification_state == VerificationState.PRELIMINARY
 
-    # Publisher spoofing: attacker generates own keypair but declares expected publisher_id="UPI-Team"
+    # Publisher spoofing: attacker generates own keypair but declares expected publisher_id="VP-Team"
     _legit_priv, legit_pub = generate_ed25519_keypair()
     evil_priv, evil_pub = generate_ed25519_keypair()
 
     store = TrustedKeyStore()
-    store.register_publisher("UPI-Team", legit_pub)
+    store.register_publisher("VP-Team", legit_pub)
 
     forged_pack = eng.packs.create_pack(
         "forged.pack",
         "Spoofed Publisher Pack",
         [assoc.pattern],
-        publisher_id="UPI-Team",  # Attacker self-declares UPI-Team!
+        publisher_id="VP-Team",  # Attacker self-declares UPI-Team!
         ed25519_private_pem=evil_priv,
     )
     ok, msg = eng.packs.verify_pack(
         forged_pack,
         ed25519_public_pem=evil_pub,
         trusted_keys=store,
-        expected_publisher_id="UPI-Team",
+        expected_publisher_id="VP-Team",
     )
     assert ok is False
     assert "binding mismatch" in msg.lower() or "expected publisher" in msg.lower()

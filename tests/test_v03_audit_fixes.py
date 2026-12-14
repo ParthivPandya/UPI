@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 from fastapi.testclient import TestClient
 
-from upi.api.app import create_app
-from upi.core.models import (
+from veripattern.api.app import create_app
+from veripattern.core.models import (
     ContextSpec,
     EvaluationRequest,
     EvidenceBundle,
@@ -22,10 +22,10 @@ from upi.core.models import (
     VerificationState,
     VisibilityTier,
 )
-from upi.dna.engine import PatternDNAEngine
-from upi.packs.manager import generate_ed25519_keypair
-from upi.sdk.engine import PatternEngine
-from upi.transfer.engine import TransferabilityEngine
+from veripattern.dna.engine import PatternDNAEngine
+from veripattern.packs.manager import generate_ed25519_keypair
+from veripattern.sdk.engine import PatternEngine
+from veripattern.transfer.engine import TransferabilityEngine
 
 
 def test_row_overlap_detected_even_when_dataset_hashes_differ():

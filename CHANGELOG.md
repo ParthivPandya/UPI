@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0] - 2026-12-14
+### Rebrand to VeriPattern, Core Correctness Fixes, Leakage Auditor & 4-Tier Provenance
+- **Complete Rebrand (`UPI` / `upi-engine` -> `VeriPattern` / `veripattern`):** Selected `VeriPattern` after registry/trademark screening (`docs/BRAND_NAME_DECISION.md`); migrated core package to `src/veripattern/`, CLI `veripattern`, TypeScript SDK `@veripattern/sdk`, `.vpack.json` packs, hardened non-root `Dockerfile`, and `conda/meta.yaml`, while preserving a tested deprecation-warning `src/upi/__init__.py` compatibility shim (`docs/MIGRATION_GUIDE.md`).
+- **Fixed Inside-Fold Preprocessor Mismatch (`src/veripattern/transfer/engine.py`):** Replaced naive `np.nan_to_num(nan=0.0)` on detector inputs with fold-fitted `SimpleImputer(strategy="median")` parity matching estimator features (`preprocessor_consistent=True`).
+- **Chronological Integrity & Split Modes (`src/veripattern/transfer/engine.py`):** Enforces monotonic `timestamps` validation, isolates identical boundary timestamps across train/test splits, adds `require_timestamps` guard and `sliding_walk_forward` CV.
+- **10-Check Leakage Auditor (`src/veripattern/leakage/auditor.py`):** Evaluates target proxy leakage, future leakage, train/test overlap, group overlap, duplicate inflation, global pre-split scaling, pre-split feature selection, cross-split oversampling clones, overlapping sliding windows, and horizon contamination (`audit_leakage`).
+- **Four-Tier Replication Attestation (`src/veripattern/validation/engine.py`):** Adds `ReplicationTrustTier` (`CALLER_ASSERTED`, `ISSUER_IDENTIFIED`, `CRYPTOGRAPHICALLY_ATTESTED`, `INDEPENDENTLY_AUDITED`) with Ed25519 dataset manifest signing/verification (`sign_replication_manifest`) and enriched lifecycle states (`VerificationState`).
+
 ## [0.5.0] - 2026-12-13
 ### Fourth Audit Resolution: Target Isolation, Key-Scoped HMACs, Publisher Trust & Execution Contracts
 - **Feature / Target Separation Contract (`src/upi/ingestion/engine.py`):** Passes `target_column`, `exclude_columns`, and `forecast_horizon` through EVERY normalization path including `_normalize_timeseries()` so numeric targets and post-event columns never enter time-series or tabular feature matrices; adds `evaluation_mode=True` (default `missing_strategy="preserve"`) plus `UPITabularPreprocessor` (`SimpleImputer(add_indicator=True)` + `StandardScaler`) for fold-isolated tabular modeling.

@@ -11,8 +11,8 @@ import httpx
 import numpy as np
 import pandas as pd
 
-from upi.benchmarks import run_all_benchmarks
-from upi.core.models import (
+from veripattern.benchmarks import run_all_benchmarks
+from veripattern.core.models import (
     ApplicabilityProfile,
     ContextSpec,
     Modality,
@@ -21,11 +21,11 @@ from upi.core.models import (
     PatternPack,
     StructureSpec,
 )
-from upi.matching.engine import MatchResult
-from upi.packs.manager import RemoteRegistryClient
-from upi.sdk import PatternEngine
-from upi.storage.duckdb_backend import DuckDBAnalyticalStorageBackend
-from upi.storage.postgres_backend import PostgreSQLStorageBackend
+from veripattern.matching.engine import MatchResult
+from veripattern.packs.manager import RemoteRegistryClient
+from veripattern.sdk import PatternEngine
+from veripattern.storage.duckdb_backend import DuckDBAnalyticalStorageBackend
+from veripattern.storage.postgres_backend import PostgreSQLStorageBackend
 
 
 def test_real_validation_gates_and_temporal_leakage_and_recalibration():

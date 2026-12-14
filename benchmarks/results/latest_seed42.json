@@ -1,0 +1,336 @@
+{
+  "environment": {
+    "veripattern_version": "0.6.0",
+    "python_version": "3.14.3",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "numpy": "2.4.4",
+    "pandas": "3.0.5",
+    "scipy": "1.17.1",
+    "scikit_learn": "1.8.0"
+  },
+  "manifest": {
+    "manifest_version": "3.1.0",
+    "veripattern_version": "0.6.0",
+    "legacy_name": "upi-engine",
+    "evidence_taxonomy": {
+      "project_reuse": "Different applications consume the same pattern over partitioned subsets of one source archive",
+      "dataset_replication": "Multiple stratified splits/folds on distinct public datasets with BH FDR control",
+      "external_replication": "Independently authored codebases / unrelated public collections validating the pattern",
+      "synthetic_ablation": "Controlled synthetic simulations isolating walk-forward & null-FDR behavior"
+    },
+    "datasets": [
+      {
+        "id": "uci_wine",
+        "evidence_level": "dataset_replication",
+        "origin": "real_public_bundled_sklearn",
+        "loader": "sklearn.datasets.load_wine",
+        "source_url": "https://archive.ics.uci.edu/dataset/109/wine",
+        "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
+        "split_protocol": "Stratified 5-fold CV (fold-isolated discovery, zero test-fold leakage) per seed [42, 43, 44]"
+      },
+      {
+        "id": "uci_breast_cancer_partitioned",
+        "evidence_level": "project_reuse",
+        "origin": "real_public_bundled_sklearn",
+        "loader": "sklearn.datasets.load_breast_cancer",
+        "source_url": "https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic",
+        "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
+        "split_protocol": "UCI_Breast_Cancer_Project_A_Subset (even rows) -> UCI_Breast_Cancer_Project_B_Subset (odd rows) explicitly labeled as partitioned project reuse"
+      },
+      {
+        "id": "uci_diabetes_batch_fdr",
+        "evidence_level": "dataset_replication",
+        "origin": "real_public_bundled_sklearn",
+        "loader": "sklearn.datasets.load_diabetes",
+        "source_url": "https://archive.ics.uci.edu/dataset/34/diabetes",
+        "license": "BSD-3-Clause (scikit-learn bundled public dataset)",
+        "split_protocol": "Discover candidate clinical feature patterns on training subset (n=221); evaluate full family via BH-corrected evaluate_transfer_batch with independent holdout"
+      },
+      {
+        "id": "uci_digits",
+        "evidence_level": "dataset_replication",
+        "origin": "real_public_bundled_sklearn",
+        "loader": "sklearn.datasets.load_digits",
+        "source_url": "https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits",
+        "license": "CC-BY-4.0 (UCI ML Repository / scikit-learn BSD-3 wrapper)",
+        "split_protocol": "Multiclass macro-PR-AUC and multiclass Brier transfer evaluation"
+      },
+      {
+        "id": "external_multi_repo_ast_reuse",
+        "evidence_level": "external_replication",
+        "origin": "three_independent_real_codebases",
+        "source_path": "cpython asyncio -> cpython email -> src/upi/",
+        "license": "PSF-2.0 & Apache-2.0",
+        "split_protocol": "Genuine external source replication: AST structural patterns discovered in stdlib asyncio, replicated on stdlib email, scanned and evaluated on src/upi/"
+      },
+      {
+        "id": "industrial_vibration_plant_abc",
+        "evidence_level": "synthetic_ablation",
+        "origin": "synthetic_deterministic",
+        "generator": "upi.benchmarks.suite._benchmark_industrial_timeseries",
+        "license": "Apache-2.0",
+        "split_protocol": "Synthetic Plant A discovery -> Plant B replication -> Plant C walk-forward transfer (140 windows)"
+      },
+      {
+        "id": "null_noise_fdr_24cols",
+        "evidence_level": "synthetic_ablation",
+        "origin": "synthetic_deterministic",
+        "generator": "upi.benchmarks.suite._benchmark_quality_memory_and_drift",
+        "license": "Apache-2.0",
+        "split_protocol": "2 true linear pairs + 20 Gaussian noise cols (552 Pearson+Spearman tests), BH FDR at alpha=0.05"
+      }
+    ],
+    "ablations": [
+      "baseline_linear_from_scratch",
+      "engineered_features_baseline",
+      "vector_cosine_retrieval",
+      "unvalidated_per_sample_noise_augmentation",
+      "upi_validated_pattern_transfer"
+    ]
+  },
+  "benchmarks": {
+    "upi_version": "0.6.0",
+    "seed": 42,
+    "domains": [
+      {
+        "domain": "industrial_time_series",
+        "discovered_count": 4,
+        "motif_found": true,
+        "verification_state": "verified",
+        "eval_effect_size": 0.386,
+        "eval_adjusted_p_value": 0.049505,
+        "transfer": {
+          "source_pattern_id": "VP-NOVEL-F515AA3ACD89",
+          "target_domain": "industrial_pump_plant_c",
+          "task_type": "classification",
+          "metric_name": "accuracy",
+          "metric_direction": "higher_is_better",
+          "averaging_strategy": "micro",
+          "cv_strategy": "walk_forward",
+          "fold_isolation_enforced": true,
+          "timestamps_verified": false,
+          "preprocessor_consistent": true,
+          "detector_used": "veripattern.detector.temporal.v1",
+          "estimator_used": "LogisticRegression",
+          "baseline_mean": 0.6957,
+          "baseline_std": 0.1199,
+          "pattern_assisted_mean": 0.9739,
+          "pattern_assisted_std": 0.0522,
+          "performance_delta": 0.2783,
+          "normalized_delta": 0.2783,
+          "target_scale": 1.0,
+          "delta_ci_lower": 0.0572,
+          "delta_ci_upper": 0.4993,
+          "p_value": 0.025021,
+          "significance_test": "nadeau_bengio_corrected_t",
+          "pattern_feature_importance": 0.4696,
+          "extra_metrics": {
+            "baseline_balanced_accuracy": 0.6955,
+            "assisted_balanced_accuracy": 0.975,
+            "baseline_pr_auc": 0.8501,
+            "assisted_pr_auc": 0.9942,
+            "baseline_brier": 0.1917,
+            "assisted_brier": 0.0301
+          },
+          "verdict": "positive_transfer",
+          "negative_transfer_detected": false,
+          "explanation": "Positive transfer established via 'LogisticRegression' + 'veripattern.detector.temporal.v1': accuracy improved by +0.2783 (0.6957 -> 0.9739, 95% CI [+0.0572, +0.4993], p=0.0250).",
+          "limitations": [
+            "Chronological order assumed from row indices (supply `timestamps=...` for strict timestamp integrity)."
+          ],
+          "reproducibility_seed": 42
+        },
+        "elapsed_ms": 1739.63
+      },
+      {
+        "domain": "software_and_event_sequences",
+        "sequential_discovered": 15,
+        "ast_discovered": 2,
+        "top_sequence_verified": "verified",
+        "eval_support": 0.6667,
+        "elapsed_ms": 90.3
+      },
+      {
+        "domain": "structured_tabular_and_graph",
+        "tabular_discovered": 5,
+        "graph_discovered": 2,
+        "association_state": "verified",
+        "association_adjusted_p_value": 0.02985,
+        "search_matches": 5,
+        "search_latency_ms": 11.995,
+        "elapsed_ms": 3204.37
+      }
+    ],
+    "public_comparison": {
+      "domain": "public_uci_comparison_leakage_free",
+      "dataset": "uci_wine_and_breast_cancer",
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "baseline_scratch_acc": 0.9851,
+      "baseline_scratch_std": 0.0139,
+      "pca_engineered_acc": 0.9833,
+      "vector_cosine_acc": 0.9851,
+      "upi_pattern_assisted_acc": 0.9814,
+      "upi_pattern_assisted_std": 0.0166,
+      "cross_domain_transfer_verdict": "inconclusive",
+      "cross_domain_delta": -0.007
+    },
+    "quality_and_lifecycle": {
+      "domain": "quality_efficiency_and_lifecycle",
+      "hypotheses_tested": 552,
+      "discovery_precision": 1.0,
+      "discovery_recall": 1.0,
+      "discovery_f1": 1.0,
+      "false_discovery_rate": 0.0,
+      "few_shot_baseline_acc": 0.9259,
+      "few_shot_upi_supervised_acc": 0.9259,
+      "few_shot_upi_semisupervised_acc": 0.9259,
+      "drift_detection_delay_samples": 0,
+      "peak_memory_kb": 1557.19
+    },
+    "scale": {
+      "domain": "scale_and_occurrences",
+      "inserted_occurrences": 25000,
+      "total_counted": 25000,
+      "concurrent_pages_fetched": 4,
+      "batch_insert_ms": 1283.3,
+      "concurrent_query_latency_ms": 25.691
+    }
+  },
+  "real_world_multidataset": {
+    "uci_wine_per_seed": [
+      {
+        "seed": 42,
+        "lr_baseline_acc": 0.9833,
+        "lr_upi_acc": 0.9833,
+        "lr_baseline_f1": 0.9829,
+        "lr_upi_f1": 0.9834,
+        "rf_baseline_acc": 0.9717,
+        "rf_upi_acc": 0.9773,
+        "elapsed_ms": 6462.76
+      },
+      {
+        "seed": 43,
+        "lr_baseline_acc": 0.9944,
+        "lr_upi_acc": 0.9833,
+        "lr_baseline_f1": 0.9944,
+        "lr_upi_f1": 0.9837,
+        "rf_baseline_acc": 0.9662,
+        "rf_upi_acc": 0.961,
+        "elapsed_ms": 5264.27
+      },
+      {
+        "seed": 44,
+        "lr_baseline_acc": 0.9776,
+        "lr_upi_acc": 0.9776,
+        "lr_baseline_f1": 0.9774,
+        "lr_upi_f1": 0.9774,
+        "rf_baseline_acc": 0.9776,
+        "rf_upi_acc": 0.9665,
+        "elapsed_ms": 7455.34
+      }
+    ],
+    "uci_breast_cancer_partitioned_reuse_brier": {
+      "evidence_level": "partitioned_project_reuse",
+      "estimator": "RandomForestClassifier",
+      "metric": "brier",
+      "baseline_brier": 0.0417,
+      "assisted_brier": 0.0409,
+      "verdict": "neutral"
+    },
+    "uci_digits_multiclass_pr_auc": {
+      "estimator": "RandomForestClassifier",
+      "metric": "pr_auc",
+      "baseline_pr_auc": 0.9993,
+      "assisted_pr_auc": 0.9997,
+      "verdict": "neutral"
+    },
+    "uci_diabetes_batch_fdr_transfer": {
+      "evidence_level": "dataset_replication",
+      "hypothesis_count": 23,
+      "accepted_count": 0,
+      "rejected_count": 23,
+      "poly_engineered_rmse": 57.8634
+    },
+    "external_multi_repo_ast_reuse": {
+      "evidence_level": "external_replication",
+      "source_repo": "cpython_stdlib_asyncio",
+      "validation_repo": "cpython_stdlib_email",
+      "target_repo": "veripattern_src",
+      "replication_status": "INDEPENDENCE_VERIFIED",
+      "target_occurrences_found": 2,
+      "target_files_scanned": 15
+    }
+  },
+  "competitive_baselines": {
+    "wine_models": {
+      "logistic_regression": {
+        "mean_accuracy": 0.9833,
+        "mean_macro_f1": 0.9829,
+        "elapsed_ms": 143.02,
+        "peak_memory_kb": 90.48
+      },
+      "random_forest": {
+        "mean_accuracy": 0.9775,
+        "mean_macro_f1": 0.9784,
+        "elapsed_ms": 3115.45,
+        "peak_memory_kb": 182.27
+      },
+      "pytorch_mlp": {
+        "mean_accuracy": 0.9721,
+        "mean_macro_f1": 0.9726,
+        "elapsed_ms": 38041.77,
+        "peak_memory_kb": 143272.32
+      },
+      "xgboost": {
+        "mean_accuracy": 0.9549,
+        "mean_macro_f1": 0.9568,
+        "elapsed_ms": 2270.43,
+        "peak_memory_kb": 155.81
+      },
+      "lightgbm": {
+        "mean_accuracy": 0.9606,
+        "mean_macro_f1": 0.9622,
+        "elapsed_ms": 734.54,
+        "peak_memory_kb": 1422.45
+      },
+      "veripattern_logreg_assisted": {
+        "mean_accuracy": 0.9833,
+        "mean_macro_f1": 0.9834,
+        "elapsed_ms": 16483.08,
+        "peak_memory_kb": 1126.59
+      }
+    },
+    "leakage_traps": {
+      "target_proxy_caught": true,
+      "future_col_caught": true,
+      "row_overlap_caught": true,
+      "group_overlap_caught": true,
+      "prefit_scaler_caught": true,
+      "clean_dataset_passes": true
+    }
+  },
+  "ablations": {
+    "source_dataset_hash": "da44c4582a2af4231b933dc52f1f279e5e843cd3ddc6bd93a7bf3eb3d75c2783",
+    "replication_dataset_hash": "4a2c08e95736228e53c9887557e0f26d655550fdfe5a913df72fb2258424ceec",
+    "baseline_walk_forward_acc": 0.6957,
+    "unvalidated_noise_ablation": {
+      "assisted_acc": 0.6696,
+      "delta": -0.0261,
+      "verdict": "inconclusive"
+    },
+    "upi_validated_motif_ablation": {
+      "assisted_acc": 0.9739,
+      "delta": 0.2783,
+      "ci_95": [
+        0.0572,
+        0.4993
+      ],
+      "p_value": 0.025021,
+      "verdict": "positive_transfer"
+    }
+  }
+}

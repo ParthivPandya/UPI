@@ -5,16 +5,16 @@ import hashlib
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from upi.api.app import create_app
-from upi.benchmarks import run_all_benchmarks
-from upi.cli.main import app as cli_app
-from upi.core.models import PatternDefinition, PatternFamily
-from upi.privacy import PrivacyBudget, laplace_count, laplace_rate
-from upi.sdk.engine import PatternEngine
+from veripattern.api.app import create_app
+from veripattern.benchmarks import run_all_benchmarks
+from veripattern.cli.main import app as cli_app
+from veripattern.core.models import PatternDefinition, PatternFamily
+from veripattern.privacy import PrivacyBudget, laplace_count, laplace_rate
+from veripattern.sdk.engine import PatternEngine
 
 
 def test_rest_api_rbac_and_lifecycle():
-    secret_key = "upi-secret-token"
+    secret_key = "veripattern-secret-token"
     key_hash = hashlib.sha256(secret_key.encode("utf-8")).hexdigest()
     eng = PatternEngine(":memory:")
     fastapi_app = create_app(eng, api_keys={key_hash: "admin"})
@@ -53,7 +53,7 @@ def test_signed_pattern_pack_tamper_detection(tmp_path):
         pattern_type="test",
     )
     eng1.register(pat)
-    pack_file = tmp_path / "test.upipack.json"
+    pack_file = tmp_path / "test.vpack.json"
     eng1.export_pack("pack.test", "Test Pack", pack_file, signing_secret="my-secret")
 
     eng2 = PatternEngine(":memory:")

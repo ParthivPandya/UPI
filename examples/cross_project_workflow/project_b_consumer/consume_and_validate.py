@@ -13,12 +13,12 @@ import pandas as pd
 from sklearn.datasets import load_breast_cancer
 from sklearn.ensemble import RandomForestClassifier
 
-import upi
-from upi import Modality, PatternEngine, ReplicationEvidence
-from upi.packs import TrustedKeyStore
+import veripattern
+from veripattern import Modality, PatternEngine, ReplicationEvidence
+from veripattern.packs import TrustedKeyStore
 
 
-def _collect_upi_sources(pkg_dir: Path, limit: int = 25) -> dict[str, str]:
+def _collect_veripattern_sources(pkg_dir: Path, limit: int = 25) -> dict[str, str]:
     files = sorted(pkg_dir.rglob("*.py"))[:limit]
     return {str(p.relative_to(pkg_dir)): p.read_text(encoding="utf-8", errors="ignore") for p in files}
 
@@ -55,7 +55,7 @@ def run_project_b(
     else:
         default_pack_id = "plant_a.vibration_motifs"
     target_pack_id = expected_pack_id or default_pack_id
-    pack_path = exchange_dir / f"{target_pack_id}@{expected_pack_version}.upipack.json"
+    pack_path = exchange_dir / f"{target_pack_id}@{expected_pack_version}.vpack.json"
     if not pack_path.exists():
         raise FileNotFoundError(f"Expected pack not found: {pack_path}")
 
@@ -77,14 +77,14 @@ def run_project_b(
 
     # 2. Load Project B data and distinguish partitioned reuse vs genuinely external codebase/data
     if mode == "external_cross_repo":
-        upi_dir = Path(upi.__file__).resolve().parent
-        src_b = _collect_upi_sources(upi_dir, limit=25)
+        vp_dir = Path(veripattern.__file__).resolve().parent
+        src_b = _collect_veripattern_sources(vp_dir, limit=25)
         ds_b = engine.ingest(
             src_b,
             modality=Modality.CODE,
             domain="python_software_engineering",
-            dataset_id="external-upi-source-repo",
-            source_id="upi_repository_src",
+            dataset_id="external-veripattern-source-repo",
+            source_id="veripattern_repository_src",
         )
         compat = engine.check_detector_compatibility(pat.pattern_id, target_dataset=ds_b)
         applicability = engine.check_applicability(pat.pattern_id, target_dataset=ds_b)
@@ -124,7 +124,7 @@ def run_project_b(
         rep_ev = ReplicationEvidence(
             dataset_id=ds_b.dataset_id,
             dataset_hash=ds_b.dataset_hash,
-            source_id="upi_repository_src",
+            source_id="veripattern_repository_src",
             cohort_id="upi_source_codebase",
             collection_period="v0.5.0-src",
             independence_method="external_audit",

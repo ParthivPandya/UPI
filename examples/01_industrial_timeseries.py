@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from upi import Modality, PatternEngine
+from veripattern import Modality, PatternEngine
 
 
 def main() -> None:

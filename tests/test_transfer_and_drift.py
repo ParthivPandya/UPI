@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from upi.core.models import ContextSpec, Modality, PatternDefinition, PatternFamily, RepresentationBundle
-from upi.sdk.engine import PatternEngine
+from veripattern.core.models import ContextSpec, Modality, PatternDefinition, PatternFamily, RepresentationBundle
+from veripattern.sdk.engine import PatternEngine
 
 
 def test_transfer_positive_and_negative_detection():

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from upi import Modality, PatternEngine
-from upi.mcp import create_mcp_server
+from veripattern import Modality, PatternEngine
+from veripattern.mcp import create_mcp_server
 
 
 def main() -> None:

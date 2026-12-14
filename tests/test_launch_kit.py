@@ -2,14 +2,14 @@
 
 from pathlib import Path
 
-from upi.mcp import create_mcp_server
-from upi.sdk import PatternEngine
+from veripattern.mcp import create_mcp_server
+from veripattern.sdk import PatternEngine
 
 
 def test_starter_packs_verify_with_community_public_key():
     packs_dir = Path(__file__).resolve().parent.parent / "packs"
-    pub_pem = (packs_dir / "upi_community_public.pem").read_bytes()
-    pack_files = sorted(packs_dir.glob("*.upipack.json"))
+    pub_pem = (packs_dir / "veripattern_community_public.pem").read_bytes()
+    pack_files = sorted(packs_dir.glob("*.vpack.json"))
     assert len(pack_files) == 3
 
     eng = PatternEngine(":memory:")
@@ -29,7 +29,7 @@ def test_mcp_server_initialization():
 
     if importlib.util.find_spec("fastmcp") is not None:
         mcp = create_mcp_server(":memory:")
-        assert mcp.name == "Universal Pattern Intelligence (UPI)"
+        assert mcp.name == "VeriPattern (formerly UPI)"
     else:
         try:
             create_mcp_server(":memory:")

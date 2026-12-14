@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from upi import Modality, PatternEngine
+from veripattern import Modality, PatternEngine
 
 
 def main() -> None:

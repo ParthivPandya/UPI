@@ -1,0 +1,1435 @@
+{
+  "pack_format_version": "1.0.0",
+  "pack_id": "systems.telemetry-patterns",
+  "name": "Systems Telemetry Associations & Regimes",
+  "version": "1.0.0",
+  "description": "Validated statistical load-latency associations and multivariate regime clusters.",
+  "author": "VeriPattern Community",
+  "license": "Apache-2.0",
+  "dependencies": [],
+  "patterns": [
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "VP-NOVEL-89222CC4BCBA",
+      "name": "Multivariate anomaly signature (4 instances)",
+      "description": "Outlier regime identified by IsolationForest.",
+      "pattern_family": "statistical",
+      "pattern_type": "multivariate_anomaly",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-14T06:05:44.921754Z",
+      "updated_at": "2026-12-14T06:05:44.921760Z",
+      "contributor": "veripattern-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "veripattern.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "isolation_forest_anomaly",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": null,
+        "numerical_features": {
+          "cpu_load": -1.2751,
+          "latency_ms": -2.4954
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "VP-DET-CF05751EE8DB",
+        "executable_detector_ref": null
+      },
+      "outcomes": {
+        "observed_outcome": null,
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 1,
+        "dataset_refs": [
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
+        ],
+        "source_ids": [],
+        "row_fingerprints": [],
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": null,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "VP-ANOM-F7CB6AC50E31",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.structural.v1",
+          "config_hash": "c10a84762ada34f8b8d2b248613b5c8ebd30e435f63a7dcd79b707c5bbabc957",
+          "present": true,
+          "fingerprint": "8254fda1a626d2cf511838f9ac497d6da3946c80934ced776f11369f6fa93781",
+          "tokens": [
+            "cpu_load",
+            "isolation_forest_anomaly",
+            "latency_ms"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "has_symbolic": false,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.semantic.v1",
+          "config_hash": "5f2755b3615075b8e5cb6468e502b210325b4be59284940804861747169bb3d5",
+          "present": true,
+          "fingerprint": "2c2b60f3a311dd07877c682a9fd857009085355e2ebe2bdf55f3dc1374c91a76",
+          "tokens": [
+            "anomaly",
+            "multivariate_anomaly",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.temporal.v1",
+          "config_hash": "c147b6385ec1c317a84a47daf911e102853410782e123cc389ead6cbc2161aa9",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.statistical.v1",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
+          "present": true,
+          "fingerprint": "453c10a89895c1fa87f0b75155c81473c616a9fd87c1f7e0485b4071483ed84e",
+          "tokens": [
+            "stat:cpu_load",
+            "stat:latency_ms"
+          ],
+          "numeric_vector": [
+            -1.2751,
+            -2.4954
+          ],
+          "named_features": {
+            "cpu_load": -1.2751,
+            "latency_ms": -2.4954
+          },
+          "metadata": {
+            "feature_names": [
+              "cpu_load",
+              "latency_ms"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.relational.v1",
+          "config_hash": "d45d744ccd9e11307a5073a4727de468c1f6c3064361cba10bec85e34403d252",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.context.v1",
+          "config_hash": "f801e355ff5dee4321aa552891dab538d07b76c733e89d1eb7c9533120c6289d",
+          "present": true,
+          "fingerprint": "296ea53d606d40cbe3716be5abed44ec929ad019b6759c229b859f102695fdff",
+          "tokens": [
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.outcome.v1",
+          "config_hash": "634d131c2045d371519b7b068a6fb26b2161e7396ced1569a0e45b2098363f96",
+          "present": false,
+          "fingerprint": "199df71853a8b54a6320496b79300c44191aba3340c0332b054eadcc96a9795a",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.modality.v1",
+          "config_hash": "c5747fa33cb9217cc5153bf2b79b3f0a8203b6e3e1ac80d5b7e08ea748db777a",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "anomaly"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "VP-ANOM-F7CB6AC50E31"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "VP-NOVEL-98829F4DC64B",
+      "name": "Statistical regime cluster #2",
+      "description": "Dense multivariate regime covering 40/80 observations.",
+      "pattern_family": "statistical",
+      "pattern_type": "multivariate_regime",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-14T06:05:44.572327Z",
+      "updated_at": "2026-12-14T06:05:44.572328Z",
+      "contributor": "veripattern-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "veripattern.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "kmeans_regime(k=3, cluster=2)",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "features:cpu_load,latency_ms"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": null,
+        "numerical_features": {
+          "cpu_load": -0.0219,
+          "latency_ms": -0.0721
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "VP-DET-CF05751EE8DB",
+        "executable_detector_ref": null
+      },
+      "outcomes": {
+        "observed_outcome": "regime_2",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 1,
+        "dataset_refs": [
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
+        ],
+        "source_ids": [],
+        "row_fingerprints": [],
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": 0.3333,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "VP-CLST-499362C7226F",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.structural.v1",
+          "config_hash": "c10a84762ada34f8b8d2b248613b5c8ebd30e435f63a7dcd79b707c5bbabc957",
+          "present": true,
+          "fingerprint": "755bec22007f88dedd808165f96edb1b840b36ce02c5d9ed6e256b9ea26144ab",
+          "tokens": [
+            "cpu_load",
+            "kmeans_regime(k=3, cluster=2)",
+            "latency_ms"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "has_symbolic": false,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.semantic.v1",
+          "config_hash": "5f2755b3615075b8e5cb6468e502b210325b4be59284940804861747169bb3d5",
+          "present": true,
+          "fingerprint": "d4817a5769dcfafe8e36da6bf07d5f0dda566c2b6db74be2e1541a6e2cd403a9",
+          "tokens": [
+            "cluster",
+            "multivariate_regime",
+            "regime",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.temporal.v1",
+          "config_hash": "c147b6385ec1c317a84a47daf911e102853410782e123cc389ead6cbc2161aa9",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.statistical.v1",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
+          "present": true,
+          "fingerprint": "94a77533a5774278bbf45e206d8d62525e6e1564484c707477c3c257f8633613",
+          "tokens": [
+            "stat:cpu_load",
+            "stat:latency_ms"
+          ],
+          "numeric_vector": [
+            -0.0219,
+            -0.0721
+          ],
+          "named_features": {
+            "cpu_load": -0.0219,
+            "latency_ms": -0.0721
+          },
+          "metadata": {
+            "feature_names": [
+              "cpu_load",
+              "latency_ms"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.relational.v1",
+          "config_hash": "d45d744ccd9e11307a5073a4727de468c1f6c3064361cba10bec85e34403d252",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.context.v1",
+          "config_hash": "f801e355ff5dee4321aa552891dab538d07b76c733e89d1eb7c9533120c6289d",
+          "present": true,
+          "fingerprint": "01172775041ff65d26729f0cfe133293452387efb07ef52d06842435349bfb51",
+          "tokens": [
+            "app:features:cpu_load,latency_ms",
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.outcome.v1",
+          "config_hash": "634d131c2045d371519b7b068a6fb26b2161e7396ced1569a0e45b2098363f96",
+          "present": true,
+          "fingerprint": "a85e02ea93cfd5005838ed9bf741246060a2e3a140c62860176f784ae87fd271",
+          "tokens": [
+            "observed:regime_2"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.modality.v1",
+          "config_hash": "c5747fa33cb9217cc5153bf2b79b3f0a8203b6e3e1ac80d5b7e08ea748db777a",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "cluster",
+        "regime"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "VP-CLST-499362C7226F"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "VP-NOVEL-FA38213DA9E8",
+      "name": "Statistical regime cluster #1",
+      "description": "Dense multivariate regime covering 15/80 observations.",
+      "pattern_family": "statistical",
+      "pattern_type": "multivariate_regime",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-14T06:05:44.571872Z",
+      "updated_at": "2026-12-14T06:05:44.571874Z",
+      "contributor": "veripattern-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "veripattern.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "kmeans_regime(k=3, cluster=1)",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "features:cpu_load,latency_ms"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": null,
+        "numerical_features": {
+          "cpu_load": -1.5145,
+          "latency_ms": -3.0416
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "VP-DET-CF05751EE8DB",
+        "executable_detector_ref": null
+      },
+      "outcomes": {
+        "observed_outcome": "regime_1",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 1,
+        "dataset_refs": [
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
+        ],
+        "source_ids": [],
+        "row_fingerprints": [],
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": 0.3333,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "VP-CLST-7CDC1A3590A5",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.structural.v1",
+          "config_hash": "c10a84762ada34f8b8d2b248613b5c8ebd30e435f63a7dcd79b707c5bbabc957",
+          "present": true,
+          "fingerprint": "119527ab7c0e0c06e99e3905f8a73a19b8e5753a3b7a5f306fc128bc184837ef",
+          "tokens": [
+            "cpu_load",
+            "kmeans_regime(k=3, cluster=1)",
+            "latency_ms"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "has_symbolic": false,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.semantic.v1",
+          "config_hash": "5f2755b3615075b8e5cb6468e502b210325b4be59284940804861747169bb3d5",
+          "present": true,
+          "fingerprint": "d4817a5769dcfafe8e36da6bf07d5f0dda566c2b6db74be2e1541a6e2cd403a9",
+          "tokens": [
+            "cluster",
+            "multivariate_regime",
+            "regime",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.temporal.v1",
+          "config_hash": "c147b6385ec1c317a84a47daf911e102853410782e123cc389ead6cbc2161aa9",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.statistical.v1",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
+          "present": true,
+          "fingerprint": "7227dd11e650d5fe9ee9d308c4ece6e66f4a932c6afa2b250f3ce6c473ce8b53",
+          "tokens": [
+            "stat:cpu_load",
+            "stat:latency_ms"
+          ],
+          "numeric_vector": [
+            -1.5145,
+            -3.0416
+          ],
+          "named_features": {
+            "cpu_load": -1.5145,
+            "latency_ms": -3.0416
+          },
+          "metadata": {
+            "feature_names": [
+              "cpu_load",
+              "latency_ms"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.relational.v1",
+          "config_hash": "d45d744ccd9e11307a5073a4727de468c1f6c3064361cba10bec85e34403d252",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.context.v1",
+          "config_hash": "f801e355ff5dee4321aa552891dab538d07b76c733e89d1eb7c9533120c6289d",
+          "present": true,
+          "fingerprint": "01172775041ff65d26729f0cfe133293452387efb07ef52d06842435349bfb51",
+          "tokens": [
+            "app:features:cpu_load,latency_ms",
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.outcome.v1",
+          "config_hash": "634d131c2045d371519b7b068a6fb26b2161e7396ced1569a0e45b2098363f96",
+          "present": true,
+          "fingerprint": "a6a6036ce8c27b23ef573033d9e2cfdf35de9e96894171a0dd7554af9f417d11",
+          "tokens": [
+            "observed:regime_1"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.modality.v1",
+          "config_hash": "c5747fa33cb9217cc5153bf2b79b3f0a8203b6e3e1ac80d5b7e08ea748db777a",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "cluster",
+        "regime"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "VP-CLST-7CDC1A3590A5"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "VP-NOVEL-F9C913DC7BA4",
+      "name": "Statistical regime cluster #0",
+      "description": "Dense multivariate regime covering 25/80 observations.",
+      "pattern_family": "statistical",
+      "pattern_type": "multivariate_regime",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-14T06:05:44.571081Z",
+      "updated_at": "2026-12-14T06:05:44.571090Z",
+      "contributor": "veripattern-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "veripattern.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "kmeans_regime(k=3, cluster=0)",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "features:cpu_load,latency_ms"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": []
+      },
+      "representations": {
+        "symbolic": null,
+        "numerical_features": {
+          "cpu_load": 1.1315,
+          "latency_ms": 2.2574
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "VP-DET-CF05751EE8DB",
+        "executable_detector_ref": null
+      },
+      "outcomes": {
+        "observed_outcome": "regime_0",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": null,
+        "uncertainty": null,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 1,
+        "dataset_refs": [
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
+        ],
+        "source_ids": [],
+        "row_fingerprints": [],
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
+        "sample_count": 0,
+        "statistical_assessments": {},
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": null,
+        "statistical_confidence": 0.995,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": 0.3333,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.004975)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "VP-CLST-FFC29910E70A",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.structural.v1",
+          "config_hash": "c10a84762ada34f8b8d2b248613b5c8ebd30e435f63a7dcd79b707c5bbabc957",
+          "present": true,
+          "fingerprint": "4a1891ffee9bfcbd1e72889b2e5fcca4de19779fa599f24309108a8abf1334e6",
+          "tokens": [
+            "cpu_load",
+            "kmeans_regime(k=3, cluster=0)",
+            "latency_ms"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "has_symbolic": false,
+            "n_constraints": 0
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.semantic.v1",
+          "config_hash": "5f2755b3615075b8e5cb6468e502b210325b4be59284940804861747169bb3d5",
+          "present": true,
+          "fingerprint": "d4817a5769dcfafe8e36da6bf07d5f0dda566c2b6db74be2e1541a6e2cd403a9",
+          "tokens": [
+            "cluster",
+            "multivariate_regime",
+            "regime",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.temporal.v1",
+          "config_hash": "c147b6385ec1c317a84a47daf911e102853410782e123cc389ead6cbc2161aa9",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.statistical.v1",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
+          "present": true,
+          "fingerprint": "3240d263f344e5d574fa5fbbc272e434c6e5bc0274f8a9c339ea0ada694081ef",
+          "tokens": [
+            "stat:cpu_load",
+            "stat:latency_ms"
+          ],
+          "numeric_vector": [
+            1.1315,
+            2.2574
+          ],
+          "named_features": {
+            "cpu_load": 1.1315,
+            "latency_ms": 2.2574
+          },
+          "metadata": {
+            "feature_names": [
+              "cpu_load",
+              "latency_ms"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.relational.v1",
+          "config_hash": "d45d744ccd9e11307a5073a4727de468c1f6c3064361cba10bec85e34403d252",
+          "present": false,
+          "fingerprint": "ce96e12d1f06b049fa6a058543718193da528f8c957c2dabb982fb0d6f14cfb9",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.context.v1",
+          "config_hash": "f801e355ff5dee4321aa552891dab538d07b76c733e89d1eb7c9533120c6289d",
+          "present": true,
+          "fingerprint": "01172775041ff65d26729f0cfe133293452387efb07ef52d06842435349bfb51",
+          "tokens": [
+            "app:features:cpu_load,latency_ms",
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.outcome.v1",
+          "config_hash": "634d131c2045d371519b7b068a6fb26b2161e7396ced1569a0e45b2098363f96",
+          "present": true,
+          "fingerprint": "080634953212d1d032dd6a1ae77f51635f79c89ac0927bf277b3abef39e64d92",
+          "tokens": [
+            "observed:regime_0"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.modality.v1",
+          "config_hash": "c5747fa33cb9217cc5153bf2b79b3f0a8203b6e3e1ac80d5b7e08ea748db777a",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "cluster",
+        "regime"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "VP-CLST-FFC29910E70A"
+      }
+    },
+    {
+      "envelope_version": "1.0.0",
+      "pattern_id": "VP-NOVEL-402C6AB79339",
+      "name": "Positive association: cpu_load <-> latency_ms",
+      "description": "Statistical positive pearson association between 'cpu_load' and 'latency_ms' (r=0.995, raw_p=1.28e-79, adj_p=0.00e+00, m=2).",
+      "pattern_family": "statistical",
+      "pattern_type": "bivariate_association",
+      "version": "1.0.0",
+      "parent_pattern_id": null,
+      "related_pattern_ids": [],
+      "created_at": "2026-12-14T06:05:40.721379Z",
+      "updated_at": "2026-12-14T06:05:40.721384Z",
+      "contributor": "veripattern-discovery-engine",
+      "license": "Apache-2.0",
+      "visibility": "public",
+      "tenant_id": "default",
+      "algorithm_id": "veripattern.statistical.v1",
+      "algorithm_version": "1.0.0",
+      "structure": {
+        "abstract_structure": "corr(cpu_load, latency_ms) = 0.995",
+        "entities": [],
+        "attributes": [
+          "cpu_load",
+          "latency_ms"
+        ],
+        "events": [],
+        "relationships": [
+          {
+            "source": "cpu_load",
+            "target": "latency_ms",
+            "relation": "positive_association"
+          }
+        ],
+        "sequences": [],
+        "hierarchy": {},
+        "constraints": [
+          "|r| >= 0.65"
+        ],
+        "invariants": []
+      },
+      "context": {
+        "domain": "systems_telemetry",
+        "modality": "tabular",
+        "initial_conditions": {},
+        "environmental_conditions": {},
+        "operating_conditions": {},
+        "applicability_conditions": [
+          "columns_present:cpu_load,latency_ms"
+        ],
+        "preconditions": [],
+        "exclusions": [],
+        "known_limitations": [
+          "Pearson correlation detects linear associations only (Spearman added for monotonic).",
+          "Correlation does not imply causation; is_causal_claim is always False."
+        ]
+      },
+      "representations": {
+        "symbolic": {
+          "type": "correlation",
+          "metric": "pearson",
+          "features": [
+            "cpu_load",
+            "latency_ms"
+          ],
+          "direction": "positive"
+        },
+        "numerical_features": {
+          "pearson_r": 0.9949426288076004,
+          "spearman_rho": 0.9913736521331458,
+          "raw_p_value": 1.2793868380800944e-79,
+          "adjusted_p_value": 0.0,
+          "p_value": 0.0
+        },
+        "temporal": null,
+        "graph": null,
+        "semantic": null,
+        "embedding": null,
+        "multimodal": null,
+        "detector_id": "VP-DET-CF05751EE8DB",
+        "executable_detector_ref": null
+      },
+      "outcomes": {
+        "observed_outcome": "positive_covarying",
+        "expected_outcome": null,
+        "alternative_outcomes": [],
+        "time_to_outcome_seconds": null,
+        "confidence": 0.95,
+        "uncertainty": 0.05,
+        "outcome_distribution": {},
+        "associated_conditions": {},
+        "is_causal_claim": false,
+        "evidence_classification": "observational_association"
+      },
+      "evidence": {
+        "positive_count": 0,
+        "negative_count": 0,
+        "boundary_count": 0,
+        "contradictory_count": 0,
+        "independent_replications": 1,
+        "dataset_refs": [
+          "sys-1",
+          "sys-2"
+        ],
+        "dataset_hashes": [
+          "5ed5ca13be31cca76f2da7da0395187a04effe494aded9b4b8da86a035f0936a",
+          "afc9a8a426423a5f55cd03e9b814aa46ba6a8755e7efb20e8d79eac4ebaf475f"
+        ],
+        "source_ids": [],
+        "row_fingerprints": [],
+        "fingerprint_method": "stripped_for_public_pack",
+        "fingerprint_key_id": "none",
+        "fingerprint_key_scope": "stripped_for_public_pack",
+        "fingerprint_coverage": 1.0,
+        "sample_count": 0,
+        "statistical_assessments": {
+          "raw_p_value": 1.2793868380800944e-79,
+          "adjusted_p_value": 0.0,
+          "correction_method": "benjamini_hochberg",
+          "hypothesis_count": 2,
+          "fdr_accepted": true
+        },
+        "validation_methodology": "unvalidated",
+        "source_provenance": [],
+        "known_limitations": []
+      },
+      "lifecycle": {
+        "discovery_state": "provisional",
+        "evaluation_state": "evaluated",
+        "verification_state": "verified",
+        "version_history": [],
+        "evolution_history": [],
+        "deprecated": false,
+        "deprecation_reason": null,
+        "review_status": "pending_review"
+      },
+      "confidence": {
+        "discovery_confidence": 0.95,
+        "statistical_confidence": 0.99,
+        "replication_strength": 0.6667,
+        "sample_coverage": 0.8,
+        "context_coverage": 0.3333,
+        "temporal_stability": 0.9997,
+        "dataset_diversity": 0.6667,
+        "predictive_performance": 0.9912,
+        "calibration": 0.9875,
+        "transferability": null,
+        "uncertainty": 0.0044,
+        "provenance_quality": 1.0,
+        "calculation_notes": {
+          "statistical_confidence": "1 - adjusted_p_value (adj_p=0.00995)",
+          "replication_strength": "min(1.0, 2 unique datasets / 3)",
+          "sample_coverage": "min(1.0, 80 samples / 100)",
+          "uncertainty": "1 - |effect_size|",
+          "provenance_quality": "Based on dataset_refs and algorithm_id presence"
+        }
+      },
+      "dna_snapshot": {
+        "dna_schema_version": "1.0.0",
+        "pattern_id": "VP-STAT-69A324F7088B",
+        "pattern_version": "1.0.0",
+        "structural": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.structural.v1",
+          "config_hash": "c10a84762ada34f8b8d2b248613b5c8ebd30e435f63a7dcd79b707c5bbabc957",
+          "present": true,
+          "fingerprint": "d7517acd91a892508fcee7a0a257e4aff593f8783a9f29bfbea92a4a201f6082",
+          "tokens": [
+            "corr(cpu_load, latency_ms) = 0.995",
+            "cpu_load",
+            "latency_ms",
+            "|r| >= 0.65"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "has_symbolic": true,
+            "n_constraints": 1
+          }
+        },
+        "semantic": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.semantic.v1",
+          "config_hash": "5f2755b3615075b8e5cb6468e502b210325b4be59284940804861747169bb3d5",
+          "present": true,
+          "fingerprint": "58109f5c7dd06f52a06b01609b36cfbf496d3e30d0816ab419c1caafc1af0d6c",
+          "tokens": [
+            "association",
+            "bivariate_association",
+            "positive",
+            "statistical"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "temporal": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.temporal.v1",
+          "config_hash": "c147b6385ec1c317a84a47daf911e102853410782e123cc389ead6cbc2161aa9",
+          "present": false,
+          "fingerprint": "5951f863b278f3a2676f15bbc5420d2e9fdc3e317ac11536caf9af1bc803d419",
+          "tokens": [],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "window_size": null
+          }
+        },
+        "statistical": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.statistical.v1",
+          "config_hash": "f987bb762c73a2b88269be4832afdb98c0453062725dba91c817f6ea8fb722e1",
+          "present": true,
+          "fingerprint": "ad7bfbaef41dd8cdd711e73c136f114c3176c8194d0668f4ea7a5fe1c43d9f3c",
+          "tokens": [
+            "stat:adjusted_p_value",
+            "stat:p_value",
+            "stat:pearson_r",
+            "stat:raw_p_value",
+            "stat:spearman_rho"
+          ],
+          "numeric_vector": [
+            0.0,
+            0.0,
+            0.9949426288076004,
+            1.2793868380800944e-79,
+            0.9913736521331458
+          ],
+          "named_features": {
+            "adjusted_p_value": 0.0,
+            "p_value": 0.0,
+            "pearson_r": 0.9949426288076004,
+            "raw_p_value": 1.2793868380800944e-79,
+            "spearman_rho": 0.9913736521331458
+          },
+          "metadata": {
+            "feature_names": [
+              "adjusted_p_value",
+              "p_value",
+              "pearson_r",
+              "raw_p_value",
+              "spearman_rho"
+            ]
+          }
+        },
+        "relational": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.relational.v1",
+          "config_hash": "d45d744ccd9e11307a5073a4727de468c1f6c3064361cba10bec85e34403d252",
+          "present": true,
+          "fingerprint": "2144e9e16d7491f1b5cf57d6b234d414e89b1f70e6d70aa368a883b57d866875",
+          "tokens": [
+            "cpu_load->positive_association->latency_ms"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        },
+        "context": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.context.v1",
+          "config_hash": "f801e355ff5dee4321aa552891dab538d07b76c733e89d1eb7c9533120c6289d",
+          "present": true,
+          "fingerprint": "845d8c274484d89058ea98ee1107fcad0ca04e752eb1aebec3757a079d7051ac",
+          "tokens": [
+            "app:columns_present:cpu_load,latency_ms",
+            "domain:systems_telemetry",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "domain": "systems_telemetry",
+            "modality": "tabular"
+          }
+        },
+        "outcome": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.outcome.v1",
+          "config_hash": "634d131c2045d371519b7b068a6fb26b2161e7396ced1569a0e45b2098363f96",
+          "present": true,
+          "fingerprint": "0d91e7ad80433c1da466f31ab2bcce2194296510ad032f87b289bf5307b6354e",
+          "tokens": [
+            "observed:positive_covarying"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {
+            "is_causal_claim": false
+          }
+        },
+        "modality": {
+          "version": "1.0.0",
+          "algorithm_id": "veripattern.dna.modality.v1",
+          "config_hash": "c5747fa33cb9217cc5153bf2b79b3f0a8203b6e3e1ac80d5b7e08ea748db777a",
+          "present": true,
+          "fingerprint": "38c178ce7a23340217f35121624acb01e234614057957e58f1b7861e98a395af",
+          "tokens": [
+            "family:statistical",
+            "modality:tabular"
+          ],
+          "numeric_vector": [],
+          "named_features": {},
+          "metadata": {}
+        }
+      },
+      "tags": [
+        "statistical",
+        "association",
+        "positive"
+      ],
+      "metadata": {
+        "novelty_max_similarity": 0.0,
+        "previous_candidate_id": "VP-STAT-69A324F7088B"
+      }
+    }
+  ],
+  "relationships": [],
+  "benchmark_summary": {},
+  "reviews": [],
+  "download_count": 0,
+  "publisher_id": "publisher.veripattern_community",
+  "governance": {
+    "data_license": "Apache-2.0",
+    "consent_scope": "research_and_validation",
+    "retention_days": 365,
+    "pii_checked": true,
+    "declarative_detectors_only": true,
+    "stripped_fields": [
+      "evidence.row_fingerprints",
+      "evidence.fingerprint_key_metadata"
+    ]
+  },
+  "detector_manifest": {},
+  "content_sha256": "0f54a1c47e9716f9a14dd39bcff7777918aad0e04bb46ac6bcba694e4aa19827",
+  "signing_key_id": "ed25519-d2c4572b5cbf023c",
+  "signature": "inIx359AMifWNYz74vFOamlT58GedYLbLjFYoqh7XZJGVZI5YdcW71Jqq9fFSafb4npINp1ZwEYZ1177qFWABw==",
+  "signature_algorithm": "Ed25519",
+  "created_at": "2026-12-14T06:05:46.704500Z"
+}

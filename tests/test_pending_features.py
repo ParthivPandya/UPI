@@ -7,13 +7,13 @@ import numpy as np
 import pandas as pd
 from fastapi.testclient import TestClient
 
-from upi.adapters import UPIPatternFeatureTransformer, log_pattern_to_mlflow, to_pytorch_tensor
-from upi.api.app import create_app
-from upi.core.models import Modality, PatternDefinition, PatternFamily, VisibilityTier
-from upi.packs.manager import generate_ed25519_keypair
-from upi.privacy import FederatedPatternCoordinator, PrivacyBudget
-from upi.sdk import AsyncPatternEngine, PatternEngine
-from upi.storage.s3_adapter import S3ObjectStorageAdapter
+from veripattern.adapters import UPIPatternFeatureTransformer, log_pattern_to_mlflow, to_pytorch_tensor
+from veripattern.api.app import create_app
+from veripattern.core.models import Modality, PatternDefinition, PatternFamily, VisibilityTier
+from veripattern.packs.manager import generate_ed25519_keypair
+from veripattern.privacy import FederatedPatternCoordinator, PrivacyBudget
+from veripattern.sdk import AsyncPatternEngine, PatternEngine
+from veripattern.storage.s3_adapter import S3ObjectStorageAdapter
 
 
 def test_image_video_spatial_and_fft_shapelet_discovery():
@@ -180,7 +180,7 @@ def test_async_sdk_and_ml_s3_adapters():
 
             return {"Body": _Body(store[(Bucket, Key)])}
 
-    s3 = S3ObjectStorageAdapter("upi-bucket", client=_MockS3())
+    s3 = S3ObjectStorageAdapter("veripattern-bucket", client=_MockS3())
     eng = PatternEngine(":memory:")
     pack = eng.packs.create_pack("s3.pack", "S3 Pack", [pat])
     s3.put_pack(pack)

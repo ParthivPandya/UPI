@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from upi.core.models import (
+from veripattern.core.models import (
     EvidenceBundle,
     EvidencePolarity,
     Modality,
@@ -12,8 +12,8 @@ from upi.core.models import (
     StructureSpec,
     VerificationState,
 )
-from upi.sdk.engine import PatternEngine
-from upi.validation.engine import benjamini_hochberg
+from veripattern.sdk.engine import PatternEngine
+from veripattern.validation.engine import benjamini_hochberg
 
 
 def test_benjamini_hochberg_fdr():

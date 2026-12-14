@@ -1,6 +1,6 @@
 """Tests for Universal Pattern Envelope, JSON Schema, JSON-LD, PROV-O, and Pattern DNA."""
 
-from upi.core.models import (
+from veripattern.core.models import (
     ContextSpec,
     Modality,
     OutcomeSpec,
@@ -9,13 +9,13 @@ from upi.core.models import (
     RepresentationBundle,
     StructureSpec,
 )
-from upi.core.serialization import (
+from veripattern.core.serialization import (
     export_envelope_json_schema,
     to_json_ld,
     to_prov_o,
     validate_against_envelope_schema,
 )
-from upi.dna import PatternDNAEngine
+from veripattern.dna import PatternDNAEngine
 
 
 def test_envelope_json_schema_validation():
@@ -38,11 +38,11 @@ def test_jsonld_and_provo_export():
         name="Temporal Spike",
         pattern_family=PatternFamily.TEMPORAL,
         pattern_type="time_series_motif",
-        algorithm_id="upi.temporal.v1",
+        algorithm_id="veripattern.temporal.v1",
     )
     pat.evidence.dataset_refs = ["ds-001"]
     jld = to_json_ld(pat)
-    assert jld["@id"].startswith("urn:upi:pattern:")
+    assert jld["@id"].startswith("urn:vp:pattern:")
     assert "prov:wasGeneratedBy" in jld
 
     provo = to_prov_o(pat)

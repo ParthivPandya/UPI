@@ -13,7 +13,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from upi import (
+from veripattern import (
     DetectorRegistry,
     Modality,
     PatternDefinition,
@@ -24,12 +24,12 @@ from upi import (
     StructureSpec,
     VerificationState,
 )
-from upi.core.models import ContextSpec, EvidenceBundle, EvidencePolarity, VisibilityTier
-from upi.dna.engine import PatternDNAEngine
-from upi.ingestion import assess_dataset_overlap, assess_sample_overlap, compute_sample_overlap_ratio
-from upi.packs.manager import TrustedKeyStore, generate_ed25519_keypair
-from upi.storage.s3_adapter import S3ObjectStorageAdapter
-from upi.transfer.engine import TransferabilityEngine
+from veripattern.core.models import ContextSpec, EvidenceBundle, EvidencePolarity, VisibilityTier
+from veripattern.dna.engine import PatternDNAEngine
+from veripattern.ingestion import assess_dataset_overlap, assess_sample_overlap, compute_sample_overlap_ratio
+from veripattern.packs.manager import TrustedKeyStore, generate_ed25519_keypair
+from veripattern.storage.s3_adapter import S3ObjectStorageAdapter
+from veripattern.transfer.engine import TransferabilityEngine
 
 
 def test_ts_no_backward_fill_and_timestamp_preservation():
@@ -328,12 +328,12 @@ def test_universal_detectors_all_families_dna_named_features_publisher_rotation_
     s3_client = boto3.client("s3", region_name="us-east-1", aws_access_key_id="test", aws_secret_access_key="test")
     stub = Stubber(s3_client)
     body_bytes = pack2.model_dump_json(indent=2).encode("utf-8")
-    stub.add_response("put_object", {}, {"Bucket": "upi-bkt", "Key": "upi-packs/acme.pack/1.1.0/pack.upipack.json", "Body": body_bytes, "ContentType": "application/json"})
-    stub.add_response("get_object", {"Body": StreamingBody(io.BytesIO(body_bytes), len(body_bytes))}, {"Bucket": "upi-bkt", "Key": "upi-packs/acme.pack/1.1.0/pack.upipack.json"})
+    stub.add_response("put_object", {}, {"Bucket": "veripattern-bkt", "Key": "veripattern-packs/acme.pack/1.1.0/pack.vpack.json", "Body": body_bytes, "ContentType": "application/json"})
+    stub.add_response("get_object", {"Body": StreamingBody(io.BytesIO(body_bytes), len(body_bytes))}, {"Bucket": "veripattern-bkt", "Key": "veripattern-packs/acme.pack/1.1.0/pack.vpack.json"})
     stub.activate()
-    s3 = S3ObjectStorageAdapter("upi-bkt", client=s3_client)
+    s3 = S3ObjectStorageAdapter("veripattern-bkt", client=s3_client)
     key = s3.put_pack(pack2)
-    assert key.endswith("pack.upipack.json")
+    assert key.endswith("pack.vpack.json")
     loaded = s3.get_pack("acme.pack", "1.1.0")
     assert loaded.content_sha256 == pack2.content_sha256
     stub.deactivate()

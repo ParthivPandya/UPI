@@ -3,16 +3,16 @@ requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "upi-engine"
-version = "0.5.0"
-description = "Universal Pattern Intelligence (UPI) - Open-source infrastructure for discovering, representing, validating, exchanging, and reusing machine-discovered knowledge."
+name = "veripattern"
+version = "0.6.0"
+description = "VeriPattern (formerly UPI) - Open-source infrastructure for leakage-free ML validation, independent replication, transferability checks, and reusable machine-discovered pattern knowledge."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [
     {name = "Parthiv Pandya", email = "parthiv.pandya@yahoo.co.in"},
-    {name = "UPI Contributors"},
+    {name = "VeriPattern Contributors"},
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -42,10 +42,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ParthivPandya/UPI"
-Repository = "https://github.com/ParthivPandya/UPI"
-Documentation = "https://github.com/ParthivPandya/UPI/tree/main/docs"
-Issues = "https://github.com/ParthivPandya/UPI/issues"
+Homepage = "https://github.com/ParthivPandya/VeriPattern"
+Repository = "https://github.com/ParthivPandya/VeriPattern"
+Documentation = "https://github.com/ParthivPandya/VeriPattern/tree/main/docs"
+Issues = "https://github.com/ParthivPandya/VeriPattern/issues"
 
 [project.optional-dependencies]
 dev = [
@@ -66,12 +66,17 @@ mcp = [
 ml = [
     "torch>=2.2",
 ]
+gbdt = [
+    "xgboost>=2.0",
+    "lightgbm>=4.0",
+]
 s3 = [
     "boto3>=1.34",
 ]
 
 [project.scripts]
-upi = "upi.cli.main:app"
+veripattern = "veripattern.cli.main:app"
+upi = "veripattern.cli.main:legacy_upi_app"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,14 +1,37 @@
-# Architecture Gap Analysis (`v0.5.0`)
+# Architecture Gap Analysis (`v0.5.0` → Target Production Product)
 
-## 1. Closed Fourth-Audit Gaps (`v0.4.0` → `v0.5.0`)
-- **Feature/Target Separation Contract & Raw Evaluation Mode:** Forwarded `target_column`, `exclude_columns`, and `forecast_horizon` through `_normalize_timeseries` & `_normalize_tabular`; added `evaluation_mode=True` (preserving missing values for fold-only imputation) and `UPITabularPreprocessor`.
-- **Key-Scoped 256-Bit HMAC Fingerprints & Centralized Replication Policy:** Upgraded tags to 256 bits with `FingerprintKeyring`, `fingerprint_key_id`, `fingerprint_key_scope`, and rotation tracking; guaranteed cross-process, rotated, missing, or cross-tenant keys always return `UNKNOWN` (never `0.0`); extracted centralized `evaluate_replication_policy()`.
-- **Strict Key-to-Publisher Trust, Real SemVer & Full-Pack Anti-Exec Security:** Required BOTH `TrustedKeyStore` publisher binding AND matching `pack.publisher_id` (`verify_pack` + `create_app(..., trusted_publishers=...)`); adopted `packaging.version.Version` + `SpecifierSet`; scanned full serialized packs (top-level metadata + patterns + relationships + manifest); rejected embedded executable Python code.
-- **Universal Pattern Execution Contract & Layered Detector Checks:** Implemented 6-layer compatibility checks (modality, schema, units, sampling interval, version, applicability), explicit `UnsupportedDetectorError` (no silent fallback), 1D/multi-D/windowed `TemporalPatternDetector`, genuine subsequence/Markov `SequentialPatternDetector`, lexical-vs-embedding attribution in `SemanticPatternDetector`, `PatternExecutionContract`, and strict `config_hash` gating (`INCOMPATIBLE_SIGNATURE`) in `PatternDNAEngine`.
-- **Batch Transfer Multiple-Testing FDR & Live Container CI:** Added `evaluate_transfer_batch()` (BH/Bonferroni correction + untouched holdout verification + rejected registry); added genuine 3-repo external AST reuse benchmarks (`asyncio -> email -> src/upi/`) alongside honestly labeled `partitioned_project_reuse`; upgraded `.github/workflows/ci.yml` (`v7` Node-24 actions, thread-safe live DuckDB tests, live `pgvector/pgvector:pg16` + S3Mock S3 service integration job, plus local `docker-compose.backends.yml`).
+**Audit Date:** 2026-12-14
 
-## 2. Remaining Architecture Gaps (External Infrastructure & P2 Roadmap)
-- **Hosted Public Community Hub:** Web registry UI & hosted multi-tenant API beyond self-hosted/local/S3 `TrustedKeyStore` registries.
-- **External 128-Dataset UCR & OpenML-CC18 Suites:** Large-scale external archive benchmark automation requiring external data mirrors.
-- **Native Multi-Language SDKs:** `.NET`, `Java`, and `Rust` implementations sharing `PatternExecutionContract` conformance tests.
-- **Neural Multimodal Encoders:** Optional transformer/CNN encoders replacing lightweight FFT/spatial signal descriptors.
+This analysis contrasts the verified capabilities in `upi-engine v0.5.0` against the target open-source product specification (**VeriPattern**: leakage-free validation, independent replication, transferability checks, and universal pattern knowledge infrastructure).
+
+---
+
+## 1. Confirmed Bugs & Scientific Integrity Gaps Requiring Immediate Code Fixes
+
+1. **Inside-Fold Preprocessor Mismatch (`src/upi/transfer/engine.py#L480-L491`)**
+   - *Observed:* When `has_nan` is `True`, estimator features receive `SimpleImputer(strategy="median", add_indicator=True)`, while detector inputs `X_map_tr`/`X_map_te` receive `np.nan_to_num(X_mapped[...], nan=0.0)`. Zero-filling detector inputs diverges from median-imputed estimator inputs and distorts threshold/z-score detectors.
+   - *Target Fix:* Apply fold-fitted median imputation identically to `X_mapped` before passing to `detector.fit`/`transform`.
+
+2. **Walk-Forward Chronological Integrity Gap (`src/upi/transfer/engine.py#L228-L244`)**
+   - *Observed:* `walk_forward` and `purged_walk_forward` pass array length directly to `TimeSeriesSplit` assuming row order is chronological, with no `timestamps` parameter check, monotonicity assertion, duplicate timestamp check, or expanding-vs-sliding option.
+   - *Target Fix:* Enforce optional strict `timestamps` validation (rejecting unsorted/non-monotonic timestamps unless explicit sorting or `allow_implicit_row_order=True` is opted in), detect duplicate timestamps, support expanding & sliding windows, and support group-aware temporal splits.
+
+3. **Caller-Trusted Replication Strings (`src/upi/validation/engine.py#L180-L215`)**
+   - *Observed:* A caller supplying `independence_method="external_audit"` or `"verified_split_archive"` bypasses `UNKNOWN` key overlap without any cryptographic dataset manifest signature or trusted issuer key verification.
+   - *Target Fix:* Introduce explicit 4-tier provenance & attestation levels (`CALLER_ASSERTED`, `ISSUER_IDENTIFIED`, `CRYPTOGRAPHICALLY_ATTESTED`, `INDEPENDENTLY_AUDITED`) backed by Ed25519 dataset manifest attestations and trusted auditor key verification, plus enriched lifecycle states (`DISCOVERED`, `CANDIDATE`, `EVALUATED`, `REPLICATED`, `VERIFIED`, `CONTEXTUAL`, `DEPRECATED`, `REJECTED`, `CONTRADICTED`, `REVALIDATION_REQUIRED`).
+
+---
+
+## 2. Product Usability, Provenance, Ecosystem & Packaging Gaps
+
+| Domain | Current State (`v0.5.0`) | Target Gap Closure |
+|---|---|---|
+| **Public Identity** | `UPI` (`upi-engine`) — shadowed by India's UPI payment network | Complete rebrand to **`VeriPattern`** (`veripattern`) + tested legacy `upi` deprecation shim |
+| **Beginner UX** | Requires orchestrating 6 engine calls manually (`PatternEngine`, `ingest`, `discover`, `register`, `evaluate`, `evaluate_transfer`) | High-level `veripattern.analyze(...)` API & CLI + plain-language `AnalysisReport` (JSON & self-contained HTML) |
+| **Leakage Diagnostics** | Partial guards split across `ingestion` & `validation` | Unified `LeakageAuditor` (`Target`, `Future`, `Overlap`, `Group`, `Duplicate`, `Preprocessing`, `Feature-Selection`, `Oversampling`, `Rolling-Window`, `Forecast-Horizon` checks) |
+| **Experiment Registry** | No dedicated experiment/replay store (only pattern definitions/evaluations) | SQLite-backed `ExperimentRegistry` storing code/env/seed provenance, reproducible replay, dataset-to-pattern-to-model lineage, and stale-evidence detection |
+| **ML Integrations** | `scikit-learn` transformer + `torch` tensor helper + dict MLflow stub | Tested adapters for `scikit-learn`, `XGBoost`, `LightGBM`, live `PyTorch`, `Polars`, optional `MLflow`/`River`/`Airflow`/`Dagster` wrappers |
+| **Benchmarks & Evidence** | Good synthetic/sklearn baselines, but missing gradient-boosted baselines & peak memory comparison across domains | Reproducible multi-domain suite comparing `LogReg/Ridge`, `XGBoost`, `LightGBM`, `MLP`, manual FE, and `VeriPattern` + 4 public-data case studies |
+| **Container & Conda** | Root Dockerfile (`pip install -e .`), no healthcheck, no Conda recipe | Hardened non-root `Dockerfile`, `HEALTHCHECK`, updated `docker-compose`, valid `conda/meta.yaml` |
+| **Governance & Hub** | Basic `PatternPackManager` reviews (`1-5` stars) with no moderation lifecycle | Explicit Hub state machine (`draft`, `submitted`, `security_scanned`, `verified`, `flagged`, `quarantined`, `deprecated`, `revoked`), `MAINTAINERS.md`, release checklist |
+| **Compliance & Academic** | Basic `PRIVACY.md` / `RESEARCH_REFERENCES.md` | Non-certifying structured audit/compliance evidence exporter + `docs/PAPER.md` summarizing architecture & real empirical evaluation |

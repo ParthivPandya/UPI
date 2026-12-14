@@ -1,6 +1,6 @@
 """Tests for Contradiction Engine, Pattern Composition Grammar, and Immutable Evolution."""
 
-from upi.core.models import (
+from veripattern.core.models import (
     ContextSpec,
     OutcomeSpec,
     PatternDefinition,
@@ -9,7 +9,7 @@ from upi.core.models import (
     StructureSpec,
     VerificationState,
 )
-from upi.sdk.engine import PatternEngine
+from veripattern.sdk.engine import PatternEngine
 
 
 def test_contradiction_preserves_both_patterns_and_classifies():
@@ -83,7 +83,7 @@ def test_evolution_lifecycle_and_version_history():
     assert p.lifecycle.deprecated is True
 
     merged = eng.evolution.merge(children, merged_name="Merged AB")
-    assert merged.pattern_id.startswith("UPI-PAT")
+    assert merged.pattern_id.startswith("VP-PAT")
 
     eng.evolution.retire(merged, reason="Superseded")
     assert merged.lifecycle.verification_state == VerificationState.RETIRED

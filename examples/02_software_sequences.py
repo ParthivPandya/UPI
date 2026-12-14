@@ -1,6 +1,6 @@
 """Example 2: Software Event Sequences & Python AST Discovery."""
 
-from upi import Modality, PatternEngine
+from veripattern import Modality, PatternEngine
 
 
 def main() -> None:

@@ -3,8 +3,8 @@
 import numpy as np
 import pandas as pd
 
-from upi.core.models import DiscoveryState, Modality, VerificationState
-from upi.sdk.engine import PatternEngine
+from veripattern.core.models import DiscoveryState, Modality, VerificationState
+from veripattern.sdk.engine import PatternEngine
 
 
 def test_ingestion_pii_redaction_and_streaming():
@@ -35,7 +35,7 @@ def test_discovery_across_six_modalities_and_novelty():
     c_tab = eng.discover(eng.ingest(df, modality=Modality.TABULAR, domain="d1"))
     assert any(c.pattern.pattern_type == "bivariate_association" for c in c_tab)
     assert all(c.is_novel for c in c_tab)
-    assert all(c.pattern.pattern_id.startswith("UPI-NOVEL") for c in c_tab)
+    assert all(c.pattern.pattern_id.startswith("VP-NOVEL") for c in c_tab)
     assert all(c.pattern.lifecycle.discovery_state == DiscoveryState.PROVISIONAL for c in c_tab)
     assert all(c.pattern.lifecycle.verification_state == VerificationState.UNVERIFIED for c in c_tab)
 

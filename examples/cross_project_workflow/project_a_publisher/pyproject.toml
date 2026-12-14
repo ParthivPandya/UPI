@@ -3,11 +3,11 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "upi-project-a-publisher"
-version = "0.1.0"
-description = "Independent Project A (Plant A Turbine Telemetry): discovers, validates, signs, and publishes vibration patterns via UPI."
+name = "veripattern-project-a-publisher"
+version = "0.2.0"
+description = "Independent Project A (Plant A Turbine Telemetry): discovers, validates, signs, and publishes vibration patterns via VeriPattern."
 requires-python = ">=3.11"
 dependencies = [
-    "upi-engine>=0.3.0",
+    "veripattern>=0.6.0",
     "numpy>=1.26",
 ]

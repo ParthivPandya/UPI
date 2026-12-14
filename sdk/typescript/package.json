@@ -1,12 +1,16 @@
 {
-  "name": "@upi-engine/client",
-  "version": "0.3.0",
-  "description": "Typed TypeScript/JavaScript SDK client for the Universal Pattern Intelligence (UPI) REST API.",
+  "name": "@veripattern/sdk",
+  "version": "0.6.0",
+  "description": "Typed TypeScript/JavaScript SDK client for the VeriPattern (formerly UPI) REST API.",
   "type": "module",
-  "main": "./upi-client.ts",
-  "types": "./upi-client.ts",
+  "main": "./veripattern-client.ts",
+  "types": "./veripattern-client.ts",
+  "exports": {
+    ".": "./veripattern-client.ts",
+    "./legacy": "./upi-client.ts"
+  },
   "scripts": {
-    "test": "node --experimental-strip-types --test ./upi-client.test.mjs"
+    "test": "node --experimental-strip-types --test ./veripattern-client.test.mjs ./upi-client.test.mjs"
   },
   "license": "Apache-2.0"
 }

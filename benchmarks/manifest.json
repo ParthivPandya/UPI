@@ -1,6 +1,7 @@
 {
-  "manifest_version": "3.0.0",
-  "upi_version": "0.5.0",
+  "manifest_version": "3.1.0",
+  "veripattern_version": "0.6.0",
+  "legacy_name": "upi-engine",
   "evidence_taxonomy": {
     "project_reuse": "Different applications consume the same pattern over partitioned subsets of one source archive",
     "dataset_replication": "Multiple stratified splits/folds on distinct public datasets with BH FDR control",

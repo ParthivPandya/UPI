@@ -3,11 +3,11 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "upi-project-b-consumer"
-version = "0.1.0"
+name = "veripattern-project-b-consumer"
+version = "0.2.0"
 description = "Independent Project B (Plant B Pump Fleet): verifies signed packs, checks compatibility/applicability, validates leakage-free transfer, and audits adoption."
 requires-python = ">=3.11"
 dependencies = [
-    "upi-engine>=0.3.0",
+    "veripattern>=0.6.0",
     "numpy>=1.26",
 ]

@@ -1,0 +1,35 @@
+name: VeriPattern Reproducible Benchmarks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - "src/veripattern/transfer/**"
+      - "src/veripattern/validation/**"
+      - "src/veripattern/discovery/**"
+      - "scripts/run_reproducible_benchmarks.py"
+
+jobs:
+  reproducible-benchmarks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install VeriPattern + optional GBDT & ML baselines
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,gbdt,ml]"
+      - name: Run VeriPattern quick benchmark
+        run: veripattern benchmark --output benchmarks/results/cli_quick.json
+      - name: Run full competitive & multi-dataset benchmark runner
+        run: python scripts/run_reproducible_benchmarks.py --seed 42 --output benchmarks/results/ci_seed42.json
+      - name: Archive benchmark results
+        uses: actions/upload-artifact@v5
+        with:
+          name: veripattern-benchmark-results
+          path: benchmarks/results/*.json

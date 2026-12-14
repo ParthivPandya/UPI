@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from upi import Modality, PatternEngine
-from upi.adapters.stream_and_ts import OptionalRiverDriftAdapter
+from veripattern import Modality, PatternEngine
+from veripattern.adapters.stream_and_ts import OptionalRiverDriftAdapter
 
 
 def main() -> None:

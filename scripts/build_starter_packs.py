@@ -7,16 +7,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from upi.core.models import Modality
-from upi.packs.manager import generate_ed25519_keypair
-from upi.sdk.engine import PatternEngine
+from veripattern.core.models import Modality
+from veripattern.packs.manager import generate_ed25519_keypair
+from veripattern.sdk.engine import PatternEngine
 
 
 def main() -> None:
     out_dir = Path(__file__).resolve().parent.parent / "packs"
     out_dir.mkdir(parents=True, exist_ok=True)
     priv_pem, pub_pem = generate_ed25519_keypair()
-    (out_dir / "upi_community_public.pem").write_bytes(pub_pem)
+    (out_dir / "veripattern_community_public.pem").write_bytes(pub_pem)
 
     rng = np.random.default_rng(42)
 
@@ -46,11 +46,11 @@ def main() -> None:
         "industrial.vibration-motifs",
         "Industrial Vibration Motifs & Periodicity",
         eng1.list_patterns(),
-        publisher_id="publisher.upi_community",
+        publisher_id="publisher.veripattern_community",
         description="Independently evaluated time-series motif, shapelet, and FFT periodicity patterns for vibration monitoring.",
         ed25519_private_pem=priv_pem,
     )
-    eng1.packs.export_pack(p1, out_dir / "industrial.vibration-motifs@1.0.0.upipack.json")
+    eng1.packs.export_pack(p1, out_dir / "industrial.vibration-motifs@1.0.0.vpack.json")
 
     # 2. Software AST & Event Sequences Pack
     eng2 = PatternEngine(":memory:")
@@ -72,11 +72,11 @@ def main() -> None:
         "software.security-and-ast",
         "Software Security Sequences & Python AST Patterns",
         eng2.list_patterns(),
-        publisher_id="publisher.upi_community",
+        publisher_id="publisher.veripattern_community",
         description="Authentication failure sequences and Python AST anti-patterns (nested loops, broad excepts).",
         ed25519_private_pem=priv_pem,
     )
-    eng2.packs.export_pack(p2, out_dir / "software.security-and-ast@1.0.0.upipack.json")
+    eng2.packs.export_pack(p2, out_dir / "software.security-and-ast@1.0.0.vpack.json")
 
     # 3. Systems Telemetry Correlations Pack
     eng3 = PatternEngine(":memory:")
@@ -100,11 +100,11 @@ def main() -> None:
         "systems.telemetry-patterns",
         "Systems Telemetry Associations & Regimes",
         eng3.list_patterns(),
-        publisher_id="publisher.upi_community",
+        publisher_id="publisher.veripattern_community",
         description="Validated statistical load-latency associations and multivariate regime clusters.",
         ed25519_private_pem=priv_pem,
     )
-    eng3.packs.export_pack(p3, out_dir / "systems.telemetry-patterns@1.0.0.upipack.json")
+    eng3.packs.export_pack(p3, out_dir / "systems.telemetry-patterns@1.0.0.vpack.json")
     print(f"Generated 3 signed packs in {out_dir}")
 
 

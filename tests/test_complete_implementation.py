@@ -3,15 +3,15 @@
 import numpy as np
 from fastapi.testclient import TestClient
 
-from upi.adapters.stream_and_ts import OptionalRiverDriftAdapter, compute_matrix_profile
-from upi.api.app import create_app
-from upi.core.migrations import migrate_envelope
-from upi.core.models import Modality, PatternDefinition, PatternFamily, PatternReview
-from upi.core.serialization import validate_shacl_optional
-from upi.dna.similarity import IndustrialTemporalSimilarityAdapter, LearnedSimilarityScorer
-from upi.sdk import PatternEngine
-from upi.storage.sqlite_backend import SQLiteStorageBackend
-from upi.ui import generate_explorer_html
+from veripattern.adapters.stream_and_ts import OptionalRiverDriftAdapter, compute_matrix_profile
+from veripattern.api.app import create_app
+from veripattern.core.migrations import migrate_envelope
+from veripattern.core.models import Modality, PatternDefinition, PatternFamily, PatternReview
+from veripattern.core.serialization import validate_shacl_optional
+from veripattern.dna.similarity import IndustrialTemporalSimilarityAdapter, LearnedSimilarityScorer
+from veripattern.sdk import PatternEngine
+from veripattern.storage.sqlite_backend import SQLiteStorageBackend
+from veripattern.ui import generate_explorer_html
 
 
 def test_cross_modal_alignment_and_parallel_discovery():
@@ -94,7 +94,7 @@ def test_learned_dna_similarity_shacl_turtle_and_migrations():
     # Turtle & SHACL
     ttl = eng.export_rdf_turtle("P1")
     shacl = eng.export_shacl_turtle("P1")
-    assert "upi:PatternDefinition" in ttl
+    assert "vp:PatternDefinition" in ttl
     assert "sh:NodeShape" in shacl
     ok, _ = validate_shacl_optional(p1)
     assert ok is True

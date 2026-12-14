@@ -1,5 +1,7 @@
-# UPI Product Vision
+# Product Vision (`VeriPattern` — formerly `UPI`)
 
-UPI is a universal, model-agnostic, LLM-independent infrastructure for discovering, representing, validating, exchanging, composing, and evolving machine-discovered knowledge.
+**Immediate Focus:** Leakage-free validation, independent replication provenance, and controlled cross-dataset transferability checks for tabular and time-series machine learning.
 
-**Core Objective:** Machines should not have to rediscover every useful structure from scratch. They should be able to discover, represent, verify, exchange, reuse, and improve knowledge through a common interoperable infrastructure.
+**Long-Term Mission:** A universal, model-agnostic, LLM-independent infrastructure for discovering, representing, validating, exchanging, composing, and evolving reusable machine-discovered knowledge across domains.
+
+**Central Product Principle:** *Discover once. Represent universally. Validate rigorously. Reuse intelligently. Evolve continuously.*

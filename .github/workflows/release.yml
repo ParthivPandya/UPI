@@ -1,4 +1,4 @@
-name: Publish UPI to PyPI
+name: Publish VeriPattern to PyPI
 
 on:
   release:

@@ -1,38 +1,35 @@
-# UPI Reproducible Benchmarks
+# VeriPattern Reproducible Benchmarks (`BENCHMARKS.md`)
 
-Run the standard suite or full environment + ablation manifest runner anytime:
+Run the CLI quick suite or the full competitive + multi-dataset + ablation suite anytime:
 
 ```bash
-upi benchmark
-python scripts/run_reproducible_benchmarks.py --seed 42
+veripattern benchmark
+python scripts/run_reproducible_benchmarks.py --seed 42 --output benchmarks/results/latest_seed42.json
 ```
 
-Dataset provenance, licenses, and split definitions live in [benchmarks/manifest.json](../benchmarks/manifest.json).
+Dataset provenance, licenses, and split definitions live in [benchmarks/manifest.json](../benchmarks/manifest.json), with archived JSON outputs in [`benchmarks/results/latest_seed42.json`](../benchmarks/results/latest_seed42.json). Full comparative methodology and tables are in [COMPETITIVE_BENCHMARK_REPORT.md](COMPETITIVE_BENCHMARK_REPORT.md) and [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md).
 
-## Observed Baseline Results (`upi-engine v0.5.0`, `seed=42`)
+## Observed Baseline Results (`veripattern v0.6.0`, `seed=42`, `Python 3.14.3`)
 
 1. **Industrial Time Series (`industrial_time_series`, Synthetic Deterministic):**
-   - Discovered 4 patterns (`motif_found: true`), independently replicated via non-overlapping moving-block/block-permutation validation to `verification_state: "verified"` (`eval_effect_size: 0.386`, `eval_adjusted_p_value: 0.049505`).
-   - Walk-forward cross-plant transfer (`Plant A → Plant C`, unaligned motif vs. energy-matched distractor): accuracy improved `0.6957 → 0.9739` (`performance_delta: +0.2783`, `95% CI: [+0.0572, +0.4993]`, Nadeau–Bengio corrected `p = 0.025021`, `verdict: "positive_transfer"`, `PR-AUC: 0.8501 → 0.9942`, `Brier: 0.1917 → 0.0301`).
-2. **Walk-Forward Ablation (`scripts/run_reproducible_benchmarks.py`, `seed=42`):**
-   - Baseline Linear Classifier: `0.6957`
-   - Unvalidated Per-Row Noise Features: `0.6696` (`delta: -0.0261`, `verdict: "inconclusive"`)
-   - UPI-Validated Motif Transfer: `0.9739` (`delta: +0.2783`, `verdict: "positive_transfer"`)
-3. **Real-World Multi-Dataset & External Cross-Repo Suite (`real_world_multidataset`):**
-   - **External Cross-Repository AST Reuse (`external_replication`):** Discovered `ast_nested_loop` in `cpython_stdlib_asyncio`, externally replicated on `cpython_stdlib_email` (`replication_status: "INDEPENDENCE_VERIFIED"`), and found `3` structural occurrences across `15` modules in `src/upi/`.
-   - **UCI Wine (3 seeds: `42/43/44`, `dataset_replication`):** `seed=42` LogisticRegression `0.9833` vs. `0.9833` (`F1: 0.9829 → 0.9834`), RandomForestClassifier `0.9717 → 0.9773` (`seed=43`: `0.9944`/`0.9833`, `seed=44`: `0.9776`/`0.9776`).
-   - **UCI Breast Cancer Partitioned Project Reuse (`partitioned_project_reuse`, `UCI_Breast_Cancer_Project_A_Subset -> UCI_Breast_Cancer_Project_B_Subset`, `RandomForestClassifier`):** `baseline_brier: 0.0417 → assisted_brier: 0.0409` (`verdict: "neutral"`).
-   - **UCI Diabetes Regression Batch-FDR Transfer (`dataset_replication`):** Evaluated `23` candidate patterns with Benjamini–Hochberg FDR + independent holdout (`0` false positives promoted / `23` suppressed vs. polynomial engineered baseline `RMSE: 57.8634`).
-   - **UCI Digits 10-Class (`RandomForestClassifier`, Multiclass Macro `pr_auc`):** `0.9993 → 0.9997` (`verdict: "neutral"`).
-4. **Software & Event Sequences (`software_and_event_sequences`):**
-   - Discovered 15 sequential + 2 Python AST patterns, cryptographically HMAC-validated `top_sequence_verified: "verified"` (`eval_support: 0.6667`), runtime `24.27 ms`.
-5. **Structured Tabular & Graph (`structured_tabular_and_graph`):**
-   - Discovered 5 tabular + 2 graph motifs; association replicated to `verification_state: "verified"` (`association_adjusted_p_value: 0.02985`), SQL-ranked search `2.646 ms`.
-6. **Leakage-Free Public UCI Comparison (`public_uci_comparison_leakage_free`, Real Public Data, seeds `42, 43, 44`):**
-   - Fold-isolated CV on UCI Wine: Baseline `0.9851 ± 0.0139`, PCA `0.9833`, Vector Cosine `0.9851`, UPI Pattern-Assisted `0.9814 ± 0.0166`.
-   - Cross-domain Wine → Breast Cancer honestly flagged `cross_domain_transfer_verdict: "inconclusive"` (`delta: -0.007`).
-7. **Quality, Full-Family FDR & Lifecycle (`quality_and_lifecycle`):**
-   - 24-column / `552` Pearson+Spearman hypotheses BH FDR benchmark: Precision `1.0`, Recall `1.0`, F1 `1.0`, FDR `0.0`.
-   - Supervised vs. semi-supervised few-shot: `0.9259` vs. `0.9259`, Drift Detection Delay `0` samples, Peak Memory `1556.69 KB`.
-8. **Scale (`scale_and_occurrences`):**
-   - Batch-inserted `25,000` decoupled occurrences in `312.13 ms`; `4` concurrent paginated queries in `4.542 ms`.
+   - Discovered `4` patterns (`motif_found: true`), independently replicated via non-overlapping moving-block/block-permutation validation (`verification_state: "verified"`, `eval_effect_size: 0.386`, `eval_adjusted_p_value: 0.049505`).
+   - Walk-forward transfer (`Plant A → Plant C`, `preprocessor_consistent: true`): accuracy `0.6957 → 0.9739` (`+0.2783`, `95% CI: [+0.0572, +0.4993]`, Nadeau–Bengio `p = 0.025021`, `positive_transfer`, `PR-AUC: 0.8501 → 0.9942`, `Brier: 0.1917 → 0.0301`).
+   - Unvalidated per-row noise ablation: `0.6696` (`delta: -0.0261`, `inconclusive`).
+2. **Competitive Head-to-Head Model Baselines (`UCI Wine`, 5-Fold Stratified CV):**
+   - `LogisticRegression`: `0.9833` acc / `0.9829` F1 (`143.02 ms`, `90.48 KB`)
+   - `VeriPattern + LogisticRegression`: `0.9833` acc / `0.9834` F1 (`16483.08 ms`, `1126.59 KB`)
+   - `RandomForestClassifier`: `0.9775` acc / `0.9784` F1 (`3115.45 ms`, `182.27 KB`)
+   - `PyTorchTabularClassifier (MLP)`: `0.9721` acc / `0.9726` F1 (`38041.77 ms`, `143272.32 KB`)
+   - `LightGBM`: `0.9606` acc / `0.9622` F1 (`734.54 ms`, `1422.45 KB`)
+   - `XGBoost`: `0.9549` acc / `0.9568` F1 (`2270.43 ms`, `155.81 KB`)
+3. **Planted Leakage Trap Detection:**
+   - Caught **`5/5`** planted leakage traps (`target_proxy`, `future_col`, `row_overlap`, `group_overlap`, `prefit_scaler`) while passing clean data.
+4. **Real Multi-Dataset & External Cross-Repo Suites:**
+   - **External Cross-Repo AST Reuse (`asyncio → email → src/veripattern/`):** `INDEPENDENCE_VERIFIED`, `2` occurrences across `15` modules.
+   - **UCI Breast Cancer Partitioned Reuse (`RandomForestClassifier`):** `Brier: 0.0417 → 0.0409` (`neutral`).
+   - **UCI Digits 5-Class (`RandomForestClassifier`):** Macro `PR-AUC: 0.9993 → 0.9997` (`neutral`).
+   - **UCI Diabetes Regression Batch-FDR:** `23` candidates tested, `0` false promotions (`poly_rmse: 57.8634`).
+   - **Cross-Domain Wine → Breast Cancer:** Honestly flagged `inconclusive` (`delta: -0.007`).
+5. **Null-Noise FDR, Drift & Scale:**
+   - `552` Pearson+Spearman tests: `Precision = 1.0`, `Recall = 1.0`, `F1 = 1.0`, `FDR = 0.0`, Peak Memory `1557.19 KB`, Drift Delay `0` samples.
+   - Decoupled SQLite WAL occurrence store: `25,000` inserts in `1283.3 ms`; `4` concurrent paginated reads in `25.691 ms`.

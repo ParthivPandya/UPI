@@ -22,9 +22,14 @@ from sklearn.metrics import accuracy_score, brier_score_loss, f1_score
 from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 
-from upi import Modality, PatternEngine, ReplicationEvidence, __version__
-from upi.adapters import UPIPatternFeatureTransformer
-from upi.benchmarks import run_all_benchmarks
+from veripattern import Modality, PatternEngine, ReplicationEvidence, __version__, audit_leakage
+from veripattern.adapters import (
+    LightGBMPatternAdapter,
+    PyTorchTabularClassifier,
+    VeriPatternPatternFeatureTransformer,
+    XGBoostPatternAdapter,
+)
+from veripattern.benchmarks import run_all_benchmarks
 
 
 def _per_sample_deterministic_noise(X_in: np.ndarray, _p: Any, *, seed: int = 42, dims: int = 20) -> np.ndarray:
@@ -144,7 +149,7 @@ def run_real_world_multidataset_suite(seeds: tuple[int, ...] = (42, 43, 44)) -> 
                 seed=sd,
             )
             regs = [c.pattern for c in c_f if c.pattern.pattern_type == "multivariate_regime"]
-            trf = UPIPatternFeatureTransformer(regs).fit(X_tr)
+            trf = VeriPatternPatternFeatureTransformer(regs).fit(X_tr)
             X_tr_u, X_te_u = trf.transform(X_tr), trf.transform(X_te)
 
             sc = StandardScaler()
@@ -217,7 +222,7 @@ def run_real_world_multidataset_suite(seeds: tuple[int, ...] = (42, 43, 44)) -> 
 
     asyncio_dir = Path(asyncio.__file__).resolve().parent
     email_dir = Path(email.__file__).resolve().parent
-    src_root = Path(__file__).resolve().parent.parent / "src" / "upi"
+    src_root = Path(__file__).resolve().parent.parent / "src" / "veripattern"
 
     def _read_py(root_dir: Path, limit: int, *, recursive: bool = False) -> dict[str, str]:
         paths = sorted(root_dir.rglob("*.py") if recursive else root_dir.glob("*.py"))[:limit]
@@ -247,7 +252,7 @@ def run_real_world_multidataset_suite(seeds: tuple[int, ...] = (42, 43, 44)) -> 
         ),
         seed=seeds[0],
     )
-    ds_upi_target = eng_ext.ingest(py_sources, modality=Modality.CODE, domain="python_software_engineering", dataset_id="upi-src-repo", source_id="upi_repo")
+    ds_upi_target = eng_ext.ingest(py_sources, modality=Modality.CODE, domain="python_software_engineering", dataset_id="veripattern-src-repo", source_id="upi_repo")
     ext_occs = eng_ext.find_occurrences(ext_pat.pattern.pattern_id, ds_upi_target, persist=True)
 
     # Real UCI Diabetes regression batch-FDR transfer (multi-candidate BH correction + holdout)
@@ -314,7 +319,7 @@ def run_real_world_multidataset_suite(seeds: tuple[int, ...] = (42, 43, 44)) -> 
             "evidence_level": "external_replication",
             "source_repo": "cpython_stdlib_asyncio",
             "validation_repo": "cpython_stdlib_email",
-            "target_repo": "upi_src",
+            "target_repo": "veripattern_src",
             "replication_status": eval_ext.replication_status,
             "target_occurrences_found": len(ext_occs),
             "target_files_scanned": len(py_sources),
@@ -322,17 +327,111 @@ def run_real_world_multidataset_suite(seeds: tuple[int, ...] = (42, 43, 44)) -> 
     }
 
 
+def run_competitive_ml_baselines(seed: int = 42) -> dict[str, Any]:
+    """
+    Head-to-head reproducible comparison against real baselines:
+      - LogisticRegression, RandomForestClassifier, XGBoost, LightGBM, PyTorch MLP,
+        and VeriPattern-assisted LogReg (with memory/runtime & leakage audit rate).
+    """
+    import time as _time
+    import tracemalloc
+
+    wine = load_wine()
+    X, y = wine.data, wine.target
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+
+    models_spec: dict[str, Any] = {
+        "logistic_regression": lambda sd: LogisticRegression(max_iter=500, random_state=sd),
+        "random_forest": lambda sd: RandomForestClassifier(n_estimators=40, random_state=sd),
+        "pytorch_mlp": lambda sd: PyTorchTabularClassifier(epochs=25, random_state=sd),
+    }
+    if XGBoostPatternAdapter.is_available():
+        models_spec["xgboost"] = lambda sd: XGBoostPatternAdapter.default_estimator(is_clf=True, random_state=sd)
+    if LightGBMPatternAdapter.is_available():
+        models_spec["lightgbm"] = lambda sd: LightGBMPatternAdapter.default_estimator(is_clf=True, random_state=sd)
+
+    comparison: dict[str, dict[str, Any]] = {}
+    for name, fn in models_spec.items():
+        tracemalloc.start()
+        t0 = _time.perf_counter()
+        accs, f1s = [], []
+        for fold_idx, (tr, te) in enumerate(skf.split(X, y)):
+            sc = StandardScaler()
+            X_tr_s = sc.fit_transform(X[tr])
+            X_te_s = sc.transform(X[te])
+            est = fn(seed + fold_idx)
+            est.fit(X_tr_s, y[tr])
+            preds = est.predict(X_te_s)
+            accs.append(accuracy_score(y[te], preds))
+            f1s.append(f1_score(y[te], preds, average="macro"))
+        elapsed = (_time.perf_counter() - t0) * 1000.0
+        _, peak_bytes = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        comparison[name] = {
+            "mean_accuracy": round(float(np.mean(accs)), 4),
+            "mean_macro_f1": round(float(np.mean(f1s)), 4),
+            "elapsed_ms": round(elapsed, 2),
+            "peak_memory_kb": round(peak_bytes / 1024.0, 2),
+        }
+
+    tracemalloc.start()
+    t_vp = _time.perf_counter()
+    vp_accs, vp_f1s = [], []
+    for tr, te in skf.split(X, y):
+        eng_f = PatternEngine(":memory:")
+        ds_f = eng_f.ingest(pd.DataFrame(X[tr], columns=wine.feature_names), modality=Modality.TABULAR, domain="wine")
+        regs = [
+            c.pattern
+            for c in eng_f.discover(ds_f, algorithms=["statistical"], seed=seed)
+            if c.pattern.pattern_type == "multivariate_regime"
+        ]
+        trf = VeriPatternPatternFeatureTransformer(regs).fit(X[tr])
+        Xtr_u, Xte_u = trf.transform(X[tr]), trf.transform(X[te])
+        sc = StandardScaler()
+        preds = (
+            LogisticRegression(max_iter=500, random_state=seed)
+            .fit(sc.fit_transform(Xtr_u), y[tr])
+            .predict(sc.transform(Xte_u))
+        )
+        vp_accs.append(accuracy_score(y[te], preds))
+        vp_f1s.append(f1_score(y[te], preds, average="macro"))
+    vp_elapsed = (_time.perf_counter() - t_vp) * 1000.0
+    _, vp_peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    comparison["veripattern_logreg_assisted"] = {
+        "mean_accuracy": round(float(np.mean(vp_accs)), 4),
+        "mean_macro_f1": round(float(np.mean(vp_f1s)), 4),
+        "elapsed_ms": round(vp_elapsed, 2),
+        "peak_memory_kb": round(vp_peak / 1024.0, 2),
+    }
+
+    rng = np.random.default_rng(seed)
+    X_base = pd.DataFrame(rng.normal(size=(50, 3)), columns=["f0", "f1", "f2"])
+    y_base = (X_base["f0"] > 0).astype(int)
+    trap_results = {
+        "target_proxy_caught": not audit_leakage(X_base.assign(leaked_target=y_base.astype(float)), y_base).passed,
+        "future_col_caught": not audit_leakage(X_base.assign(future_signal_lead1=rng.normal(size=50)), y_base).passed,
+        "row_overlap_caught": not audit_leakage(X_base, y_base, X_test=X_base.iloc[:5]).passed,
+        "group_overlap_caught": not audit_leakage(X_base, y_base, groups=[i // 2 for i in range(50)], groups_test=[0, 1, 99]).passed,
+        "prefit_scaler_caught": not audit_leakage(X_base, y_base, preprocessors=[StandardScaler().fit(X_base.to_numpy())]).passed,
+        "clean_dataset_passes": audit_leakage(X_base, y_base).passed,
+    }
+    return {"wine_models": comparison, "leakage_traps": trap_results}
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run full reproducible UPI benchmark & ablation package.")
+    parser = argparse.ArgumentParser(description="Run full reproducible VeriPattern benchmark & ablation package.")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--manifest", type=Path, default=Path("benchmarks/manifest.json"))
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
 
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(args.manifest.read_text(encoding="utf-8")) if args.manifest.exists() else {}
     report = {
         "environment": {
-            "upi_version": __version__,
+            "veripattern_version": __version__,
             "python_version": sys.version.split()[0],
             "platform": platform.platform(),
             "numpy": np.__version__,
@@ -343,6 +442,7 @@ def main() -> None:
         "manifest": manifest,
         "benchmarks": run_all_benchmarks(seed=args.seed),
         "real_world_multidataset": run_real_world_multidataset_suite(seeds=(args.seed, args.seed + 1, args.seed + 2)),
+        "competitive_baselines": run_competitive_ml_baselines(seed=args.seed),
         "ablations": run_ablation_study(seed=args.seed),
     }
     text = json.dumps(report, indent=2, default=str)

@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 from sklearn.datasets import load_breast_cancer
 
-from upi import Modality, PatternEngine, ReplicationEvidence
-from upi.packs import generate_ed25519_keypair
+from veripattern import Modality, PatternEngine, ReplicationEvidence
+from veripattern.packs import generate_ed25519_keypair
 
 
 def _collect_py_sources(pkg_dir: Path, limit: int = 12) -> dict[str, str]:

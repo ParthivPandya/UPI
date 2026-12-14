@@ -7,8 +7,8 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.pipeline import Pipeline
 
-from upi import Modality, PatternEngine
-from upi.adapters import UPIPatternFeatureTransformer, log_pattern_to_mlflow, to_pytorch_tensor
+from veripattern import Modality, PatternEngine
+from veripattern.adapters import UPIPatternFeatureTransformer, log_pattern_to_mlflow, to_pytorch_tensor
 
 
 def main() -> None:

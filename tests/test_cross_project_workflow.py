@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from upi.packs import generate_ed25519_keypair
+from veripattern.packs import generate_ed25519_keypair
 
 ROOT = Path(__file__).resolve().parent.parent
 

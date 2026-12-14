@@ -1,12 +1,14 @@
 services:
-  upi-api:
+  veripattern-api:
     build: .
+    image: veripattern:0.6.0
     ports:
       - "8000:8000"
     volumes:
-      - upi_data:/data
+      - veripattern_data:/data
     environment:
       - PYTHONUNBUFFERED=1
+      - VERIPATTERN_ALLOW_UNAUTHENTICATED_LOCAL=true
 
 volumes:
-  upi_data:
+  veripattern_data:

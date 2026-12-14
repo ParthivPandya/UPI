@@ -9,9 +9,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from upi.api.app import create_app
-from upi.benchmarks.suite import _benchmark_public_datasets_comparison
-from upi.core.models import (
+from veripattern.api.app import create_app
+from veripattern.benchmarks.suite import _benchmark_public_datasets_comparison
+from veripattern.core.models import (
     ContextSpec,
     EvidenceBundle,
     EvidenceClassification,
@@ -25,10 +25,10 @@ from upi.core.models import (
     VerificationState,
     VisibilityTier,
 )
-from upi.discovery.statistical import StatisticalDiscoveryAlgorithm
-from upi.packs.manager import TrustedKeyStore, generate_ed25519_keypair
-from upi.sdk.engine import PatternEngine
-from upi.validation.engine import ValidationEngine
+from veripattern.discovery.statistical import StatisticalDiscoveryAlgorithm
+from veripattern.packs.manager import TrustedKeyStore, generate_ed25519_keypair
+from veripattern.sdk.engine import PatternEngine
+from veripattern.validation.engine import ValidationEngine
 
 
 def test_bh_fdr_gates_random_noise_and_batch_validation():

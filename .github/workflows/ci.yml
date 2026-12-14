@@ -1,4 +1,4 @@
-name: UPI CI
+name: VeriPattern CI
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [main, master]
 
 jobs:
-  test-and-security:
+  lint-security-and-unit-tests:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install UPI with dev and adapter dependencies
+      - name: Install VeriPattern with dev and embedded adapter dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev,mcp,s3,duckdb]"
@@ -36,9 +36,6 @@ jobs:
       - name: Run Pytest suite
         run: pytest -v
 
-      - name: Run 3-domain reproducible benchmark
-        run: upi benchmark
-
       - name: Verify TypeScript SDK client (Python 3.12)
         if: matrix.python-version == '3.12'
         uses: actions/setup-node@v7
@@ -47,7 +44,7 @@ jobs:
 
       - name: Run TypeScript SDK test suite (Python 3.12)
         if: matrix.python-version == '3.12'
-        run: node --experimental-strip-types --test sdk/typescript/upi-client.test.mjs
+        run: node --experimental-strip-types --test sdk/typescript/veripattern-client.test.mjs sdk/typescript/upi-client.test.mjs
 
       - name: Verify sdist, wheel & clean venv installation (Python 3.12)
         if: matrix.python-version == '3.12'
@@ -55,10 +52,12 @@ jobs:
           python -m pip install build twine
           python -m build
           twine check dist/*
-          python -m venv /tmp/upi-clean-env
-          /tmp/upi-clean-env/bin/pip install dist/*.whl
-          /tmp/upi-clean-env/bin/python -c "import upi, tomllib; from pathlib import Path; assert upi.__version__ == tomllib.loads(Path('pyproject.toml').read_text())['project']['version']"
-          /tmp/upi-clean-env/bin/upi --help
+          python -m venv /tmp/vp-clean-env
+          /tmp/vp-clean-env/bin/pip install dist/*.whl
+          /tmp/vp-clean-env/bin/python -c "import veripattern, tomllib; from pathlib import Path; assert veripattern.__version__ == tomllib.loads(Path('pyproject.toml').read_text())['project']['version']"
+          /tmp/vp-clean-env/bin/python -W ignore::DeprecationWarning -c "import upi, veripattern; assert upi.PatternEngine is veripattern.PatternEngine"
+          /tmp/vp-clean-env/bin/veripattern --help
+          /tmp/vp-clean-env/bin/upi --help
 
   live-backends-integration:
     runs-on: ubuntu-latest
@@ -66,9 +65,9 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg16
         env:
-          POSTGRES_USER: upi
-          POSTGRES_PASSWORD: upi_test_password
-          POSTGRES_DB: upi_test
+          POSTGRES_USER: veripattern
+          POSTGRES_PASSWORD: veripattern_test_password
+          POSTGRES_DB: veripattern_test
         ports:
           - 5432:5432
         options: >-
@@ -79,7 +78,7 @@ jobs:
       s3mock:
         image: adobe/s3mock:latest
         env:
-          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: upi-test-bucket
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: veripattern-test-bucket
         ports:
           - 9000:9090
     steps:
@@ -87,7 +86,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install UPI with live backend extras
+      - name: Install VeriPattern with live backend extras
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev,postgres,duckdb,s3]"
@@ -96,7 +95,7 @@ jobs:
           python -c "
           import time, boto3
           from botocore.client import Config
-          s3 = boto3.client('s3', endpoint_url='http://127.0.0.1:9000', aws_access_key_id='upiadmin', aws_secret_access_key='upiadmin_password', config=Config(signature_version='s3v4', s3={'addressing_style': 'path'}), region_name='us-east-1')
+          s3 = boto3.client('s3', endpoint_url='http://127.0.0.1:9000', aws_access_key_id='veripatternadmin', aws_secret_access_key='veripatternadmin_password', config=Config(signature_version='s3v4', s3={'addressing_style': 'path'}), region_name='us-east-1')
           for _ in range(30):
               try:
                   s3.list_buckets()
@@ -104,14 +103,14 @@ jobs:
               except Exception:
                   time.sleep(1)
           existing = [b['Name'] for b in s3.list_buckets().get('Buckets', [])]
-          if 'upi-test-bucket' not in existing:
-              s3.create_bucket(Bucket='upi-test-bucket')
+          if 'veripattern-test-bucket' not in existing:
+              s3.create_bucket(Bucket='veripattern-test-bucket')
           "
       - name: Run live PostgreSQL+pgvector, DuckDB, and S3 integration suite
         env:
-          UPI_TEST_POSTGRES_DSN: "postgresql://upi:upi_test_password@127.0.0.1:5432/upi_test"
-          UPI_TEST_S3_ENDPOINT: "http://127.0.0.1:9000"
-          UPI_TEST_S3_BUCKET: "upi-test-bucket"
-          UPI_TEST_S3_ACCESS_KEY: "upiadmin"
-          UPI_TEST_S3_SECRET_KEY: "upiadmin_password"
+          VERIPATTERN_TEST_POSTGRES_DSN: "postgresql://veripattern:veripattern_test_password@127.0.0.1:5432/veripattern_test"
+          VERIPATTERN_TEST_S3_ENDPOINT: "http://127.0.0.1:9000"
+          VERIPATTERN_TEST_S3_BUCKET: "veripattern-test-bucket"
+          VERIPATTERN_TEST_S3_ACCESS_KEY: "veripatternadmin"
+          VERIPATTERN_TEST_S3_SECRET_KEY: "veripatternadmin_password"
         run: pytest tests/test_backends_integration.py -v
