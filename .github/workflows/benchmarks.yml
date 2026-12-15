@@ -11,6 +11,7 @@ on:
       - "src/veripattern/validation/**"
       - "src/veripattern/discovery/**"
       - "scripts/run_reproducible_benchmarks.py"
+      - ".github/workflows/benchmarks.yml"
 
 jobs:
   reproducible-benchmarks:
@@ -20,10 +21,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install VeriPattern + optional GBDT & ML baselines
+      - name: Install VeriPattern + optional CLI, GBDT & ML baselines
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,gbdt,ml]"
+          pip install -e ".[cli,dev,gbdt,ml]"
       - name: Run VeriPattern quick benchmark
         run: veripattern benchmark --output benchmarks/results/cli_quick.json
       - name: Run full competitive & multi-dataset benchmark runner

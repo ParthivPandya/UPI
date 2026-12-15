@@ -54,6 +54,7 @@ jobs:
   cross-platform-compatibility:
     needs: lint-and-test
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -108,6 +109,14 @@ jobs:
 
       - name: Verify full [all] extras dependency compatibility & tests
         shell: bash
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          LOKY_MAX_CPU_COUNT: "1"
+          KMP_DUPLICATE_LIB_OK: "TRUE"
+          PYTHONFAULTHANDLER: "1"
         run: |
           set -e
           VENV_ALL="${RUNNER_TEMP}/vp_all"
@@ -123,11 +132,13 @@ jobs:
           fi
           "$PY" -m pip install --upgrade pip
           WHEEL_PATH="$(ls dist/veripattern-*.whl | head -n 1)"
+          echo "::group::Install ${WHEEL_PATH}[all]"
           "$PY" -m pip install --no-cache-dir "${WHEEL_PATH}[all]" pytest
+          echo "::endgroup::"
           "$PY" -m pip check
           "$CLI" --help >/dev/null
           "$UPI_CLI" --help >/dev/null
-          "$PY" -m pytest -q tests/test_packaging_extras.py tests/test_analyze_and_registry.py tests/test_adapters_hub_and_compliance.py tests/test_rebrand_compat.py tests/test_readme_examples.py
+          "$PY" -m pytest -vv -s tests/test_packaging_extras.py tests/test_analyze_and_registry.py tests/test_adapters_hub_and_compliance.py tests/test_rebrand_compat.py tests/test_readme_examples.py
 
   live-backends-integration:
     needs: lint-and-test
