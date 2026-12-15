@@ -31,13 +31,15 @@ jobs:
       - name: Run Bandit static security scan
         run: bandit -r src -q
 
-      - name: Run pip-audit vulnerability check
-        run: pip-audit --strict --skip-editable --progress-spinner off
-
       - name: Generate CycloneDX SBOM artifact
         run: |
           mkdir -p security-artifacts
           cyclonedx-py environment --of json -o security-artifacts/veripattern-sbom.cdx.json
+
+      - name: Run pip-audit vulnerability check on third-party dependencies
+        run: |
+          python -m pip uninstall -y veripattern
+          pip-audit --strict --progress-spinner off
 
       - name: Upload CycloneDX SBOM
         uses: actions/upload-artifact@v4
