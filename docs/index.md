@@ -15,7 +15,7 @@ pip install veripattern
 # Modular optional extras
 pip install "veripattern[cli]"       # Typer + Rich CLI
 pip install "veripattern[api]"       # FastAPI REST API + httpx registry client
-pip install "veripattern[gbdt]"      # XGBoost & LightGBM fold adapters
+pip install "veripattern[gbdt]"      # XGBoost & LightGBM fold adapters (macOS: `brew install libomp`)
 pip install "veripattern[ml]"        # PyTorch MLP fold adapter
 pip install "veripattern[postgres]"  # PostgreSQL + pgvector backend
 pip install "veripattern[duckdb]"    # DuckDB occurrence analytics backend

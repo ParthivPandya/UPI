@@ -78,7 +78,7 @@ pip install "veripattern[cli]"       # Typer + Rich CLI (`veripattern analyze`, 
 pip install "veripattern[api]"       # FastAPI + Uvicorn REST server & HTTP registry client
 pip install "veripattern[postgres]"  # PostgreSQL + pgvector backend
 pip install "veripattern[duckdb]"    # DuckDB fast occurrence analytics
-pip install "veripattern[gbdt]"      # XGBoost & LightGBM adapters
+pip install "veripattern[gbdt]"      # XGBoost & LightGBM adapters (macOS: run `brew install libomp`)
 pip install "veripattern[ml]"        # PyTorch MLP adapter
 pip install "veripattern[mcp]"       # FastMCP server for AI agents
 pip install "veripattern[s3]"        # S3-compatible artifact storage (boto3)

@@ -68,6 +68,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install OpenMP runtime on macOS for XGBoost/LightGBM
+        if: runner.os == 'macOS'
+        run: brew install libomp
+
       - name: Build sdist and wheel
         shell: bash
         run: |
