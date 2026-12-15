@@ -1,10 +1,9 @@
 """Tests for cross-modal alignment, occurrence scanner, streaming, learned DNA, SHACL/Turtle, migrations, pack updates, and UI explorer."""
 
 import numpy as np
-from fastapi.testclient import TestClient
+import pytest
 
 from veripattern.adapters.stream_and_ts import OptionalRiverDriftAdapter, compute_matrix_profile
-from veripattern.api.app import create_app
 from veripattern.core.migrations import migrate_envelope
 from veripattern.core.models import Modality, PatternDefinition, PatternFamily, PatternReview
 from veripattern.core.serialization import validate_shacl_optional
@@ -42,7 +41,12 @@ def test_executable_occurrence_scanner_and_rest_endpoint():
     assert len(occs) >= 2
     assert eng.storage.count_occurrences(motif_pat.pattern_id) >= len(occs)
 
-    # Also test REST API /occurrences/scan
+    # Also test REST API /occurrences/scan when [api] extra is installed
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from veripattern.api.app import create_app
+
     app = create_app(eng, allow_unauthenticated_local=True)
     client = TestClient(app)
     res = client.post(

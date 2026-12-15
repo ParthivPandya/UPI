@@ -5,10 +5,9 @@ import hashlib
 
 import numpy as np
 import pandas as pd
-from fastapi.testclient import TestClient
+import pytest
 
 from veripattern.adapters import UPIPatternFeatureTransformer, log_pattern_to_mlflow, to_pytorch_tensor
-from veripattern.api.app import create_app
 from veripattern.core.models import Modality, PatternDefinition, PatternFamily, VisibilityTier
 from veripattern.packs.manager import generate_ed25519_keypair
 from veripattern.privacy import FederatedPatternCoordinator, PrivacyBudget
@@ -102,6 +101,11 @@ def test_federated_dp_aggregation():
 
 
 def test_tenant_isolation_in_rest_api():
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from veripattern.api.app import create_app
+
     k_a = "key-tenant-a"
     k_b = "key-tenant-b"
     h_a = hashlib.sha256(k_a.encode()).hexdigest()

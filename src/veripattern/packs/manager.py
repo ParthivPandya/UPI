@@ -474,7 +474,12 @@ class RemoteRegistryClient:
         self.timeout = timeout
 
     def fetch_pack(self, pack_id: str, version: str = "latest") -> PatternPack:
-        import httpx
+        try:
+            import httpx
+        except ImportError as exc:
+            raise ImportError(
+                'RemoteRegistryClient requires optional HTTP dependencies. Install with `pip install "veripattern[api]"`.'
+            ) from exc
 
         resp = httpx.get(
             f"{self.base_url}/packs/{pack_id}/{version}",
@@ -485,7 +490,12 @@ class RemoteRegistryClient:
         return PatternPack.model_validate_json(resp.text)
 
     def publish_pack(self, pack: PatternPack) -> dict[str, Any]:
-        import httpx
+        try:
+            import httpx
+        except ImportError as exc:
+            raise ImportError(
+                'RemoteRegistryClient requires optional HTTP dependencies. Install with `pip install "veripattern[api]"`.'
+            ) from exc
 
         resp = httpx.post(
             f"{self.base_url}/packs",

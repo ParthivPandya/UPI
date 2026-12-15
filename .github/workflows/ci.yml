@@ -7,7 +7,7 @@ on:
     branches: [main, master]
 
 jobs:
-  lint-security-and-unit-tests:
+  lint-and-test:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -15,21 +15,18 @@ jobs:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
 
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out repository
+        uses: actions/checkout@v5
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install VeriPattern with dev and embedded adapter dependencies
+      - name: Install package with core extras and CI tools
         run: |
           python -m pip install --upgrade pip
-          if [ "${{ matrix.python-version }}" = "3.12" ]; then
-            pip install -e ".[dev,mcp,s3,duckdb,gbdt]"
-          else
-            pip install -e ".[dev,mcp,s3,duckdb]"
-          fi
+          python -m pip install -e ".[dev,cli,api,mcp,s3,duckdb,gbdt,docs]"
 
       - name: Run Ruff lint
         run: ruff check src tests
@@ -37,84 +34,125 @@ jobs:
       - name: Run Bandit security scan
         run: bandit -r src -q
 
-      - name: Run Pytest suite
+      - name: Validate strict MkDocs documentation build
+        if: matrix.python-version == '3.12'
+        run: mkdocs build --strict -d "${RUNNER_TEMP}/site_check"
+
+      - name: Run full pytest suite
         run: pytest -v
 
-      - name: Verify TypeScript SDK client (Python 3.12)
+      - name: Set up Node 22 for TypeScript SDK checks
         if: matrix.python-version == '3.12'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Run TypeScript SDK test suite (Python 3.12)
+      - name: Run TypeScript SDK tests
         if: matrix.python-version == '3.12'
-        run: node --experimental-strip-types --test sdk/typescript/veripattern-client.test.mjs sdk/typescript/upi-client.test.mjs
+        run: npm --prefix sdk/typescript test
 
-      - name: Verify sdist, wheel & clean venv installation (Python 3.12)
-        if: matrix.python-version == '3.12'
-        run: |
-          python -m pip install build twine
-          python -m build
-          twine check dist/*
-          python -m venv /tmp/vp-clean-env
-          /tmp/vp-clean-env/bin/pip install dist/*.whl
-          /tmp/vp-clean-env/bin/python -c "import veripattern, tomllib; from pathlib import Path; assert veripattern.__version__ == tomllib.loads(Path('pyproject.toml').read_text())['project']['version']"
-          /tmp/vp-clean-env/bin/python -W ignore::DeprecationWarning -c "import upi, veripattern; assert upi.PatternEngine is veripattern.PatternEngine"
-          /tmp/vp-clean-env/bin/veripattern --help
-          /tmp/vp-clean-env/bin/upi --help
+  cross-platform-compatibility:
+    needs: lint-and-test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
-  live-backends-integration:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: veripattern
-          POSTGRES_PASSWORD: veripattern_test_password
-          POSTGRES_DB: veripattern_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-      s3mock:
-        image: adobe/s3mock:latest
-        env:
-          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: veripattern-test-bucket
-        ports:
-          - 9000:9090
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install VeriPattern with live backend extras
+
+      - name: Build sdist and wheel
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --outdir dist
+
+      - name: Verify minimal bare wheel install (no extras)
+        shell: bash
+        run: |
+          set -e
+          VENV_CORE="${RUNNER_TEMP}/vp_core"
+          python -m venv "$VENV_CORE"
+          if [ -f "$VENV_CORE/Scripts/python.exe" ]; then
+            PY="$VENV_CORE/Scripts/python.exe"
+            CLI="$VENV_CORE/Scripts/veripattern.exe"
+          else
+            PY="$VENV_CORE/bin/python"
+            CLI="$VENV_CORE/bin/veripattern"
+          fi
+          "$PY" -m pip install --upgrade pip
+          WHEEL_PATH="$(ls dist/veripattern-*.whl | head -n 1)"
+          "$PY" -m pip install --no-cache-dir "$WHEEL_PATH"
+          "$PY" -m pip check
+          (
+            cd "${RUNNER_TEMP}"
+            "$PY" -c "import importlib.util, pandas as pd, veripattern, upi; opts=('fastapi','uvicorn','typer','rich','torch','xgboost','lightgbm','duckdb','psycopg2','fastmcp','boto3'); bad=[o for o in opts if importlib.util.find_spec(o) is not None]; assert not bad, bad; df=pd.DataFrame({'a':[float(i) for i in range(40)],'b':[float(i*2) for i in range(40)],'y':[i%2 for i in range(40)]}); rep=veripattern.analyze(df, target='y'); assert rep.leakage_report.passed; assert upi.__version__ == veripattern.__version__"
+          )
+          if "$CLI" --help; then
+            echo "Expected bare CLI entrypoint to exit cleanly with install guidance when [cli] is omitted"
+            exit 1
+          fi
+          "$PY" -m pip install --no-cache-dir pytest
+          "$PY" -m pytest -q
+
+      - name: Verify full [all] extras dependency compatibility & tests
+        shell: bash
+        run: |
+          set -e
+          VENV_ALL="${RUNNER_TEMP}/vp_all"
+          python -m venv "$VENV_ALL"
+          if [ -f "$VENV_ALL/Scripts/python.exe" ]; then
+            PY="$VENV_ALL/Scripts/python.exe"
+            CLI="$VENV_ALL/Scripts/veripattern.exe"
+            UPI_CLI="$VENV_ALL/Scripts/upi.exe"
+          else
+            PY="$VENV_ALL/bin/python"
+            CLI="$VENV_ALL/bin/veripattern"
+            UPI_CLI="$VENV_ALL/bin/upi"
+          fi
+          "$PY" -m pip install --upgrade pip
+          WHEEL_PATH="$(ls dist/veripattern-*.whl | head -n 1)"
+          "$PY" -m pip install --no-cache-dir "${WHEEL_PATH}[all]" pytest
+          "$PY" -m pip check
+          "$CLI" --help >/dev/null
+          "$UPI_CLI" --help >/dev/null
+          "$PY" -m pytest -q tests/test_packaging_extras.py tests/test_analyze_and_registry.py tests/test_adapters_hub_and_compliance.py tests/test_rebrand_compat.py tests/test_readme_examples.py
+
+  live-backends-integration:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Start PostgreSQL + pgvector and S3Mock services
+        run: docker compose -f docker-compose.backends.yml up -d --wait
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package with live database & object storage extras
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,postgres,duckdb,s3]"
-      - name: Wait for S3 HTTP server readiness and ensure bucket
-        run: |
-          python -c "
-          import time, boto3
-          from botocore.client import Config
-          s3 = boto3.client('s3', endpoint_url='http://127.0.0.1:9000', aws_access_key_id='veripatternadmin', aws_secret_access_key='veripatternadmin_password', config=Config(signature_version='s3v4', s3={'addressing_style': 'path'}), region_name='us-east-1')
-          for _ in range(30):
-              try:
-                  s3.list_buckets()
-                  break
-              except Exception:
-                  time.sleep(1)
-          existing = [b['Name'] for b in s3.list_buckets().get('Buckets', [])]
-          if 'veripattern-test-bucket' not in existing:
-              s3.create_bucket(Bucket='veripattern-test-bucket')
-          "
-      - name: Run live PostgreSQL+pgvector, DuckDB, and S3 integration suite
+          python -m pip install -e ".[dev,cli,api,postgres,duckdb,s3]"
+
+      - name: Run live PostgreSQL + pgvector, DuckDB, and S3 integration tests
         env:
-          VERIPATTERN_TEST_POSTGRES_DSN: "postgresql://veripattern:veripattern_test_password@127.0.0.1:5432/veripattern_test"
-          VERIPATTERN_TEST_S3_ENDPOINT: "http://127.0.0.1:9000"
-          VERIPATTERN_TEST_S3_BUCKET: "veripattern-test-bucket"
-          VERIPATTERN_TEST_S3_ACCESS_KEY: "veripatternadmin"
-          VERIPATTERN_TEST_S3_SECRET_KEY: "veripatternadmin_password"
-        run: pytest tests/test_backends_integration.py -v
+          VERIPATTERN_TEST_POSTGRES_DSN: postgresql://veripattern:veripattern_test_password@127.0.0.1:5432/veripattern_test
+          VERIPATTERN_TEST_S3_ENDPOINT: http://127.0.0.1:9090
+          VERIPATTERN_TEST_S3_BUCKET: veripattern-test-bucket
+        run: pytest -v tests/test_backends_integration.py
+
+      - name: Tear down backend containers
+        if: always()
+        run: docker compose -f docker-compose.backends.yml down -v

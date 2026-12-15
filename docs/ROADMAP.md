@@ -1,6 +1,9 @@
-# UPI Roadmap
+# VeriPattern Roadmap
 
-- **P0 (Implemented):** Universal Pattern Envelope, Pattern DNA (8 signatures), SQLite Registry, Ingestion Engine, Pluggable Discovery Engine, Python SDK, Automated Tests.
-- **P1 (Implemented):** Validation Engine (bootstrap, permutation, BH FDR, leakage guards, calibration, sensitivity), Hybrid Matching, Contradiction Engine, Composition Grammar, Transferability & Negative-Transfer Detection, Explanation Engine.
-- **P2 (Implemented):** Immutable Evolution Engine, KS/Frequency Drift Monitor, Image/Video/Spatial/FFT/Shapelet discovery, Signed Pattern Packs (HMAC + Ed25519), Laplace DP & Federated Coordinator, FastAPI REST API (RBAC + Tenant Isolation), Typer CLI, PostgreSQL + S3 adapters.
-- **P3 (Future Ecosystem):** Native `.NET` / `Java` / `TypeScript` / `Rust` SDK clients, hosted public Pattern Hub service, and community benchmark leaderboards.
+- **Phase 1 — Core Pattern Infrastructure (Implemented):** Universal Pattern Envelope, Pattern DNA (8 signatures), SQLite WAL Registry, Pluggable Ingestion & Discovery Engine, Python SDK, Automated Tests.
+- **Phase 2 — Scientific Validation & Security (Implemented):** Validation Engine (block bootstrap/permutation, BH FDR across full hypothesis family, causal claim gates), 10-Check `LeakageAuditor`, 4-Tier Cryptographic Replication Attestation, Contradiction & Composition Grammar, Transferability & Negative-Transfer Evaluation, Signed `.vpack.json` Pattern Packs.
+- **Phase 3 — Rebrand, Developer UX & Cross-OS Distribution (Implemented in `v0.6.x`):**
+  - Rebrand to **VeriPattern** (`veripattern`) with tested `upi` deprecation shim and `@veripattern/sdk` TypeScript client.
+  - One-call `veripattern.analyze(...)` API & CLI, SQLite `ExperimentRegistry`, live `XGBoost`/`LightGBM`/`PyTorch` adapters, hardened non-root `Dockerfile`, `conda/meta.yaml`, and lean optional extras (`[cli]`, `[api]`, `[postgres]`, `[duckdb]`, `[gbdt]`, `[ml]`, `[mcp]`, `[s3]`, `[docs]`, `[all]`).
+  - Cross-OS CI matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`) + MkDocs Material documentation site.
+- **Phase 4 — Future Ecosystem (Not Yet Implemented):** Hosted public multi-tenant Pattern Hub service, native `.NET` / `Java` / `Rust` SDK clients, neural multimodal encoders (`IMAGE` / `AUDIO` / `VIDEO`), and public community benchmark leaderboards.

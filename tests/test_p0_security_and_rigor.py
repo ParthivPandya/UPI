@@ -7,9 +7,7 @@ import hashlib
 import numpy as np
 import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
 
-from veripattern.api.app import create_app
 from veripattern.benchmarks.suite import _benchmark_public_datasets_comparison
 from veripattern.core.models import (
     ContextSpec,
@@ -362,6 +360,11 @@ def test_pack_security_fail_closed_tamper_rollback_and_dependencies(tmp_path):
 
 
 def test_api_fail_closed_rbac_tenant_isolation_limits_and_scorecard():
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from veripattern.api.app import create_app
+
     eng = PatternEngine(":memory:")
     p_t1 = PatternDefinition(
         pattern_id="P-T1-PRIV",

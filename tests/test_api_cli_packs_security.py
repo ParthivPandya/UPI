@@ -2,18 +2,20 @@
 
 import hashlib
 
-from fastapi.testclient import TestClient
-from typer.testing import CliRunner
+import pytest
 
-from veripattern.api.app import create_app
 from veripattern.benchmarks import run_all_benchmarks
-from veripattern.cli.main import app as cli_app
 from veripattern.core.models import PatternDefinition, PatternFamily
 from veripattern.privacy import PrivacyBudget, laplace_count, laplace_rate
 from veripattern.sdk.engine import PatternEngine
 
 
 def test_rest_api_rbac_and_lifecycle():
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from veripattern.api.app import create_app
+
     secret_key = "veripattern-secret-token"
     key_hash = hashlib.sha256(secret_key.encode("utf-8")).hexdigest()
     eng = PatternEngine(":memory:")
@@ -82,13 +84,18 @@ def test_differential_privacy_budget():
 
 
 def test_cli_and_three_domain_benchmarks():
-    runner = CliRunner()
-    res = runner.invoke(cli_app, ["--help"])
-    assert res.exit_code == 0
-    assert "discover" in res.stdout
-
     report = run_all_benchmarks(seed=42)
     assert len(report["domains"]) == 3
     assert report["domains"][0]["motif_found"] is True
     assert report["domains"][1]["sequential_discovered"] >= 1
     assert report["domains"][2]["tabular_discovered"] >= 1
+
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from veripattern.cli.main import app as cli_app
+
+    runner = CliRunner()
+    res = runner.invoke(cli_app, ["--help"])
+    assert res.exit_code == 0
+    assert "discover" in res.stdout

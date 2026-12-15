@@ -1,6 +1,6 @@
-# Competitive Benchmark Report (`veripattern v0.6.0`)
+# Competitive Benchmark Report (`veripattern v0.6.1`)
 
-**Generated From Artifact:** [`benchmarks/results/latest_seed42.json`](../benchmarks/results/latest_seed42.json)  
+**Generated From Artifact:** [`benchmarks/results/latest_seed42.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/results/latest_seed42.json)  
 **Environment:** `Python 3.14.3` · `Windows-11-10.0.26300-SP0` · `numpy 2.4.4` · `pandas 3.0.5` · `scipy 1.17.1` · `scikit-learn 1.8.0` · `seed=42`
 
 ---

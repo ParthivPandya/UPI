@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1] - 2026-12-15
+### Lean Core Packaging, Cross-OS CI Matrix, Searchable Docs & Metadata Sync
+- **Slimmer Core Dependencies (`pyproject.toml`):** Separated `typer`/`rich` (`[cli]`), `fastapi`/`uvicorn`/`httpx` (`[api]`), and added `[docs]` and `[all]` extras cleanly alongside `[postgres]`, `[duckdb]`, `[gbdt]`, `[ml]`, `[mcp]`, and `[s3]`, with actionable `ImportError` / CLI entrypoint messages when optional extras are omitted. Updated `Dockerfile` to install `".[cli,api]"`.
+- **Cross-Platform CI Matrix (`.github/workflows/ci.yml`):** Expanded CI to `ubuntu-latest`, `windows-latest`, and `macos-latest` with isolated zero-extra bare wheel smoke checks (`pip install dist/*.whl`) alongside full extra test suites and `pip check`.
+- **Searchable Versioned Documentation Site (`mkdocs.yml`, `.github/workflows/docs.yml`):** Added MkDocs Material site publishing to GitHub Pages and updated `[project.urls].Documentation` & GitHub repo metadata.
+- **Reconciled Gap Analysis & Conda Recipe (`docs/ARCHITECTURE_GAP_ANALYSIS.md`, `conda/meta.yaml`):** Updated gap analysis to reflect `v0.6.x` fixes and populated real PyPI sdist SHA-256 metadata in `conda/meta.yaml`.
+
 ## [0.6.0] - 2026-12-14
 ### Rebrand to VeriPattern, Core Correctness Fixes, Leakage Auditor & 4-Tier Provenance
 - **Complete Rebrand (`UPI` / `upi-engine` -> `VeriPattern` / `veripattern`):** Selected `VeriPattern` after registry/trademark screening (`docs/BRAND_NAME_DECISION.md`); migrated core package to `src/veripattern/`, CLI `veripattern`, TypeScript SDK `@veripattern/sdk`, `.vpack.json` packs, hardened non-root `Dockerfile`, and `conda/meta.yaml`, while preserving a tested deprecation-warning `src/upi/__init__.py` compatibility shim (`docs/MIGRATION_GUIDE.md`).

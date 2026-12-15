@@ -5,6 +5,7 @@
 **Leakage-Free ML Validation, Independent Replication & Reusable Machine-Discovered Knowledge Infrastructure**
 
 [![PyPI version](https://img.shields.io/pypi/v/veripattern.svg)](https://pypi.org/project/veripattern/)
+[![Docs](https://img.shields.io/badge/docs-mkdocs_pages-teal.svg)](https://parthivpandya.github.io/VeriPattern/)
 [![CI](https://github.com/ParthivPandya/VeriPattern/actions/workflows/ci.yml/badge.svg)](https://github.com/ParthivPandya/VeriPattern/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://www.python.org/downloads/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -23,7 +24,7 @@
 
 Machine learning workflows repeatedly fail for avoidable scientific reasons: target leakage, future information in time-series fills, overlapping train/test entities, multiple-testing noise promoted as discovery, and transferring patterns to incompatible populations where they silently degrade accuracy.
 
-**VeriPattern** (`veripattern v0.6.0`, evolved from **Universal Pattern Intelligence / UPI**) solves both immediate ML reliability and long-term reusable pattern intelligence:
+**VeriPattern** (`veripattern v0.6.1`, evolved from **Universal Pattern Intelligence / UPI**) solves both immediate ML reliability and long-term reusable pattern intelligence:
 
 1. **Immediate Developer Value (`veripattern.analyze`):** Run a 10-point leakage audit, chronological walk-forward validation, fold-isolated baseline vs. assisted transfer comparison, and export HTML/JSON reports in one call.
 2. **Scientific Integrity Guarantees:**
@@ -69,16 +70,19 @@ flowchart LR
 ### 1. Installation
 
 ```bash
-# Core local-first package (SQLite + scientific Python + FastAPI + CLI)
+# Minimal core engine (numpy, scipy, pandas, scikit-learn, networkx, pydantic, cryptography)
 pip install veripattern
 
 # Optional extras
-pip install "veripattern[gbdt]"      # XGBoost & LightGBM adapters
-pip install "veripattern[ml]"        # PyTorch MLP adapter
+pip install "veripattern[cli]"       # Typer + Rich CLI (`veripattern analyze`, `benchmark`, ...)
+pip install "veripattern[api]"       # FastAPI + Uvicorn REST server & HTTP registry client
 pip install "veripattern[postgres]"  # PostgreSQL + pgvector backend
 pip install "veripattern[duckdb]"    # DuckDB fast occurrence analytics
+pip install "veripattern[gbdt]"      # XGBoost & LightGBM adapters
+pip install "veripattern[ml]"        # PyTorch MLP adapter
 pip install "veripattern[mcp]"       # FastMCP server for AI agents
 pip install "veripattern[s3]"        # S3-compatible artifact storage (boto3)
+pip install "veripattern[all]"       # All optional runtime extras
 ```
 
 > **Migrating from `upi-engine` (`UPI`)?** Read [`docs/MIGRATION_GUIDE.md`](docs/MIGRATION_GUIDE.md). Legacy `import upi` and the `upi` CLI alias remain bundled with a deprecation warning through `v0.x`.
@@ -174,7 +178,7 @@ print("State:", assoc.pattern.lifecycle.verification_state.value, "| Trust Tier:
 
 ---
 
-## 📊 Reproducible Benchmarks (`veripattern v0.6.0`, `seed=42`)
+## 📊 Reproducible Benchmarks (`veripattern v0.6.1`, `seed=42`)
 
 Reproduce every metric cleanly into [`benchmarks/results/latest_seed42.json`](benchmarks/results/latest_seed42.json):
 
@@ -183,7 +187,7 @@ veripattern benchmark
 python scripts/run_reproducible_benchmarks.py --seed 42 --output benchmarks/results/latest_seed42.json
 ```
 
-| Suite / Experiment | Observed Results (`veripattern v0.6.0`, `seed=42`) |
+| Suite / Experiment | Observed Results (`veripattern v0.6.1`, `seed=42`) |
 |---|---|
 | **`industrial_time_series` *(Synthetic Walk-Forward Transfer)*** | Discovered `4` patterns (`motif_found=true`), independent validation (`eff=0.386`, `adj_p=0.049505`); `walk_forward` Plant A→C lifted accuracy **`0.6957 → 0.9739`** (`+0.2783`, `95% CI [+0.0572, +0.4993]`, `p=0.025021`, `positive_transfer`, `PR-AUC 0.8501 → 0.9942`, `Brier 0.1917 → 0.0301`) vs. noise ablation **`0.6696`** (`inconclusive`) |
 | **`competitive_baselines` *(`UCI Wine` 5-Fold Stratified CV)*** | `LogisticRegression`: **`0.9833`** (`143.02 ms`, `90.48 KB`) · **`VeriPattern + LogReg`**: **`0.9833`** acc / **`0.9834`** F1 (`16483.08 ms`, `1126.59 KB`) · `RandomForest`: `0.9775` · `PyTorch MLP`: `0.9721` (`143272.32 KB`) · `LightGBM`: `0.9606` · `XGBoost`: `0.9549` *(honest latency/utility trade-off documented in [COMPETITIVE_BENCHMARK_REPORT.md](docs/COMPETITIVE_BENCHMARK_REPORT.md))* |
@@ -232,7 +236,7 @@ VeriPattern/
 
 ## 📚 Documentation Index
 
-- **Getting Started & Migration:** [API Reference](docs/API_REFERENCE.md) · [Migration Guide (`UPI → VeriPattern`)](docs/MIGRATION_GUIDE.md) · [Case Studies](docs/CASE_STUDIES.md)
+- **Getting Started & Migration:** [API Reference](docs/API_REFERENCE.md) · [Documentation Portal](https://parthivpandya.github.io/VeriPattern/) · [Migration Guide (`UPI → VeriPattern`)](docs/MIGRATION_GUIDE.md) · [Case Studies](docs/CASE_STUDIES.md)
 - **Benchmarks & Research:** [Competitive Benchmark Report](docs/COMPETITIVE_BENCHMARK_REPORT.md) · [Benchmark Methodology](docs/BENCHMARK_METHODOLOGY.md) · [Research Paper Draft (`PAPER.md`)](docs/PAPER.md) · [Competitor Analysis](docs/COMPETITOR_ANALYSIS.md)
 - **Architecture & Audits:** [Current State Audit](docs/CURRENT_STATE_AUDIT.md) · [Feature Support Matrix](docs/FEATURE_SUPPORT_MATRIX.md) · [Brand Decision](docs/BRAND_NAME_DECISION.md) · [Changelog](CHANGELOG.md)
 - **Security & Governance:** [Security Policy](docs/SECURITY.md) · [Governance](docs/GOVERNANCE.md) · [Maintainers](docs/MAINTAINERS.md) · [Release Checklist](docs/RELEASE_CHECKLIST.md) · [License Policy](docs/LICENSE_POLICY.md)

@@ -14,7 +14,7 @@ RUN groupadd --system veripattern && \
     mkdir -p /data && \
     chown -R veripattern:veripattern /app /data && \
     python -m pip install --upgrade pip && \
-    python -m pip install .
+    python -m pip install ".[cli,api]"
 
 USER veripattern
 

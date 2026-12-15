@@ -7,15 +7,15 @@ package:
 
 source:
   url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
-  # Populate actual sha256 after publishing veripattern {{ version }} sdist to PyPI
+  sha256: 1eb5b085137feaf2c8cd6f755452616c8a6cca35be8fec507fe9750a345a0358
 
 build:
   number: 0
   noarch: python
   script: {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
   entry_points:
-    - veripattern = veripattern.cli.main:app
-    - upi = veripattern.cli.main:legacy_upi_app
+    - veripattern = veripattern.cli:cli_entrypoint
+    - upi = veripattern.cli:legacy_upi_entrypoint
 
 requirements:
   host:
@@ -32,10 +32,6 @@ requirements:
     - networkx >=3.2
     - pydantic >=2.6
     - jsonschema >=4.20
-    - fastapi >=0.110
-    - uvicorn >=0.27
-    - typer >=0.12
-    - rich >=13.7
     - cryptography >=42.0
     - packaging >=24.0
 
@@ -44,14 +40,18 @@ test:
     - veripattern
     - veripattern.sdk
     - veripattern.transfer
+    - veripattern.leakage
   commands:
-    - veripattern --help
+    - python -c "import veripattern; assert veripattern.__version__ == '{{ version }}'"
 
 about:
   home: https://github.com/ParthivPandya/VeriPattern
+  doc_url: https://parthivpandya.github.io/VeriPattern/
   license: Apache-2.0
   license_family: APACHE
   license_file: LICENSE
   summary: Leakage-free ML validation, independent replication, transferability checks, and reusable pattern knowledge infrastructure.
-  doc_url: https://github.com/ParthivPandya/VeriPattern/tree/main/docs
-  dev_url: https://github.com/ParthivPandya/VeriPattern
+
+extra:
+  recipe-maintainers:
+    - ParthivPandya

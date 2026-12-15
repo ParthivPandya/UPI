@@ -21,6 +21,7 @@ from veripattern.storage.s3_adapter import S3ObjectStorageAdapter
 
 def test_duckdb_live_disk_persistence_recovery_and_concurrent_queries(tmp_path):
     """Test real embedded DuckDB analytical backend persistence, close/reopen recovery, and concurrent reads."""
+    pytest.importorskip("duckdb")
     sqlite_path = tmp_path / "duck_meta.db"
     duck_path = tmp_path / "duck_occ.duckdb"
     backend = DuckDBAnalyticalStorageBackend(sqlite_path=sqlite_path, duckdb_path=duck_path)

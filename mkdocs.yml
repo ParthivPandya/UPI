@@ -1,0 +1,93 @@
+site_name: VeriPattern Documentation (v0.6.1)
+site_description: Leakage-free ML validation, independent replication provenance, transferability checks, and reusable pattern knowledge infrastructure.
+site_url: https://parthivpandya.github.io/VeriPattern/
+repo_url: https://github.com/ParthivPandya/VeriPattern
+repo_name: ParthivPandya/VeriPattern
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - tables
+  - fenced_code
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - API Reference: API_REFERENCE.md
+      - Migration Guide (UPI -> VeriPattern): MIGRATION_GUIDE.md
+      - Case Studies: CASE_STUDIES.md
+      - Feature Support Matrix: FEATURE_SUPPORT_MATRIX.md
+  - Architecture & Core Specs:
+      - Architecture Overview: ARCHITECTURE.md
+      - Vision: VISION.md
+      - Universal Pattern Envelope: UNIVERSAL_PATTERN_SPEC.md
+      - Pattern DNA Spec: PATTERN_DNA_SPEC.md
+      - Discovery Engine: DISCOVERY_ENGINE.md
+      - Evidence & Validation: EVIDENCE_AND_VALIDATION.md
+      - Transferability & Drift: TRANSFERABILITY.md
+      - Pattern Evolution: PATTERN_EVOLUTION.md
+      - Storage Backends: STORAGE_BACKENDS.md
+      - Plugin Development: PLUGIN_DEVELOPMENT.md
+  - Benchmarks & Research:
+      - Reproducible Benchmarks: BENCHMARKS.md
+      - Competitive Benchmark Report: COMPETITIVE_BENCHMARK_REPORT.md
+      - Benchmark Methodology: BENCHMARK_METHODOLOGY.md
+      - Paper Draft: PAPER.md
+      - Competitor Analysis: COMPETITOR_ANALYSIS.md
+      - Prior Art Review: RESEARCH_AND_PRIOR_ART_REVIEW.md
+      - Research References: RESEARCH_REFERENCES.md
+  - Audits & Governance:
+      - Current State Audit: CURRENT_STATE_AUDIT.md
+      - Architecture Gap Analysis: ARCHITECTURE_GAP_ANALYSIS.md
+      - Roadmap: ROADMAP.md
+      - Security Policy: SECURITY.md
+      - Security & Privacy Plan: SECURITY_AND_PRIVACY_PLAN.md
+      - Privacy: PRIVACY.md
+      - Governance: GOVERNANCE.md
+      - Maintainers: MAINTAINERS.md
+      - Release Checklist: RELEASE_CHECKLIST.md
+      - License Policy: LICENSE_POLICY.md
+      - Brand Decision Record: BRAND_NAME_DECISION.md
+      - ADRs & RFCs:
+          - ADR-001 Pattern Envelope: adr/ADR-001-universal-pattern-envelope.md
+          - ADR-002 Local-First No Mandatory LLM: adr/ADR-002-local-first-no-mandatory-llm.md
+          - RFC Template: rfcs/0000-template.md
+  - Historical v0.5.0 Baseline Archives:
+      - Project Baseline Audit: PROJECT_BASELINE_AUDIT.md
+      - Current Capability Matrix: CURRENT_CAPABILITY_MATRIX.md
+      - Technical Debt Register: TECHNICAL_DEBT_REGISTER.md
+      - Implementation Roadmap: IMPLEMENTATION_ROADMAP.md
+      - Release & Version Audit: RELEASE_AND_VERSION_AUDIT.md
+      - Rebranding Migration Plan: REBRANDING_MIGRATION_PLAN.md
+      - Manual Rebranding Actions: MANUAL_REBRANDING_ACTIONS.md
+      - Acceptance Criteria: UPI_ACCEPTANCE_CRITERIA.md

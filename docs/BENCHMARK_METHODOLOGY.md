@@ -6,7 +6,7 @@ All VeriPattern benchmarks obey strict scientific hygiene so published metrics a
 
 ## 1. Evidence Level Taxonomy
 
-Every benchmark entry in [`benchmarks/manifest.json`](../benchmarks/manifest.json) declares its exact evidence classification:
+Every benchmark entry in [`benchmarks/manifest.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/manifest.json) declares its exact evidence classification:
 
 1. **`dataset_replication`:** Disjoint or stratified fold-isolated evaluation on an established public benchmark dataset (`UCI Wine`, `UCI Diabetes`, `UCI Digits`), executing pattern discovery and preprocessing **exclusively inside each training fold**.
 2. **`project_reuse`:** Partitioned split reuse simulating two pipelines consuming different slices of one public cohort (`UCI Breast Cancer`: even indices → odd indices), explicitly labeled as partitioned reuse rather than external population replication.

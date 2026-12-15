@@ -6,10 +6,9 @@ import json
 
 import numpy as np
 import pandas as pd
-from typer.testing import CliRunner
+import pytest
 
 import veripattern
-from veripattern.cli.main import app as cli_app
 from veripattern.registry import ExperimentRegistry
 
 
@@ -104,6 +103,11 @@ def test_analyze_timeseries_walk_forward_and_cli(tmp_path):
     assert rep.modality == "time_series"
     assert rep.cv_strategy == "walk_forward"
     assert rep.transfer_report is None or rep.transfer_report.timestamps_verified is True
+
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from veripattern.cli.main import app as cli_app
 
     runner = CliRunner()
     html_out = tmp_path / "cli_rep.html"

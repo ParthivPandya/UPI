@@ -7,9 +7,9 @@ veripattern benchmark
 python scripts/run_reproducible_benchmarks.py --seed 42 --output benchmarks/results/latest_seed42.json
 ```
 
-Dataset provenance, licenses, and split definitions live in [benchmarks/manifest.json](../benchmarks/manifest.json), with archived JSON outputs in [`benchmarks/results/latest_seed42.json`](../benchmarks/results/latest_seed42.json). Full comparative methodology and tables are in [COMPETITIVE_BENCHMARK_REPORT.md](COMPETITIVE_BENCHMARK_REPORT.md) and [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md).
+Dataset provenance, licenses, and split definitions live in [`benchmarks/manifest.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/manifest.json), with archived JSON outputs in [`benchmarks/results/latest_seed42.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/results/latest_seed42.json). Full comparative methodology and tables are in [COMPETITIVE_BENCHMARK_REPORT.md](COMPETITIVE_BENCHMARK_REPORT.md) and [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md).
 
-## Observed Baseline Results (`veripattern v0.6.0`, `seed=42`, `Python 3.14.3`)
+## Observed Baseline Results (`veripattern v0.6.1`, `seed=42`, `Python 3.14.3`)
 
 1. **Industrial Time Series (`industrial_time_series`, Synthetic Deterministic):**
    - Discovered `4` patterns (`motif_found: true`), independently replicated via non-overlapping moving-block/block-permutation validation (`verification_state: "verified"`, `eval_effect_size: 0.386`, `eval_adjusted_p_value: 0.049505`).

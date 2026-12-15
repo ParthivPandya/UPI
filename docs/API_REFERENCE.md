@@ -1,4 +1,4 @@
-# API Reference (`VeriPattern v0.6.0`)
+# API Reference (`VeriPattern v0.6.1`)
 
 ## 1. High-Level Developer API (Recommended Entry Point)
 ```python

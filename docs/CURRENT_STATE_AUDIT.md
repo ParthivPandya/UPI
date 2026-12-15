@@ -1,6 +1,6 @@
-# Current State Audit (`VeriPattern v0.6.0` — formerly `UPI`)
+# Current State Audit (`VeriPattern v0.6.1` — formerly `UPI`)
 
-**Updated:** 2026-12-14 (`veripattern v0.6.0`)  
+**Updated:** 2026-12-15 (`veripattern v0.6.1`)  
 **Repository:** `https://github.com/ParthivPandya/VeriPattern`  
 
 ## 1. Major Improvements Completed in `v0.6.0`

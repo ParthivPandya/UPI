@@ -7,9 +7,9 @@ import sys
 import types
 from concurrent.futures import ThreadPoolExecutor
 
-import httpx
 import numpy as np
 import pandas as pd
+import pytest
 
 from veripattern.benchmarks import run_all_benchmarks
 from veripattern.core.models import (
@@ -201,7 +201,14 @@ def test_concurrent_sqlite_writes_and_mocked_postgres_and_remote_registry(monkey
     hits = pg.search_by_embedding([0.1, 0.2, 0.3, 0.4], limit=5)
     assert hits == [("P1", 0.92)]
 
-    # Mock RemoteRegistryClient HTTP transport
+    # DuckDB clear ImportError when missing
+    try:
+        DuckDBAnalyticalStorageBackend()
+    except ImportError as exc:
+        assert "duckdb" in str(exc)
+
+    # Mock RemoteRegistryClient HTTP transport when httpx is available
+    httpx = pytest.importorskip("httpx")
     pack = PatternPack(pack_id="remote.demo", name="Remote Demo", version="1.0.0")
 
     def _mock_get(url, headers=None, timeout=15.0):
@@ -215,12 +222,6 @@ def test_concurrent_sqlite_writes_and_mocked_postgres_and_remote_registry(monkey
     client = RemoteRegistryClient("https://registry.example.com", api_key="secret")
     assert client.fetch_pack("remote.demo").pack_id == "remote.demo"
     assert client.publish_pack(pack)["status"] == "published"
-
-    # DuckDB clear ImportError when missing
-    try:
-        DuckDBAnalyticalStorageBackend()
-    except ImportError as exc:
-        assert "duckdb" in str(exc)
 
 
 def test_extended_benchmark_quality_and_lifecycle():

@@ -6,9 +6,8 @@ import hashlib
 
 import numpy as np
 import pandas as pd
-from fastapi.testclient import TestClient
+import pytest
 
-from veripattern.api.app import create_app
 from veripattern.core.models import (
     ContextSpec,
     EvaluationRequest,
@@ -219,6 +218,11 @@ def test_dna_coverage_uncertainty_and_calibration():
 
 
 def test_api_v1_replication_preranking_tenant_filter_streamed_size_and_trusted_keys():
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from veripattern.api.app import create_app
+
     eng = PatternEngine(":memory:")
     # Register 12 tenant-1 private patterns matching 'canary_token', plus 1 public pattern matching 'canary_token'
     for i in range(12):

@@ -322,7 +322,7 @@ def test_universal_detectors_all_families_dna_named_features_publisher_rotation_
     assert ok_new
 
     # Real boto3 S3 serialization roundtrip tested via botocore Stubber
-    import boto3
+    boto3 = pytest.importorskip("boto3")
     from botocore.response import StreamingBody
 
     s3_client = boto3.client("s3", region_name="us-east-1", aws_access_key_id="test", aws_secret_access_key="test")

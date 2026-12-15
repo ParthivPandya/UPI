@@ -348,10 +348,19 @@ def serve(
     port: int = typer.Option(8000, help="Bind port"),
     db: str = typer.Option("veripattern_registry.db", help="SQLite registry path"),
 ) -> None:
-    """Start the UPI REST API server."""
-    import uvicorn
+    """Start the VeriPattern REST API server."""
+    try:
+        import uvicorn
 
-    from veripattern.api.app import create_app
+        from veripattern.api.app import create_app
+    except ImportError as exc:
+        typer.secho(
+            f"VeriPattern REST API requires optional dependencies (missing '{exc.name}'). "
+            'Install with `pip install "veripattern[api]"`.',
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(code=1) from exc
 
     eng = _get_engine(db)
     fastapi_app = create_app(
@@ -365,8 +374,17 @@ def serve(
 def mcp(
     db: str = typer.Option("veripattern_registry.db", help="SQLite registry path"),
 ) -> None:
-    """Start the UPI Model Context Protocol (MCP) server over stdio for AI agents."""
-    from veripattern.mcp.server import create_mcp_server
+    """Start the VeriPattern Model Context Protocol (MCP) server over stdio for AI agents."""
+    try:
+        from veripattern.mcp.server import create_mcp_server
+    except ImportError as exc:
+        typer.secho(
+            f"VeriPattern MCP server requires optional dependencies (missing '{exc.name}'). "
+            'Install with `pip install "veripattern[mcp]"`.',
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(code=1) from exc
 
     server = create_mcp_server(db_path=db)
     server.run()

@@ -1,4 +1,4 @@
-# Feature Support Matrix (`veripattern v0.6.0`)
+# Feature Support Matrix (`veripattern v0.6.1`)
 
 > **Transparency Notice:** Capabilities are separated strictly by actual verified implementation tier so core tested features are never conflated with experimental descriptors or unbuilt external services.
 
