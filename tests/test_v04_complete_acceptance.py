@@ -7,7 +7,6 @@ import io
 import numpy as np
 import pandas as pd
 import pytest
-from botocore.stub import Stubber
 from sklearn.datasets import load_digits
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.pipeline import Pipeline
@@ -324,6 +323,7 @@ def test_universal_detectors_all_families_dna_named_features_publisher_rotation_
     # Real boto3 S3 serialization roundtrip tested via botocore Stubber
     boto3 = pytest.importorskip("boto3")
     from botocore.response import StreamingBody
+    from botocore.stub import Stubber
 
     s3_client = boto3.client("s3", region_name="us-east-1", aws_access_key_id="test", aws_secret_access_key="test")
     stub = Stubber(s3_client)
