@@ -1,4 +1,4 @@
-site_name: VeriPattern Documentation (v0.6.1)
+site_name: VeriPattern Documentation (v0.7.0)
 site_description: Leakage-free ML validation, independent replication provenance, transferability checks, and reusable pattern knowledge infrastructure.
 site_url: https://parthivpandya.github.io/VeriPattern/
 repo_url: https://github.com/ParthivPandya/VeriPattern
@@ -66,7 +66,9 @@ nav:
       - Competitor Analysis: COMPETITOR_ANALYSIS.md
       - Prior Art Review: RESEARCH_AND_PRIOR_ART_REVIEW.md
       - Research References: RESEARCH_REFERENCES.md
-  - Audits & Governance:
+  - Audits, Trust & Governance:
+      - Trust & Evidence Center: TRUST_AND_EVIDENCE.md
+      - Replication Programme: REPLICATION_PROGRAMME.md
       - Current State Audit: CURRENT_STATE_AUDIT.md
       - Architecture Gap Analysis: ARCHITECTURE_GAP_ANALYSIS.md
       - Roadmap: ROADMAP.md

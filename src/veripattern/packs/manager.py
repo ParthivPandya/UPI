@@ -51,20 +51,45 @@ def _parse_semver(ver: str) -> Version:
 
 
 class TrustedKeyStore:
-    """Stores pinned publisher public keys, supports key rotation, and enforces revocations."""
+    """Stores pinned publisher and independent-auditor public keys with expiry, role separation, rotation, and revocation."""
 
     def __init__(self, initial_keys: dict[str, bytes] | None = None) -> None:
         self._keys: dict[str, bytes] = dict(initial_keys or {})
         self._publishers: dict[str, str] = {}
+        self._roles: dict[str, str] = {kid: "publisher" for kid in self._keys}
+        self._expires_at: dict[str, Any] = {}
         self._revoked: dict[str, str] = {}
+        self._audit_history: list[dict[str, Any]] = []
 
-    def register_key(self, public_pem: bytes, key_id: str | None = None, *, publisher_id: str = "") -> str:
+    def register_key(
+        self,
+        public_pem: bytes,
+        key_id: str | None = None,
+        *,
+        publisher_id: str = "",
+        key_role: str = "publisher",
+        expires_at: Any | None = None,
+    ) -> str:
+        from datetime import UTC, datetime
+
         kid = key_id or compute_key_id(public_pem)
         if kid in self._revoked:
             raise ValueError(f"Key '{kid}' is revoked ({self._revoked[kid]}) and cannot be re-registered.")
         self._keys[kid] = public_pem
+        self._roles[kid] = key_role
+        self._expires_at[kid] = expires_at
         if publisher_id:
             self._publishers[kid] = publisher_id
+        self._audit_history.append(
+            {
+                "event": "register_key",
+                "key_id": kid,
+                "actor_id": publisher_id,
+                "key_role": key_role,
+                "expires_at": expires_at.isoformat() if expires_at is not None else None,
+                "timestamp": datetime.now(UTC).isoformat(),
+            }
+        )
         return kid
 
     def register_publisher(
@@ -73,6 +98,7 @@ class TrustedKeyStore:
         public_pem: bytes,
         *,
         expected_fingerprint: str | None = None,
+        expires_at: Any | None = None,
     ) -> str:
         """Pin a publisher's public key fingerprint explicitly (fails if PEM does not match pinned fingerprint)."""
         kid = compute_key_id(public_pem)
@@ -80,29 +106,98 @@ class TrustedKeyStore:
             raise ValueError(
                 f"Publisher '{publisher_id}' key fingerprint mismatch: expected '{expected_fingerprint}', got '{kid}'."
             )
-        return self.register_key(public_pem, key_id=kid, publisher_id=publisher_id)
+        return self.register_key(
+            public_pem,
+            key_id=kid,
+            publisher_id=publisher_id,
+            key_role="publisher",
+            expires_at=expires_at,
+        )
+
+    def register_auditor(
+        self,
+        auditor_id: str,
+        public_pem: bytes,
+        *,
+        expected_fingerprint: str | None = None,
+        expires_at: Any | None = None,
+        credential_ref: str = "",
+    ) -> str:
+        """Pin an explicitly trusted third-party independent auditor's Ed25519 public key."""
+        from datetime import UTC, datetime
+
+        kid = compute_key_id(public_pem)
+        if expected_fingerprint and kid != expected_fingerprint:
+            raise ValueError(
+                f"Auditor '{auditor_id}' key fingerprint mismatch: expected '{expected_fingerprint}', got '{kid}'."
+            )
+        registered = self.register_key(
+            public_pem,
+            key_id=kid,
+            publisher_id=auditor_id,
+            key_role="independent_auditor",
+            expires_at=expires_at,
+        )
+        if credential_ref:
+            self._audit_history.append(
+                {
+                    "event": "auditor_credential_bound",
+                    "key_id": registered,
+                    "auditor_id": auditor_id,
+                    "credential_ref": credential_ref,
+                    "timestamp": datetime.now(UTC).isoformat(),
+                }
+            )
+        return registered
 
     def revoke_key(self, key_id: str, reason: str = "revoked_by_policy") -> None:
+        from datetime import UTC, datetime
+
         self._revoked[key_id] = reason
         self._keys.pop(key_id, None)
+        self._audit_history.append(
+            {
+                "event": "revoke_key",
+                "key_id": key_id,
+                "reason": reason,
+                "timestamp": datetime.now(UTC).isoformat(),
+            }
+        )
 
     def rotate_publisher_key(self, publisher_id: str, old_key_id: str, new_public_pem: bytes) -> str:
+        role = self._roles.get(old_key_id, "publisher")
         self.revoke_key(old_key_id, reason=f"rotated_for_{publisher_id}")
-        return self.register_key(new_public_pem, publisher_id=publisher_id)
+        return self.register_key(new_public_pem, publisher_id=publisher_id, key_role=role)
 
     def is_revoked(self, key_id: str) -> bool:
         return key_id in self._revoked
+
+    def is_expired(self, key_id: str) -> bool:
+        from datetime import UTC, datetime
+
+        exp = self._expires_at.get(key_id)
+        if exp is None:
+            return False
+        now = datetime.now(UTC)
+        exp_cmp = exp if exp.tzinfo is not None else exp.replace(tzinfo=UTC)
+        return now >= exp_cmp
+
+    def get_key_role(self, key_id: str) -> str:
+        return self._roles.get(key_id, "unknown")
+
+    def get_audit_history(self) -> list[dict[str, Any]]:
+        return list(self._audit_history)
 
     def get_publisher(self, key_id: str) -> str | None:
         return self._publishers.get(key_id)
 
     def get_key(self, key_id: str) -> bytes | None:
-        if key_id in self._revoked:
+        if key_id in self._revoked or self.is_expired(key_id):
             return None
         return self._keys.get(key_id)
 
     def list_key_ids(self) -> list[str]:
-        return sorted(self._keys.keys())
+        return sorted(kid for kid in self._keys if not self.is_expired(kid))
 
 
 class PatternPackManager:

@@ -2,7 +2,7 @@
 
 **Leakage-Free ML Validation, Independent Replication & Reusable Machine-Discovered Knowledge Infrastructure**
 
-VeriPattern audits ML pipelines for data leakage, verifies independent replications with Ed25519 dataset attestations, tests cross-dataset transferability inside isolated folds, and exchanges validated patterns cleanly—without requiring an LLM, GPU, or hosted vector database.
+VeriPattern helps developers determine whether their machine-learning results are trustworthy, whether discovered knowledge genuinely replicates, and whether reusing that knowledge is likely to help or harm—without requiring an LLM, GPU, or hosted vector database.
 
 ---
 
@@ -35,26 +35,30 @@ rng = np.random.default_rng(42)
 t_idx = pd.date_range("2026-01-01", periods=80, freq="5min")
 signal = np.sin(np.linspace(0, 8 * np.pi, 80)) + rng.normal(0, 0.15, 80)
 
-df = pd.DataFrame({
+df_all = pd.DataFrame({
     "timestamp": t_idx,
     "temperature": 50.0 + signal * 5.0,
     "vibration": signal,
     "failure": (signal > 0.5).astype(int),
 })
-
 report = veripattern.analyze(
-    df,
+    df_all.iloc[:60],
     target="failure",
     task="classification",
     timestamp="timestamp",
+    test_data=df_all.iloc[60:],
     validation="walk_forward",
     forecast_horizon=1,
+    independent_entities=True,
     domain="plant_maintenance",
 )
-assert report.leakage_report.passed
+assert not report.leakage_report.has_failures
+assert report.fold_local_discovery_enforced
 ```
 
 ## Explore the Documentation
+
+- **[Public Trust & Evidence Center](TRUST_AND_EVIDENCE.md) & [Replication Programme](REPLICATION_PROGRAMME.md):** Actual verified implementation states, security posture, and community failed/reproduced submission workflow.
 
 - **[API Reference](API_REFERENCE.md):** `veripattern.analyze`, `PatternEngine`, `LeakageAuditor`, `ExperimentRegistry`, REST endpoints, CLI commands, and TypeScript SDK.
 - **[Competitive Benchmarks](COMPETITIVE_BENCHMARK_REPORT.md) & [Case Studies](CASE_STUDIES.md):** Honest multi-domain benchmarks (`UCI Wine`, `UCI Breast Cancer`, `UCI Digits`, `UCI Diabetes`, external CPython AST reuse, and synthetic `Plant A → B → C` walk-forward transfer).

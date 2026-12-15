@@ -261,6 +261,8 @@ class ExperimentRegistry:
             timestamp=cfg.get("timestamp") or rec.timestamp_column,
             validation=cfg.get("validation", rec.cv_strategy),
             forecast_horizon=cfg.get("forecast_horizon"),
+            horizon_unit=cfg.get("horizon_unit", "rows"),
+            categorical_strategy=cfg.get("categorical_strategy", "auto"),
             metric=cfg.get("metric", rec.metric_name),
             domain=rec.domain,
             estimator=estimator,

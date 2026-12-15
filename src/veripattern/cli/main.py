@@ -37,11 +37,15 @@ def analyze(
     domain: str = typer.Option("general", help="Domain name"),
     metric: str = typer.Option("auto", help="Evaluation metric (auto, accuracy, f1, roc_auc, pr_auc, brier, r2, mae, rmse)"),
     registry_db: str | None = typer.Option(None, help="Optional ExperimentRegistry SQLite DB path"),
+    test_data: Path | None = typer.Option(None, "--test-data", help="Optional untouched holdout test CSV/JSON/Parquet"),
+    evidence_dir: Path | None = typer.Option(None, "--evidence-dir", help="Export portable veripattern-evidence bundle"),
+    cards_json: Path | None = typer.Option(None, "--cards-json", help="Write portable Dataset/Experiment/Model Evidence Cards JSON"),
+    categorical_strategy: str = typer.Option("auto", help="auto | onehot | ordinal | none"),
     html_out: Path | None = typer.Option(None, "--html", help="Write self-contained HTML report"),
     json_out: Path | None = typer.Option(None, "--json", help="Write structured JSON report"),
     seed: int = typer.Option(42, help="Random seed"),
 ) -> None:
-    """Run one-call 10-point leakage audit, pattern discovery, and leakage-free transferability check."""
+    """Run leakage audit, nested fold-local discovery, untouched holdout evaluation & optional evidence export."""
     rep = run_analysis(
         source,
         target=target,
@@ -52,6 +56,8 @@ def analyze(
         forecast_horizon=horizon,
         domain=domain,
         metric=metric,
+        test_data=test_data,
+        categorical_strategy=categorical_strategy,  # type: ignore[arg-type]
         registry_db=registry_db,
         output_html=html_out,
         output_json=json_out,
@@ -60,6 +66,16 @@ def analyze(
     console.print(f"[cyan]{rep.summary}[/cyan]")
     for rec in rep.recommendations:
         console.print(f"  * {rec}")
+    if evidence_dir is not None:
+        from veripattern.evidence import export_evidence_bundle
+
+        out_bundle = export_evidence_bundle(rep, evidence_dir)
+        console.print(f"[green]Evidence bundle written to {out_bundle}[/green]")
+    if cards_json is not None:
+        from veripattern.firewall import generate_evidence_cards
+
+        cards_json.write_text(json.dumps(generate_evidence_cards(rep), indent=2, default=str), encoding="utf-8")
+        console.print(f"[green]Evidence cards written to {cards_json}[/green]")
     if html_out:
         console.print(f"[green]HTML report written to {html_out}[/green]")
     if json_out:
@@ -388,6 +404,116 @@ def mcp(
 
     server = create_mcp_server(db_path=db)
     server.run()
+
+
+evidence_app = typer.Typer(name="evidence", help="Verify or inspect portable veripattern-evidence bundles.")
+app.add_typer(evidence_app, name="evidence")
+
+
+@evidence_app.command("verify")
+def evidence_verify(
+    bundle_dir: Path = typer.Argument(..., help="Path to veripattern-evidence directory"),
+    public_key: Path | None = typer.Option(None, "--public-key", help="Optional Ed25519 public PEM to verify signature"),
+) -> None:
+    """Verify SHA-256 checksums, completeness, version compatibility, and optional Ed25519 signature."""
+    from veripattern.evidence import verify_evidence_bundle
+
+    pem = public_key.read_bytes() if public_key is not None else None
+    res = verify_evidence_bundle(bundle_dir, public_pem=pem)
+    console.print_json(res.model_dump_json(indent=2))
+    if not res.integrity_verified or (public_key is not None and not res.signature_verified):
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def gate(
+    source: Path = typer.Argument(..., help="Training dataset CSV, JSON, Parquet, or NPY"),
+    target: str | None = typer.Option(None, help="Target column name"),
+    test_data: Path | None = typer.Option(None, "--test-data", help="Holdout dataset file"),
+    timestamp: str | None = typer.Option(None, help="Timestamp column name"),
+    groups: str | None = typer.Option(None, help="Group/entity column name"),
+    validation: str = typer.Option("auto", help="CV strategy"),
+    horizon: int | None = typer.Option(None, help="Forecast horizon rows"),
+    require_complete: bool = typer.Option(False, help="Fail gate if any audit check is not_evaluated"),
+) -> None:
+    """CI/CD policy gate blocking ML builds with failed leakage checks or invalid temporal splits."""
+    import pandas as pd
+
+    from veripattern.analyze import _load_input_table, _to_frame
+    from veripattern.firewall import validate_pipeline
+
+    df = _to_frame(_load_input_table(source))
+    ts = df[timestamp] if timestamp and timestamp in df.columns else None
+    grp = df[groups].to_numpy() if groups and groups in df.columns else None
+    y = df[target].to_numpy() if target and target in df.columns else None
+    drop_cols = [c for c in (target, timestamp, groups) if c and c in df.columns]
+    X_tr = df.drop(columns=drop_cols)
+
+    X_te = None
+    grp_te = None
+    if test_data is not None:
+        df_te = _to_frame(_load_input_table(test_data))
+        if groups and groups in df_te.columns:
+            grp_te = df_te[groups].to_numpy()
+        X_te = df_te.drop(columns=[c for c in (target, timestamp, groups) if c and c in df_te.columns])
+
+    eff_cv = validation
+    if eff_cv == "auto" and isinstance(ts, pd.Series):
+        eff_cv = "walk_forward"
+
+    dec = validate_pipeline(
+        X_train=X_tr,
+        y_train=y,
+        X_test=X_te,
+        timestamps=ts,
+        groups=grp,
+        groups_test=grp_te,
+        cv_strategy=eff_cv,
+        forecast_horizon=horizon,
+        require_complete_coverage=require_complete,
+    )
+    console.print_json(dec.model_dump_json(indent=2))
+    if not dec.allowed:
+        raise typer.Exit(code=1)
+
+
+@app.command("validate-suite")
+def validate_suite_cmd(
+    source: Path = typer.Argument(..., help="Input dataset CSV, JSON, Parquet, or NPY"),
+    target: str = typer.Option(..., help="Target column name"),
+    timestamp: str | None = typer.Option(None, help="Timestamp column name"),
+    label_end_col: str | None = typer.Option(None, "--label-end-col", help="Optional overlapping label end-time column"),
+    groups: str | None = typer.Option(None, help="Group/entity column name"),
+    n_trials: int = typer.Option(1, help="Number of searched rules/strategies for overfitting penalty"),
+    n_placebo: int = typer.Option(20, help="Number of placebo permutations & random-entry trials (>= 12 recommended)"),
+    horizon: int | None = typer.Option(None, "--horizon", help="Forecast horizon rows when timestamps are supplied"),
+    purge_samples: int = typer.Option(0, help="Explicit purge gap rows"),
+    embargo_pct: float = typer.Option(0.01, help="Embargo fraction after boundaries"),
+    json_out: Path | None = typer.Option(None, "--json", help="Write machine-readable verdict JSON"),
+) -> None:
+    """Offline purged walk-forward, leakage, multiple-testing & placebo validation suite."""
+    from veripattern.analyze import _load_input_table, _to_frame
+    from veripattern.validation.robustness import validate_series
+
+    df = _to_frame(_load_input_table(source))
+    rep = validate_series(
+        df,
+        target=target,
+        timestamp=timestamp,
+        label_end_times=label_end_col,
+        groups=groups,
+        purge_samples=purge_samples,
+        embargo_pct=embargo_pct,
+        n_trials=n_trials,
+        n_placebo=n_placebo,
+        forecast_horizon=horizon,
+    )
+    txt = rep.model_dump_json(indent=2)
+    if json_out is not None:
+        json_out.write_text(txt, encoding="utf-8")
+    console.print_json(txt)
+    if rep.verdict == "FAIL":
+        raise typer.Exit(code=1)
 
 
 def legacy_upi_app() -> None:

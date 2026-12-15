@@ -1,0 +1,169 @@
+"""ML Validation Firewall & Portable Evidence Cards for scikit-learn/GBDT pipelines and CI gates."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from veripattern.leakage.auditor import LeakageAuditor, LeakageAuditReport, _walk_sklearn_estimators
+
+
+class FirewallDecision(BaseModel):
+    """Gate decision inspecting pipelines, preprocessing state, splits, and leakage diagnostics."""
+
+    allowed: bool
+    verdict: Literal["PASS", "WARN", "BLOCK"]
+    blocking_reasons: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    pipeline_findings: list[str] = Field(default_factory=list)
+    leakage_report: LeakageAuditReport
+
+
+class ValidationFirewall:
+    """
+    Pre-evaluation / pre-deployment validation firewall that inspects ML pipelines,
+    preprocessors, splits, and temporal settings against configurable policy gates.
+    """
+
+    def inspect_workflow(
+        self,
+        *,
+        X_train: Any,
+        y_train: Any | None = None,
+        X_test: Any | None = None,
+        pipeline: Any | None = None,
+        timestamps: Any | None = None,
+        groups: Any | None = None,
+        groups_test: Any | None = None,
+        cv_strategy: str = "auto",
+        forecast_horizon: int | None = None,
+        require_complete_coverage: bool = False,
+        require_temporal_cv_for_timestamps: bool = True,
+        non_temporal: bool = False,
+        independent_entities: bool = False,
+    ) -> FirewallDecision:
+        steps = _walk_sklearn_estimators([pipeline] if pipeline is not None else [])
+        fitted_steps: list[Any] = []
+        selectors: list[Any] = []
+        pipeline_findings: list[str] = []
+        for step in steps:
+            if any(hasattr(step, a) for a in ("support_", "scores_", "pvalues_", "ranking_")):
+                selectors.append(step)
+            if any(
+                hasattr(step, a)
+                for a in ("mean_", "scale_", "statistics_", "n_samples_seen_", "categories_", "idf_", "coef_", "feature_importances_")
+            ):
+                fitted_steps.append(step)
+                pipeline_findings.append(f"Pre-fitted pipeline component detected outside CV fold: {type(step).__name__}")
+
+        leakage_rep = LeakageAuditor().audit(
+            X_train,
+            y_train,
+            X_test=X_test,
+            timestamps=timestamps,
+            groups=groups,
+            groups_test=groups_test,
+            cv_strategy=cv_strategy,
+            forecast_horizon=forecast_horizon,
+            preprocessors=fitted_steps or None,
+            feature_selectors=selectors if selectors else ([] if pipeline is not None else None),
+            non_temporal=non_temporal,
+            independent_entities=independent_entities,
+        )
+
+        blocking: list[str] = []
+        warns: list[str] = []
+        if leakage_rep.has_failures:
+            failed = [c.check_id for c in leakage_rep.checks if c.status == "fail"]
+            blocking.append(f"Leakage checks failed: {', '.join(failed)}")
+        if require_temporal_cv_for_timestamps and timestamps is not None and cv_strategy not in (
+            "walk_forward",
+            "purged_walk_forward",
+            "sliding_walk_forward",
+        ):
+            blocking.append(
+                f"Temporal timestamps supplied with non-chronological cv_strategy='{cv_strategy}'."
+            )
+        if require_complete_coverage and leakage_rep.checks_not_evaluated > 0:
+            blocking.append(
+                f"Incomplete audit evidence ({leakage_rep.checks_evaluated}/10 evaluated; missing: {', '.join(leakage_rep.missing_inputs)})"
+            )
+        elif leakage_rep.checks_not_evaluated > 0:
+            warns.append(
+                f"Incomplete leakage audit coverage ({leakage_rep.checks_evaluated}/10 evaluated; missing: {', '.join(leakage_rep.missing_inputs)})"
+            )
+        for c in leakage_rep.checks:
+            if c.status == "warn":
+                warns.append(f"{c.check_id}: {c.plain_language_explanation}")
+
+        verdict: Literal["PASS", "WARN", "BLOCK"] = (
+            "BLOCK" if blocking else ("WARN" if warns else "PASS")
+        )
+        return FirewallDecision(
+            allowed=len(blocking) == 0,
+            verdict=verdict,
+            blocking_reasons=blocking,
+            warnings=warns,
+            pipeline_findings=pipeline_findings,
+            leakage_report=leakage_rep,
+        )
+
+
+def validate_pipeline(**kwargs: Any) -> FirewallDecision:
+    """Convenience entrypoint running VeriPattern's Validation Firewall."""
+    return ValidationFirewall().inspect_workflow(**kwargs)
+
+
+def generate_evidence_cards(report: Any) -> dict[str, Any]:
+    """
+    Generate structured Dataset, Experiment, and Model Validation Evidence Cards
+    summarizing provenance, assumptions, negative findings, and limitations.
+    """
+    rep = report.model_dump(mode="json") if hasattr(report, "model_dump") else dict(report)
+    lr = rep.get("leakage_report") or {}
+    tr = rep.get("transfer_report") or {}
+    test_rep = rep.get("test_report") or {}
+    generated_at = datetime.now(UTC).isoformat()
+
+    dataset_card = {
+        "card_type": "VeriPatternDatasetCard",
+        "generated_at": generated_at,
+        "domain": rep.get("domain"),
+        "modality": rep.get("modality"),
+        "sample_count": rep.get("sample_count"),
+        "numeric_columns": rep.get("numeric_columns", []),
+        "categorical_columns": rep.get("categorical_columns", []),
+        "excluded_columns": rep.get("excluded_columns", {}),
+        "horizon_alignment_mode": rep.get("horizon_alignment_mode", "none"),
+    }
+    experiment_card = {
+        "card_type": "VeriPatternExperimentCard",
+        "generated_at": generated_at,
+        "experiment_id": rep.get("experiment_id"),
+        "evaluation_scopes": rep.get("evaluation_scopes", []),
+        "cv_strategy": rep.get("cv_strategy"),
+        "fold_local_discovery_enforced": rep.get("fold_local_discovery_enforced", True),
+        "leakage_assessment": lr.get("overall_assessment"),
+        "leakage_coverage_pct": lr.get("evidence_coverage_pct"),
+        "missing_audit_inputs": lr.get("missing_inputs", []),
+        "limitations_and_warnings": rep.get("warnings", []),
+    }
+    model_card = {
+        "card_type": "VeriPatternModelValidationCard",
+        "generated_at": generated_at,
+        "intended_use": f"Leakage-audited pattern validation in '{rep.get('domain')}' ({rep.get('task_type')}).",
+        "nested_cv_verdict": tr.get("verdict") if tr else None,
+        "nested_cv_metric": tr.get("metric_name") if tr else None,
+        "nested_cv_delta": tr.get("performance_delta") if tr else None,
+        "untouched_test_verdict": test_rep.get("verdict") if test_rep else None,
+        "untouched_test_delta": test_rep.get("performance_delta") if test_rep else None,
+        "negative_transfer_detected": tr.get("negative_transfer_detected", False) if tr else False,
+        "recommendations": rep.get("recommendations", []),
+    }
+    return {
+        "dataset_card": dataset_card,
+        "experiment_card": experiment_card,
+        "model_validation_card": model_card,
+    }

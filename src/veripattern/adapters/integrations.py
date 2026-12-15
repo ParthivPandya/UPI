@@ -1,13 +1,14 @@
-"""External ML ecosystem integration adapters (Scikit-learn, PyTorch, MLflow, River, STUMPY)."""
+"""External ML ecosystem integration adapters (Scikit-learn, mixed categorical preprocessing, PyTorch, MLflow)."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
+import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
 from veripattern.core.models import PatternDefinition
@@ -16,43 +17,161 @@ from veripattern.detectors.registry import DetectorRegistry
 
 class VeriPatternTabularPreprocessor(BaseEstimator, TransformerMixin):
     """
-    Leakage-safe Scikit-learn compatible preprocessor for raw/evaluation Datasets.
-    Fits median imputation, missingness indicators, and StandardScaler STRICTLY on training folds
-    so preprocessing parameters remain completely separate from Pattern Knowledge.
+    Leakage-safe Scikit-learn compatible preprocessor for numeric and categorical/mixed tabular datasets.
+    Fits numeric median imputation, missingness indicators, categorical encoders (OneHot for low
+    cardinality, Ordinal with unknown/missing handling for high cardinality), and StandardScaler
+    STRICTLY on training folds so preprocessing parameters remain completely separate from Pattern Knowledge.
     """
 
-    def __init__(self, *, scale: bool = True, add_missing_indicators: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        scale: bool = True,
+        add_missing_indicators: bool = True,
+        categorical_strategy: Literal["auto", "onehot", "ordinal", "none"] = "auto",
+        max_onehot_cardinality: int = 20,
+    ) -> None:
         self.scale = scale
         self.add_missing_indicators = add_missing_indicators
+        self.categorical_strategy = categorical_strategy
+        self.max_onehot_cardinality = max_onehot_cardinality
 
-    def fit(self, X: np.ndarray, y: Any = None) -> VeriPatternTabularPreprocessor:
+    def _split_df_columns(self, df: pd.DataFrame) -> tuple[list[str], list[str], dict[str, str]]:
+        num_cols = list(df.select_dtypes(include=[np.number, "bool"]).columns)
+        cat_cols: list[str] = []
+        excluded: dict[str, str] = {}
+        for col in df.columns:
+            if col in num_cols:
+                continue
+            s = df[col]
+            if pd.api.types.is_datetime64_any_dtype(s):
+                excluded[str(col)] = "datetime_column_not_modeled_directly"
+            elif self.categorical_strategy == "none":
+                excluded[str(col)] = "non_numeric_excluded_by_categorical_strategy_none"
+            elif isinstance(s.dtype, pd.CategoricalDtype) or pd.api.types.is_object_dtype(s) or pd.api.types.is_string_dtype(s):
+                cat_cols.append(str(col))
+            else:
+                excluded[str(col)] = f"unsupported_dtype:{s.dtype}"
+        return [str(c) for c in num_cols], cat_cols, excluded
+
+    def fit(self, X: np.ndarray | pd.DataFrame, y: Any = None) -> VeriPatternTabularPreprocessor:
+        del y
+        self._is_dataframe_ = isinstance(X, pd.DataFrame)
+        self.numeric_features_: list[str] = []
+        self.categorical_features_: list[str] = []
+        self.onehot_features_: list[str] = []
+        self.ordinal_features_: list[str] = []
+        self.excluded_features_: dict[str, str] = {}
+        self.feature_names_out_: list[str] = []
+        self.num_imputer_: SimpleImputer | None = None
+        self.onehot_imputer_: SimpleImputer | None = None
+        self.onehot_encoder_: OneHotEncoder | None = None
+        self.ordinal_imputer_: SimpleImputer | None = None
+        self.ordinal_encoder_: OrdinalEncoder | None = None
+        self.scaler_: StandardScaler | None = None
+
+        if isinstance(X, pd.DataFrame):
+            num_cols, cat_cols, excluded = self._split_df_columns(X)
+            self.numeric_features_ = num_cols
+            self.categorical_features_ = cat_cols
+            self.excluded_features_ = excluded
+            parts: list[np.ndarray] = []
+            names: list[str] = []
+
+            if num_cols:
+                num_arr = X[num_cols].astype(float).to_numpy()
+                self.num_imputer_ = SimpleImputer(strategy="median", add_indicator=self.add_missing_indicators)
+                num_imp = self.num_imputer_.fit_transform(num_arr)
+                parts.append(num_imp)
+                names.extend(list(self.num_imputer_.get_feature_names_out(num_cols)))
+
+            for col in cat_cols:
+                nunique = int(X[col].nunique(dropna=True))
+                if self.categorical_strategy == "onehot" or (
+                    self.categorical_strategy == "auto" and nunique <= self.max_onehot_cardinality
+                ):
+                    self.onehot_features_.append(col)
+                else:
+                    self.ordinal_features_.append(col)
+
+            if self.onehot_features_:
+                oh_raw = X[self.onehot_features_].astype(object).where(pd.notna(X[self.onehot_features_]), None).astype(str)
+                self.onehot_imputer_ = SimpleImputer(strategy="most_frequent")
+                oh_imp = self.onehot_imputer_.fit_transform(oh_raw)
+                self.onehot_encoder_ = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
+                oh_arr = self.onehot_encoder_.fit_transform(oh_imp)
+                parts.append(oh_arr)
+                names.extend(list(self.onehot_encoder_.get_feature_names_out(self.onehot_features_)))
+
+            if self.ordinal_features_:
+                ord_raw = X[self.ordinal_features_].astype(object).where(pd.notna(X[self.ordinal_features_]), "__MISSING__").astype(str)
+                self.ordinal_imputer_ = SimpleImputer(strategy="most_frequent")
+                ord_imp = self.ordinal_imputer_.fit_transform(ord_raw)
+                self.ordinal_encoder_ = OrdinalEncoder(
+                    handle_unknown="use_encoded_value",
+                    unknown_value=-1,
+                    encoded_missing_value=-2,
+                )
+                ord_arr = self.ordinal_encoder_.fit_transform(ord_imp)
+                parts.append(ord_arr)
+                names.extend(list(self.ordinal_features_))
+
+            if not parts:
+                raise ValueError("No numeric or supported categorical columns available to preprocess.")
+            combined = np.hstack(parts)
+            self.n_features_in_ = X.shape[1]
+            self.feature_names_out_ = names
+            if self.scale:
+                self.scaler_ = StandardScaler()
+                self.scaler_.fit(combined)
+            return self
+
         arr = np.asarray(X, dtype=float)
         self.n_features_in_ = arr.shape[1]
-        self.imputer_ = SimpleImputer(strategy="median", add_indicator=self.add_missing_indicators)
-        imp_arr = self.imputer_.fit_transform(arr)
-        self.scaler_: StandardScaler | None = None
+        self.numeric_features_ = [f"f_{i}" for i in range(arr.shape[1])]
+        self.num_imputer_ = SimpleImputer(strategy="median", add_indicator=self.add_missing_indicators)
+        imp_arr = self.num_imputer_.fit_transform(arr)
+        self.feature_names_out_ = list(self.num_imputer_.get_feature_names_out(self.numeric_features_))
         if self.scale:
             self.scaler_ = StandardScaler()
             self.scaler_.fit(imp_arr)
         return self
 
-    def transform(self, X: np.ndarray) -> np.ndarray:
-        check_is_fitted(self, ["n_features_in_", "imputer_"])
-        arr = np.asarray(X, dtype=float)
-        out = self.imputer_.transform(arr)
+    def transform(self, X: np.ndarray | pd.DataFrame) -> np.ndarray:
+        check_is_fitted(self, ["n_features_in_", "feature_names_out_"])
+        if self._is_dataframe_ and isinstance(X, pd.DataFrame):
+            parts: list[np.ndarray] = []
+            if self.numeric_features_ and self.num_imputer_ is not None:
+                num_arr = X[self.numeric_features_].astype(float).to_numpy()
+                parts.append(self.num_imputer_.transform(num_arr))
+            if self.onehot_features_ and self.onehot_imputer_ is not None and self.onehot_encoder_ is not None:
+                oh_raw = X[self.onehot_features_].astype(object).where(pd.notna(X[self.onehot_features_]), None).astype(str)
+                oh_imp = self.onehot_imputer_.transform(oh_raw)
+                parts.append(self.onehot_encoder_.transform(oh_imp))
+            if self.ordinal_features_ and self.ordinal_imputer_ is not None and self.ordinal_encoder_ is not None:
+                ord_raw = X[self.ordinal_features_].astype(object).where(pd.notna(X[self.ordinal_features_]), "__MISSING__").astype(str)
+                ord_imp = self.ordinal_imputer_.transform(ord_raw)
+                parts.append(self.ordinal_encoder_.transform(ord_imp))
+            out = np.hstack(parts)
+        else:
+            if self.num_imputer_ is None:
+                raise TypeError("Preprocessor fitted on mixed DataFrame columns requires DataFrame input at transform().")
+            arr = np.asarray(X, dtype=float)
+            out = self.num_imputer_.transform(arr)
         if self.scaler_ is not None:
             out = self.scaler_.transform(out)
         return np.asarray(out, dtype=float)
 
     def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
-        check_is_fitted(self, ["n_features_in_", "imputer_"])
-        return self.imputer_.get_feature_names_out(input_features)
+        del input_features
+        check_is_fitted(self, ["n_features_in_", "feature_names_out_"])
+        return np.asarray(self.feature_names_out_, dtype=object)
 
 
 class VeriPatternPatternFeatureTransformer(BaseEstimator, TransformerMixin):
     """
     First-class Scikit-learn compatible transformer that augments feature matrices X
-    with detector features for validated UPI patterns and supports `get_feature_names_out()`.
+    with detector features for validated VeriPattern patterns and supports `get_feature_names_out()`.
     """
 
     def __init__(self, patterns: list[PatternDefinition], *, reduce_per_pattern: bool = True) -> None:
@@ -95,9 +214,9 @@ class VeriPatternPatternFeatureTransformer(BaseEstimator, TransformerMixin):
         pat_names: list[str] = []
         for pat, k in zip(self.patterns, self._pat_col_counts_):
             if k <= 1:
-                pat_names.append(f"upi_{pat.pattern_id}")
+                pat_names.append(f"veripattern_{pat.pattern_id}")
             else:
-                pat_names.extend(f"upi_{pat.pattern_id}_f{j}" for j in range(k))
+                pat_names.extend(f"veripattern_{pat.pattern_id}_f{j}" for j in range(k))
         return np.asarray(base_names + pat_names, dtype=object)
 
 
@@ -143,6 +262,6 @@ def log_pattern_to_mlflow(pattern: PatternDefinition, mlflow_client: Any = None)
     return payload
 
 
-# Backward-compatible aliases for pre-rebrand UPI imports
+# Backward-compatible aliases (deprecated in v1.0.0)
 UPITabularPreprocessor = VeriPatternTabularPreprocessor
 UPIPatternFeatureTransformer = VeriPatternPatternFeatureTransformer

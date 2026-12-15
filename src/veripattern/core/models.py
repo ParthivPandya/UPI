@@ -406,10 +406,16 @@ class ReplicationEvidence(BaseModel):
     is_independent_replication: bool = False
     issuer_id: str = ""
     auditor_id: str = ""
+    reviewer_identity: str = ""
+    audit_report_hash: str = ""
+    methodology: str = ""
+    split_protocol: str = ""
+    attestation_expires_at: datetime | None = None
     manifest_key_id: str | None = None
     manifest_signature: str | None = None
     attestation_timestamp: datetime | None = None
     trust_tier: ReplicationTrustTier = ReplicationTrustTier.CALLER_ASSERTED
+    trust_note: str = "Signature proves signer key control under local trust store; scientific validity requires independent verification."
     evaluation_conditions: dict[str, Any] = Field(default_factory=dict)
     source_provenance: list[str] = Field(default_factory=list)
 
@@ -546,6 +552,15 @@ class PatternPack(BaseModel):
     reviews: list[PatternReview] = Field(default_factory=list)
     download_count: int = 0
     publisher_id: str = ""
+    context_verification_status: str = "unreviewed"  # unreviewed | automatically_checked | reviewed | verified_for_specific_context
+    verified_contexts: list[str] = Field(default_factory=list)
+    applicability_limitations: list[str] = Field(default_factory=list)
+    known_counterexamples: list[str] = Field(default_factory=list)
+    negative_transfer_results: list[dict[str, Any]] = Field(default_factory=list)
+    validation_datasets: list[str] = Field(default_factory=list)
+    independent_replication_count: int = 0
+    last_validated_at: datetime | None = None
+    compatibility_constraints: dict[str, Any] = Field(default_factory=dict)
     governance: dict[str, Any] = Field(default_factory=dict)
     detector_manifest: dict[str, Any] = Field(default_factory=dict)
     content_sha256: str = ""

@@ -1,5 +1,15 @@
-"""Pattern Transferability Engine & Negative-Transfer Detection."""
+"""Pattern Transferability Engine, Purged Embargoed Split, and Negative-Transfer Detection."""
 
-from veripattern.transfer.engine import CompatibilityReport, TransferabilityEngine, TransferExperimentReport
+from veripattern.transfer.engine import (
+    CompatibilityReport,
+    PurgedEmbargoedSplit,
+    TransferabilityEngine,
+    TransferExperimentReport,
+)
 
-__all__ = ["CompatibilityReport", "TransferExperimentReport", "TransferabilityEngine"]
+__all__ = [
+    "CompatibilityReport",
+    "PurgedEmbargoedSplit",
+    "TransferExperimentReport",
+    "TransferabilityEngine",
+]

@@ -97,7 +97,7 @@ jobs:
           "$PY" -m pip check
           (
             cd "${RUNNER_TEMP}"
-            "$PY" -c "import importlib.util, pandas as pd, veripattern, upi; opts=('fastapi','uvicorn','typer','rich','torch','xgboost','lightgbm','duckdb','psycopg2','fastmcp','boto3'); bad=[o for o in opts if importlib.util.find_spec(o) is not None]; assert not bad, bad; df=pd.DataFrame({'a':[float(i) for i in range(40)],'b':[float(i*2) for i in range(40)],'y':[i%2 for i in range(40)]}); rep=veripattern.analyze(df, target='y'); assert rep.leakage_report.passed; assert upi.__version__ == veripattern.__version__"
+            "$PY" -c "import importlib.util, pandas as pd, veripattern, upi; opts=('fastapi','uvicorn','typer','rich','torch','xgboost','lightgbm','duckdb','psycopg2','fastmcp','boto3'); bad=[o for o in opts if importlib.util.find_spec(o) is not None]; assert not bad, bad; df=pd.DataFrame({'a':[float(i) for i in range(40)],'b':[float(i*2) for i in range(40)],'y':[i%2 for i in range(40)]}); te=pd.DataFrame({'a':[float(i+100) for i in range(15)],'b':[float((i+100)*2) for i in range(15)],'y':[i%2 for i in range(15)]}); rep=veripattern.analyze(df, target='y', test_data=te, non_temporal=True, independent_entities=True); assert not rep.leakage_report.has_failures; assert rep.test_report is not None; assert upi.__version__ == veripattern.__version__"
           )
           if "$CLI" --help; then
             echo "Expected bare CLI entrypoint to exit cleanly with install guidance when [cli] is omitted"

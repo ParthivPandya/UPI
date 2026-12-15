@@ -59,6 +59,106 @@ def bonferroni_adjust(p_values: list[float]) -> list[float]:
     return [round(min(1.0, p * m), 8) for p in p_values]
 
 
+def holm_bonferroni_adjust(p_values: list[float]) -> list[float]:
+    """Step-down Holm-Bonferroni FWER-adjusted p-values preserving original order."""
+    m = len(p_values)
+    if m == 0:
+        return []
+    indexed = sorted(enumerate(p_values), key=lambda x: x[1])
+    adj = [1.0] * m
+    running_max = 0.0
+    for rank_idx, (orig_idx, p) in enumerate(indexed):
+        val = min(1.0, p * (m - rank_idx))
+        running_max = max(running_max, val)
+        adj[orig_idx] = round(running_max, 8)
+    return adj
+
+
+def deflated_performance_probability(
+    fold_deltas_or_returns: np.ndarray | list[float],
+    *,
+    n_trials: int = 1,
+    trial_variance: float | None = None,
+) -> dict[str, float]:
+    """
+    Bailey & Lopez de Prado style Deflated Sharpe / Overfitting-Corrected Test Statistic
+    accounting for `n_trials` searched rules/hyperparameters, non-Gaussian skewness & kurtosis.
+    Works strictly offline with numpy & scipy.
+    """
+    x = np.asarray(fold_deltas_or_returns, dtype=float)
+    x = x[np.isfinite(x)]
+    n = len(x)
+    k_trials = max(1, int(n_trials))
+    if n < 3:
+        return {
+            "observed_sr": 0.0,
+            "benchmark_sr": 0.0,
+            "deflated_probability": 0.0,
+            "overfit_p_value": 1.0,
+            "n_trials": float(k_trials),
+            "sample_count": float(n),
+        }
+    std = float(np.std(x, ddof=1))
+    sr = float(np.mean(x) / max(1e-12, std))
+    skew = float(stats.skew(x, bias=False)) if n >= 3 else 0.0
+    kurt = float(stats.kurtosis(x, fisher=False, bias=False)) if n >= 4 else 3.0
+    t_var = float(trial_variance) if trial_variance is not None else max(1e-4, float(np.var(x, ddof=1)) or 0.01)
+
+    euler_gamma = 0.5772156649015329
+    if k_trials <= 1:
+        sr_bench = 0.0
+    else:
+        z1 = float(stats.norm.ppf(1.0 - 1.0 / k_trials))
+        z2 = float(stats.norm.ppf(1.0 - 1.0 / (k_trials * np.e)))
+        sr_bench = float(np.sqrt(t_var) * ((1.0 - euler_gamma) * z1 + euler_gamma * z2))
+
+    denom_inner = max(1e-8, 1.0 - skew * sr + ((kurt - 1.0) / 4.0) * (sr**2))
+    z_dsr = float(((sr - sr_bench) * np.sqrt(max(1, n - 1))) / np.sqrt(denom_inner))
+    prob = float(stats.norm.cdf(z_dsr))
+    return {
+        "observed_sr": round(sr, 4),
+        "benchmark_sr": round(sr_bench, 4),
+        "deflated_probability": round(prob, 4),
+        "overfit_p_value": round(1.0 - prob, 6),
+        "n_trials": float(k_trials),
+        "sample_count": float(n),
+    }
+
+
+def white_reality_check(
+    strategy_scores: np.ndarray,
+    *,
+    n_bootstrap: int = 200,
+    seed: int = 42,
+) -> dict[str, float]:
+    """
+    White's Reality Check / max-t bootstrap p-value across `m` tested strategies (`n_samples x m_trials`),
+    evaluating whether the best trial beats random data snooping offline.
+    """
+    mat = np.asarray(strategy_scores, dtype=float)
+    if mat.ndim == 1:
+        mat = mat.reshape(-1, 1)
+    n_obs, m_trials = mat.shape
+    if n_obs < 3 or m_trials < 1:
+        return {"max_mean_gain": 0.0, "reality_check_p_value": 1.0, "m_trials": float(m_trials)}
+    means = np.mean(mat, axis=0)
+    obs_max = float(np.max(means))
+    centered = mat - means[None, :]
+    rng = np.random.default_rng(seed)
+    boot_ge = 0
+    for _ in range(n_bootstrap):
+        idx = rng.integers(0, n_obs, size=n_obs)
+        boot_max = float(np.max(np.mean(centered[idx], axis=0)))
+        if boot_max >= obs_max - 1e-12:
+            boot_ge += 1
+    p_val = (boot_ge + 1) / (n_bootstrap + 1)
+    return {
+        "max_mean_gain": round(obs_max, 6),
+        "reality_check_p_value": round(float(p_val), 6),
+        "m_trials": float(m_trials),
+    }
+
+
 def benjamini_hochberg(p_values: list[float], alpha: float = 0.05) -> list[bool]:
     """Benjamini-Hochberg FDR multiple-testing correction. Returns list of reject-null booleans."""
     adj = benjamini_hochberg_adjust(p_values)
@@ -66,7 +166,8 @@ def benjamini_hochberg(p_values: list[float], alpha: float = 0.05) -> list[bool]
 
 
 def canonical_replication_manifest(replication: ReplicationEvidence) -> bytes:
-    """Serialize canonical dataset & cohort replication claims for cryptographic signing."""
+    """Serialize canonical dataset, cohort, protocol, and audit-report claims for cryptographic signing."""
+    exp = replication.attestation_expires_at.isoformat() if replication.attestation_expires_at is not None else ""
     payload = {
         "dataset_id": replication.dataset_id,
         "dataset_hash": replication.dataset_hash,
@@ -76,6 +177,11 @@ def canonical_replication_manifest(replication: ReplicationEvidence) -> bytes:
         "independence_method": replication.independence_method,
         "issuer_id": replication.issuer_id,
         "auditor_id": replication.auditor_id,
+        "reviewer_identity": replication.reviewer_identity,
+        "audit_report_hash": replication.audit_report_hash,
+        "methodology": replication.methodology,
+        "split_protocol": replication.split_protocol,
+        "attestation_expires_at": exp,
     }
     return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
@@ -86,8 +192,19 @@ def sign_replication_manifest(
     private_pem: bytes,
     issuer_id: str,
     auditor_id: str = "",
+    reviewer_identity: str = "",
+    audit_report_hash: str = "",
+    methodology: str = "",
+    split_protocol: str = "",
+    expires_at: datetime | None = None,
 ) -> ReplicationEvidence:
-    """Cryptographically attest ReplicationEvidence using an Ed25519 issuer or external auditor key."""
+    """
+    Cryptographically sign ReplicationEvidence with an Ed25519 private key.
+
+    Note: Signing never self-grants `INDEPENDENTLY_AUDITED` at creation time; elevation
+    requires verifying the key against an explicit external auditor trust root
+    (`TrustedKeyStore.register_auditor`) in `verify_replication_manifest`.
+    """
     priv = load_pem_private_key(private_pem, password=None)
     if not isinstance(priv, Ed25519PrivateKey):
         raise TypeError("Only Ed25519 private keys are supported for replication manifest attestation.")
@@ -97,17 +214,31 @@ def sign_replication_manifest(
         update={
             "issuer_id": issuer_id,
             "auditor_id": auditor_id,
+            "reviewer_identity": reviewer_identity or auditor_id,
+            "audit_report_hash": audit_report_hash,
+            "methodology": methodology,
+            "split_protocol": split_protocol,
+            "attestation_expires_at": expires_at,
             "manifest_key_id": key_id,
             "attestation_timestamp": datetime.now(UTC),
         }
     )
     sig = base64.b64encode(priv.sign(canonical_replication_manifest(rep_signed))).decode("ascii")
-    tier = (
-        ReplicationTrustTier.INDEPENDENTLY_AUDITED
+    initial_tier = (
+        ReplicationTrustTier.CALLER_ASSERTED
         if (auditor_id and auditor_id != issuer_id)
         else ReplicationTrustTier.CRYPTOGRAPHICALLY_ATTESTED
     )
-    return rep_signed.model_copy(update={"manifest_signature": sig, "trust_tier": tier})
+    return rep_signed.model_copy(
+        update={
+            "manifest_signature": sig,
+            "trust_tier": initial_tier,
+            "trust_note": (
+                "Manifest carries an Ed25519 signature; external auditor independence requires "
+                "TrustedKeyStore.register_auditor verification."
+            ),
+        }
+    )
 
 
 def verify_replication_manifest(
@@ -117,18 +248,26 @@ def verify_replication_manifest(
     expected_contributor: str = "",
 ) -> tuple[bool, ReplicationTrustTier, str]:
     """
-    Verify 4-tier replication provenance trust:
-      - INDEPENDENTLY_AUDITED: valid Ed25519 signature bound to trusted external auditor_id != contributor/issuer
-      - CRYPTOGRAPHICALLY_ATTESTED: valid Ed25519 signature bound to pinned issuer_id
+    Verify 4-tier replication provenance trust against explicit trust configuration:
+      - INDEPENDENTLY_AUDITED: valid non-expired Ed25519 signature from a key explicitly
+        registered with role 'independent_auditor' (register_auditor) != issuer/contributor
+      - CRYPTOGRAPHICALLY_ATTESTED: valid non-expired Ed25519 signature bound to pinned issuer/publisher
       - ISSUER_IDENTIFIED: unsigned, but explicit source_id + cohort/period + non-self-declared method
       - CALLER_ASSERTED: self-declared or incomplete provenance
     """
     if replication.manifest_signature:
         if trusted_keys is None:
             return False, ReplicationTrustTier.CALLER_ASSERTED, "manifest_signature_requires_trusted_keys"
+        if replication.attestation_expires_at is not None:
+            exp_dt = replication.attestation_expires_at
+            exp_cmp = exp_dt if exp_dt.tzinfo is not None else exp_dt.replace(tzinfo=UTC)
+            if datetime.now(UTC) >= exp_cmp:
+                return False, ReplicationTrustTier.CALLER_ASSERTED, "manifest_attestation_expired"
         kid = replication.manifest_key_id or ""
         if hasattr(trusted_keys, "is_revoked") and trusted_keys.is_revoked(kid):
             return False, ReplicationTrustTier.CALLER_ASSERTED, f"attestation_key_revoked:{kid}"
+        if hasattr(trusted_keys, "is_expired") and trusted_keys.is_expired(kid):
+            return False, ReplicationTrustTier.CALLER_ASSERTED, f"attestation_key_expired:{kid}"
         pub_pem = trusted_keys.get_key(kid)
         if pub_pem is None:
             return False, ReplicationTrustTier.CALLER_ASSERTED, f"untrusted_attestation_key:{kid}"
@@ -146,17 +285,21 @@ def verify_replication_manifest(
         except (InvalidSignature, ValueError):
             return False, ReplicationTrustTier.CALLER_ASSERTED, "invalid_replication_manifest_signature"
 
-        is_external_auditor = bool(
+        key_role = trusted_keys.get_key_role(kid) if hasattr(trusted_keys, "get_key_role") else "publisher"
+        has_distinct_auditor = bool(
             replication.auditor_id
             and replication.auditor_id != replication.issuer_id
             and (not expected_contributor or replication.auditor_id != expected_contributor)
         )
-        tier = (
-            ReplicationTrustTier.INDEPENDENTLY_AUDITED
-            if is_external_auditor
-            else ReplicationTrustTier.CRYPTOGRAPHICALLY_ATTESTED
-        )
-        return True, tier, "verified_signature"
+        if has_distinct_auditor and key_role == "independent_auditor":
+            return True, ReplicationTrustTier.INDEPENDENTLY_AUDITED, "verified_external_auditor_signature"
+        if has_distinct_auditor and key_role != "independent_auditor":
+            return (
+                True,
+                ReplicationTrustTier.CRYPTOGRAPHICALLY_ATTESTED,
+                "verified_issuer_signature_missing_independent_auditor_root",
+            )
+        return True, ReplicationTrustTier.CRYPTOGRAPHICALLY_ATTESTED, "verified_signature"
 
     if (
         replication.source_id

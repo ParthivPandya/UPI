@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0] - 2026-12-15
+### Scientific Integrity Overhaul (`v0.6.1` + `v0.7.0` + P1 Ecosystem Infrastructure)
+- **Honest 4-State `LeakageAuditor` (`pass | warn | fail | not_evaluated`):** Eliminates false assurances when `X_test`, `groups`, `timestamps`, `preprocessors`, `feature_selectors`, or `forecast_horizon` are omitted; tracks `checks_evaluated`, `checks_not_evaluated`, `evidence_coverage_pct`, `missing_inputs`, `overall_assessment` (`NO_KNOWN_ISSUES | ISSUES_FOUND | INSUFFICIENT_EVIDENCE`), recursive `Pipeline`/`ColumnTransformer` inspection, and standardized cross-split neighbor proximity.
+- **True Nested Fold-Local Discovery (`evaluate_nested_transfer`):** `veripattern.analyze()` runs ingestion, pattern discovery, pattern selection, categorical encoding, imputation, and model evaluation strictly inside each outer CV training fold (`fold_local_discovery_enforced=True`).
+- **Four-Role Data Contract & Untouched `test_data` Evaluation:** Explicitly separates `validation_data`, `replication_data`, untouched `test_data` (`HoldoutEvaluationReport` with CIs, permutation p-values & `EvaluationRecord`), and `reference_data` (overlap/integrity only).
+- **Group-Wise Horizon Alignment & Stricter Temporal Auto-CV:** Adds `align_forecast_horizon(...)` preventing cross-entity panel contamination (`horizon_unit="rows" | "timedelta"`), automatically selects `walk_forward` when `timestamps` are present in `TransferabilityEngine`, and reports skipped folds & irregular timestamps.
+- **External Auditor Trust Root:** Separates `TrustedKeyStore.register_auditor(...)` (key role, expiry, audit history) from `register_publisher(...)`; binds `audit_report_hash`, `methodology`, `split_protocol`, and `reviewer_identity`; ensures self-signed keys never grant `INDEPENDENTLY_AUDITED`.
+- **Categorical Mixed Tabular Support (`VeriPatternTabularPreprocessor`):** Adds fold-isolated OneHot (low cardinality) & Ordinal encoding (high cardinality) with unknown/missing handling and explicit `excluded_columns` reporting.
+- **Evidence Bundles, Validation Firewall, Falsification Engine & Trust Center:** Adds portable 14-file `veripattern-evidence/` exporter + `veripattern evidence verify`, `ValidationFirewall` (`veripattern gate` CLI + reusable `.github/actions/veripattern-gate`), `FalsificationEngine.find_counterexamples()`, `ReplicationProgrammeRegistry`, `docs/TRUST_AND_EVIDENCE.md`, empirical Leakage TPR/FPR & 10k-1M streaming benchmarks, CodeQL + `pip-audit` + CycloneDX SBOM + Dependabot.
+- **Modular Core & Cross-OS Packaging:** Keeps bare `veripattern` minimal without FastAPI/Uvicorn/Typer/Rich; verifies bare + `[all]` extras across Ubuntu (`3.11–3.14`), Windows, and macOS.
+
 ## [0.6.1] - 2026-12-15
 ### Lean Core Packaging, Cross-OS CI Matrix, Searchable Docs & Metadata Sync
 - **Slimmer Core Dependencies (`pyproject.toml`):** Separated `typer`/`rich` (`[cli]`), `fastapi`/`uvicorn`/`httpx` (`[api]`), and added `[docs]` and `[all]` extras cleanly alongside `[postgres]`, `[duckdb]`, `[gbdt]`, `[ml]`, `[mcp]`, and `[s3]`, with actionable `ImportError` / CLI entrypoint messages when optional extras are omitted. Updated `Dockerfile` to install `".[cli,api]"`.

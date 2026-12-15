@@ -1,19 +1,19 @@
-# Feature Support Matrix (`veripattern v0.6.1`)
+# Feature Support Matrix (`veripattern v0.7.0`)
 
-> **Transparency Notice:** Capabilities are separated strictly by actual verified implementation tier so core tested features are never conflated with experimental descriptors or unbuilt external services.
+> **Transparency Notice:** Capabilities are labeled honestly by actual verification tier (`Unit Tested`, `Integration Tested`, `Independently Benchmarked`, `Experimental`, `Not Implemented`). See the [Trust & Evidence Center](TRUST_AND_EVIDENCE.md) for evidence details.
 
 | Feature / Component | Status | Notes & Limitations |
 |---|---|---|
-| High-Level `veripattern.analyze(...)` + `AnalysisReport` (JSON/HTML) | **Beta (Tested)** | One-call 10-check leakage audit + pattern discovery + controlled transfer evaluation + CLI `veripattern analyze` |
-| 10-Point `LeakageAuditor` (`audit_leakage`) | **Beta (Tested)** | Covers target proxy, future columns/timestamps, train/test overlap, group overlap, duplicates, global scaling, pre-fit selectors, SMOTE clones, sliding windows, horizon contamination |
-| `TransferabilityEngine` & Chronological CV | **Beta (Tested)** | Inside-fold `SimpleImputer` parity (`preprocessor_consistent=True`), monotonic `timestamps` validation, boundary timestamp isolation, `sliding_walk_forward`, batch BH FDR |
-| 4-Tier Replication Provenance & Cryptographic Manifests | **Beta (Tested)** | `CALLER_ASSERTED`, `ISSUER_IDENTIFIED`, `CRYPTOGRAPHICALLY_ATTESTED`, `INDEPENDENTLY_AUDITED` (`sign_replication_manifest`) |
-| `ExperimentRegistry` (SQLite Provenance, Lineage & Replay) | **Beta (Tested)** | Captures environment/code SHA-256, dataset-to-pattern-to-model lineage, stale-evidence detection, deterministic `replay()` |
-| ML Adapters (`Scikit-learn`, `XGBoost`, `LightGBM`, `PyTorch` MLP) | **Beta (Live Tested)** | Fold-isolated estimators & pipelines; optional `Polars`/`Arrow` conversion & pipeline task hook |
-| Hub Moderation Lifecycle & Compliance Exporter | **Beta (Tested)** | Local `PatternHubCatalog` moderation/quarantine state machine; non-certifying EU AI Act / GDPR evidence exporter (`export_compliance_evidence_bundle`) |
+| High-Level `veripattern.analyze(...)` + Nested Fold-Local CV | **Beta (Unit Tested)** | Outer CV performs pattern discovery, selection, encoding & imputation strictly inside outer training folds (`fold_local_discovery_enforced=True`) |
+| 4-Role Split Contract (`validation_data`, `replication_data`, `test_data`, `reference_data`) | **Beta (Unit Tested)** | Untouched `test_data` produces real `HoldoutEvaluationReport` metrics, bootstrap CIs & `EvaluationRecord`; `reference_data` checks overlap only |
+| 4-State `LeakageAuditor` (`pass`, `warn`, `fail`, `not_evaluated`) | **Beta (Unit + Benchmark Tested)** | Tracks `checks_evaluated`, `checks_not_evaluated`, `evidence_coverage_pct`, `overall_assessment`, recursive `Pipeline` inspection, and empirical TPR/FPR |
+| Group-Wise Horizon Alignment (`align_forecast_horizon`) | **Beta (Unit Tested)** | Supports panel `group_col` isolation & `rows` vs. `timedelta` lookahead with irregular cadence warnings |
+| Mixed Numeric & Categorical Preprocessing (`VeriPatternTabularPreprocessor`) | **Beta (Unit Tested)** | Fold-isolated OneHot (<=20 cats) & Ordinal (>20 cats) encoding with unknown/missing handling & explicit excluded-column reporting |
+| External Auditor Trust Root (`register_auditor`) | **Beta (Unit Tested)** | Key role separation, expiry, revocation, and audit-report hash binding; self-signed keys cannot attain `INDEPENDENTLY_AUDITED` |
+| Portable Evidence Bundles (`veripattern evidence verify`), Firewall & Falsification | **Beta (Unit + CLI Tested)** | 14-file `veripattern-evidence/` exporter/verifier (`checksums.sha256` + Ed25519), `ValidationFirewall`, `veripattern gate`, `FalsificationEngine`, `ReplicationProgrammeRegistry` |
+| `ExperimentRegistry` & ML Adapters (`sklearn`, `XGBoost`, `LightGBM`, `PyTorch`) | **Beta (Live Tested)** | Fold-isolated estimators & SQLite lineage/replay; macOS `[gbdt]` requires OpenMP (`brew install libomp`) |
 | Ingestion & Discovery: Image, Video, Audio, Spatial, Multimodal | **Experimental** | Lightweight gradient, KMeans, energy, and FFT descriptors—NOT deep neural audio/video understanding |
 | Federated Differential Privacy | **Experimental** | Laplace count/rate mechanism + `PrivacyBudget`; requires secure transport & cohort size review |
-| SQLite WAL & DuckDB Embedded Storage | **Beta (Live Tested)** | Thread-safe `RLock` SQLite WAL & DuckDB disk persistence + crash recovery tested locally and in CI |
-| PostgreSQL (`pgvector`) & S3 Storage | **Live CI Container-Tested** | Live `pgvector/pgvector:pg16` + `adobe/s3mock` service integration in CI (`docker-compose.backends.yml`) |
-| Legacy `upi` Namespace & `.upipack.json` Compatibility | **Deprecated Shim (Tested)** | `import upi` emits `DeprecationWarning` aliasing exact `veripattern` symbols; `upi` CLI alias preserved |
-| Hosted Public Web Portal & `.NET` / `Java` / `Rust` Native SDKs | **Not Implemented (Roadmap)** | Local `PatternHubCatalog` & TypeScript `@veripattern/sdk` tested; public web SaaS and additional compiled language SDKs unbuilt |
+| SQLite WAL, DuckDB, PostgreSQL (`pgvector`) & S3 Backends | **Beta (Live CI Container-Tested)** | Verified locally and in CI (`docker-compose.backends.yml`) across CRUD, vector search, concurrency & crash recovery |
+| Cross-OS & Modular Packaging (`veripattern` + extras) | **Beta (CI Tested Ubuntu/Win/macOS)** | Bare wheel (`[cli]`/`[api]`/`[ml]`/`[gbdt]` excluded) + `[all]` verified in CI on Ubuntu (`3.11–3.14`), Windows, macOS |
+| Multi-Maintainer Governance, External Security Audit, OpenML-CC18/UCR Suites & Hosted Portal | **Not Implemented (`v0.8–v1.0` Roadmap)** | Single maintainer; CodeQL + `pip-audit` + CycloneDX SBOM active in CI, external third-party review pending |

@@ -1,0 +1,9 @@
+# Sensitive scientific validation, security, and release workflows require explicit maintainer review.
+/src/veripattern/leakage/ @ParthivPandya
+/src/veripattern/validation/ @ParthivPandya
+/src/veripattern/transfer/ @ParthivPandya
+/src/veripattern/packs/ @ParthivPandya
+/src/veripattern/evidence/ @ParthivPandya
+/src/veripattern/firewall/ @ParthivPandya
+/.github/workflows/ @ParthivPandya
+/pyproject.toml @ParthivPandya

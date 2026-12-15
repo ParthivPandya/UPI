@@ -42,13 +42,16 @@ def test_high_level_analyze_tabular_with_replication_and_html_json(tmp_path):
         task="classification",
         domain="telemetry_demo",
         replication_data=df_rep,
+        non_temporal=True,
+        independent_entities=True,
         registry=reg,
         experiment_name="cpu-mem-audit",
         output_html=html_p,
         output_json=json_p,
         seed=42,
     )
-    assert rep.leakage_report.passed is True
+    assert rep.leakage_report.has_failures is False
+    assert rep.fold_local_discovery_enforced is True
     assert rep.discovered_patterns_count >= 1
     assert rep.verified_patterns_count >= 1
     assert rep.transfer_report is not None
@@ -129,7 +132,22 @@ def test_analyze_timeseries_walk_forward_and_cli(tmp_path):
             str(html_out),
             "--json",
             str(json_out),
+            "--evidence-dir",
+            str(tmp_path / "cli_evidence"),
+            "--cards-json",
+            str(tmp_path / "cli_cards.json"),
         ],
     )
     assert res.exit_code == 0, res.output
     assert html_out.exists() and json_out.exists()
+    assert (tmp_path / "cli_evidence" / "checksums.sha256").exists()
+    assert (tmp_path / "cli_cards.json").exists()
+
+    ev_res = runner.invoke(cli_app, ["evidence", "verify", str(tmp_path / "cli_evidence")])
+    assert ev_res.exit_code == 0, ev_res.output
+
+    gate_res = runner.invoke(
+        cli_app,
+        ["gate", str(csv_path), "--target", "alarm", "--timestamp", "timestamp", "--validation", "walk_forward", "--horizon", "1"],
+    )
+    assert gate_res.exit_code == 0, gate_res.output

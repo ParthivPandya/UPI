@@ -1,7 +1,7 @@
-"""VeriPattern (formerly UPI) - Machine-Discovered Knowledge Infrastructure."""
+"""VeriPattern (formerly UPI) - Machine-Discovered Knowledge & Scientific Validation Infrastructure."""
 
 from veripattern._version import __version__
-from veripattern.analyze import AnalysisReport, analyze
+from veripattern.analyze import AnalysisReport, HoldoutEvaluationReport, analyze
 from veripattern.core.models import (
     ApplicabilityProfile,
     ConfidenceDimensions,
@@ -34,18 +34,51 @@ from veripattern.core.models import (
     VisibilityTier,
 )
 from veripattern.detectors import DetectorRegistry, PatternDetector, UnsupportedDetectorError
-from veripattern.ingestion import FingerprintKeyring, assess_dataset_overlap
+from veripattern.evidence import (
+    EvidenceVerificationResult,
+    export_evidence_bundle,
+    verify_evidence_bundle,
+)
+from veripattern.falsification import CounterexampleCase, FalsificationEngine, FalsificationReport
+from veripattern.firewall import (
+    FirewallDecision,
+    ValidationFirewall,
+    generate_evidence_cards,
+    validate_pipeline,
+)
+from veripattern.ingestion import FingerprintKeyring, align_forecast_horizon, assess_dataset_overlap
 from veripattern.leakage import LeakageAuditor, LeakageAuditReport, LeakageCheckResult, audit_leakage
 from veripattern.registry import ExperimentRecord, ExperimentRegistry
 from veripattern.sdk.engine import PatternEngine
-from veripattern.transfer.engine import TransferBatchReport
-from veripattern.validation import sign_replication_manifest, verify_replication_manifest
+from veripattern.transfer.engine import PurgedEmbargoedSplit, TransferBatchReport
+from veripattern.validation import (
+    PlaceboBaselineReport,
+    PlaceboValidator,
+    ReplicationProgrammeRegistry,
+    ReplicationSubmission,
+    ReplicationSubmissionStage,
+    deflated_performance_probability,
+    holm_bonferroni_adjust,
+    sign_replication_manifest,
+    verify_replication_manifest,
+    white_reality_check,
+)
+from veripattern.validation.robustness import (
+    CrossIndexSliceResult,
+    CrossIndexTransferReport,
+    RobustnessVerdictReport,
+    evaluate_cross_index_transfer,
+    validate_series,
+)
 
 __all__ = [
     "AnalysisReport",
     "ApplicabilityProfile",
     "ConfidenceDimensions",
     "ContextSpec",
+    "CounterexampleCase",
+    "CrossIndexSliceResult",
+    "CrossIndexTransferReport",
     "DetectorCompatibilityReport",
     "DetectorImplementation",
     "DetectorRegistry",
@@ -55,9 +88,14 @@ __all__ = [
     "EvaluationState",
     "EvidenceBundle",
     "EvidenceClassification",
+    "EvidenceVerificationResult",
     "ExperimentRecord",
     "ExperimentRegistry",
+    "FalsificationEngine",
+    "FalsificationReport",
     "FingerprintKeyring",
+    "FirewallDecision",
+    "HoldoutEvaluationReport",
     "LeakageAuditReport",
     "LeakageAuditor",
     "LeakageCheckResult",
@@ -74,19 +112,37 @@ __all__ = [
     "PatternPack",
     "PatternRelationship",
     "PatternVersion",
+    "PlaceboBaselineReport",
+    "PlaceboValidator",
+    "PurgedEmbargoedSplit",
     "RelationshipType",
     "ReplicationEvidence",
+    "ReplicationProgrammeRegistry",
+    "ReplicationSubmission",
+    "ReplicationSubmissionStage",
     "ReplicationTrustTier",
     "RepresentationBundle",
+    "RobustnessVerdictReport",
     "StructureSpec",
     "TransferBatchReport",
     "UnsupportedDetectorError",
+    "ValidationFirewall",
     "VerificationState",
     "VisibilityTier",
     "__version__",
+    "align_forecast_horizon",
     "analyze",
     "assess_dataset_overlap",
     "audit_leakage",
+    "deflated_performance_probability",
+    "evaluate_cross_index_transfer",
+    "export_evidence_bundle",
+    "generate_evidence_cards",
+    "holm_bonferroni_adjust",
     "sign_replication_manifest",
+    "validate_pipeline",
+    "validate_series",
+    "verify_evidence_bundle",
     "verify_replication_manifest",
+    "white_reality_check",
 ]

@@ -86,10 +86,12 @@ def test_live_lightgbm_adapter_inside_cv_folds():
         target="label",
         task="classification",
         estimator="lightgbm",
+        non_temporal=True,
+        independent_entities=True,
         n_splits=3,
         seed=17,
     )
-    assert rep_analyze.leakage_report.passed is True
+    assert rep_analyze.leakage_report.has_failures is False
 
 
 def test_live_pytorch_adapter_inside_cv_folds():

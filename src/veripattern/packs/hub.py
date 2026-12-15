@@ -18,11 +18,20 @@ class HubListingStatus(str, Enum):
     DRAFT = "draft"
     SUBMITTED = "submitted"
     SECURITY_SCANNED = "security_scanned"
+    REVIEWED = "reviewed"
     VERIFIED = "verified"
+    VERIFIED_FOR_SPECIFIC_CONTEXT = "verified_for_specific_context"
     FLAGGED = "flagged"
     QUARANTINED = "quarantined"
     DEPRECATED = "deprecated"
     REVOKED = "revoked"
+
+
+class ContextVerificationStatus(str, Enum):
+    UNREVIEWED = "unreviewed"
+    AUTOMATICALLY_CHECKED = "automatically_checked"
+    REVIEWED = "reviewed"
+    VERIFIED_FOR_SPECIFIC_CONTEXT = "verified_for_specific_context"
 
 
 class ModerationEvent(BaseModel):
@@ -111,6 +120,7 @@ class PatternHubCatalog:
         )
         listing.security_scan_passed = True
         listing.signature_verified = ok_sig
+        listing.pack.context_verification_status = ContextVerificationStatus.AUTOMATICALLY_CHECKED.value
         self._transition(
             listing,
             HubListingStatus.SECURITY_SCANNED,
@@ -119,13 +129,42 @@ class PatternHubCatalog:
         )
         return listing
 
-    def approve_verified(self, pack_id: str, version: str, *, reviewer: str, rationale: str = "independent_review_passed") -> HubListing:
+    def approve_verified(
+        self,
+        pack_id: str,
+        version: str,
+        *,
+        reviewer: str,
+        rationale: str = "independent_review_passed",
+        verified_contexts: list[str] | None = None,
+        applicability_limitations: list[str] | None = None,
+        known_counterexamples: list[str] | None = None,
+        validation_datasets: list[str] | None = None,
+        independent_replication_count: int = 0,
+    ) -> HubListing:
         listing = self._get(pack_id, version)
-        if listing.status != HubListingStatus.SECURITY_SCANNED:
+        if listing.status not in (HubListingStatus.SECURITY_SCANNED, HubListingStatus.REVIEWED):
             raise ValueError(f"Pack must be SECURITY_SCANNED before VERIFIED (current='{listing.status.value}').")
         if not (listing.security_scan_passed and listing.signature_verified):
             raise ValueError("Pack failed security scan or cryptographic signature check; cannot mark VERIFIED.")
-        self._transition(listing, HubListingStatus.VERIFIED, actor=reviewer, reason=rationale)
+        if verified_contexts:
+            listing.pack.context_verification_status = ContextVerificationStatus.VERIFIED_FOR_SPECIFIC_CONTEXT.value
+            listing.pack.verified_contexts = list(verified_contexts)
+            target_state = HubListingStatus.VERIFIED_FOR_SPECIFIC_CONTEXT
+        else:
+            listing.pack.context_verification_status = ContextVerificationStatus.REVIEWED.value
+            target_state = HubListingStatus.VERIFIED
+        if applicability_limitations:
+            listing.pack.applicability_limitations = list(applicability_limitations)
+        if known_counterexamples:
+            listing.pack.known_counterexamples = list(known_counterexamples)
+        if validation_datasets:
+            listing.pack.validation_datasets = list(validation_datasets)
+        listing.pack.independent_replication_count = max(
+            listing.pack.independent_replication_count, int(independent_replication_count)
+        )
+        listing.pack.last_validated_at = datetime.now(UTC)
+        self._transition(listing, target_state, actor=reviewer, reason=rationale)
         return listing
 
     def flag_pack(self, pack_id: str, version: str, *, reporter: str, reason: str) -> HubListing:

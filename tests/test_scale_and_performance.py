@@ -21,13 +21,21 @@ def test_leakage_audit_and_analyze_scale_5000_rows():
 
     tracemalloc.start()
     t0 = time.perf_counter()
-    rep = veripattern.analyze(df, target="target_flag", domain="scale_tabular", n_splits=3, seed=101)
+    rep = veripattern.analyze(
+        df,
+        target="target_flag",
+        domain="scale_tabular",
+        non_temporal=True,
+        independent_entities=True,
+        n_splits=3,
+        seed=101,
+    )
     elapsed_s = time.perf_counter() - t0
     _, peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
 
     assert rep.sample_count == 5000
-    assert rep.leakage_report.passed is True
+    assert rep.leakage_report.has_failures is False
     assert peak_bytes < 100 * 1024 * 1024  # Strictly under 100 MB heap for 5000x20 matrix
     assert elapsed_s < 45.0
 

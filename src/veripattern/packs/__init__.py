@@ -1,6 +1,7 @@
 """Pattern Pack, Hub Moderation State Machine, and Marketplace Manager."""
 
 from veripattern.packs.hub import (
+    ContextVerificationStatus,
     HubListing,
     HubListingStatus,
     ModerationEvent,
@@ -15,6 +16,7 @@ from veripattern.packs.manager import (
 )
 
 __all__ = [
+    "ContextVerificationStatus",
     "HubListing",
     "HubListingStatus",
     "ModerationEvent",

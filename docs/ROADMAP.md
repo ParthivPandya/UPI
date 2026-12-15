@@ -6,4 +6,4 @@
   - Rebrand to **VeriPattern** (`veripattern`) with tested `upi` deprecation shim and `@veripattern/sdk` TypeScript client.
   - One-call `veripattern.analyze(...)` API & CLI, SQLite `ExperimentRegistry`, live `XGBoost`/`LightGBM`/`PyTorch` adapters, hardened non-root `Dockerfile`, `conda/meta.yaml`, and lean optional extras (`[cli]`, `[api]`, `[postgres]`, `[duckdb]`, `[gbdt]`, `[ml]`, `[mcp]`, `[s3]`, `[docs]`, `[all]`).
   - Cross-OS CI matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`) + MkDocs Material documentation site.
-- **Phase 4 — Future Ecosystem (Not Yet Implemented):** Hosted public multi-tenant Pattern Hub service, native `.NET` / `Java` / `Rust` SDK clients, neural multimodal encoders (`IMAGE` / `AUDIO` / `VIDEO`), and public community benchmark leaderboards.
+- **P3 / v0.8–v1.0 Ecosystem Milestones:** Full external OpenML-CC18/UCR/AutoML/tsfresh benchmark runs, `1M–10M` scale stress suites, hosted public Pattern Hub web service, native `.NET` / `Java` / `Rust` SDKs, neural multimodal encoders, multi-maintainer governance, and external scientific/security audits.

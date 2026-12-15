@@ -9,7 +9,7 @@ python scripts/run_reproducible_benchmarks.py --seed 42 --output benchmarks/resu
 
 Dataset provenance, licenses, and split definitions live in [`benchmarks/manifest.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/manifest.json), with archived JSON outputs in [`benchmarks/results/latest_seed42.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/results/latest_seed42.json). Full comparative methodology and tables are in [COMPETITIVE_BENCHMARK_REPORT.md](COMPETITIVE_BENCHMARK_REPORT.md) and [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md).
 
-## Observed Baseline Results (`veripattern v0.6.1`, `seed=42`, `Python 3.14.3`)
+## Observed Baseline Results (`veripattern v0.7.0`, `seed=42`, `Python 3.14.3`)
 
 1. **Industrial Time Series (`industrial_time_series`, Synthetic Deterministic):**
    - Discovered `4` patterns (`motif_found: true`), independently replicated via non-overlapping moving-block/block-permutation validation (`verification_state: "verified"`, `eval_effect_size: 0.386`, `eval_adjusted_p_value: 0.049505`).
@@ -33,3 +33,6 @@ Dataset provenance, licenses, and split definitions live in [`benchmarks/manifes
 5. **Null-Noise FDR, Drift & Scale:**
    - `552` Pearson+Spearman tests: `Precision = 1.0`, `Recall = 1.0`, `F1 = 1.0`, `FDR = 0.0`, Peak Memory `1557.19 KB`, Drift Delay `0` samples.
    - Decoupled SQLite WAL occurrence store: `25,000` inserts in `1283.3 ms`; `4` concurrent paginated reads in `25.691 ms`.
+6. **`LeakageAuditor` Calibration & 100k Streaming Scale (`veripattern v0.7.0`, `seed=42`):**
+   - `14` labeled traps + clean negative controls: **`TPR = 1.0` (`10/10`), `FPR = 0.0` (`0/4`), `Precision = 1.0`, `Recall = 1.0`** in `599.35 ms` (`477.25 KB` peak traced heap).
+   - Streaming chunked ingestion (`chunk_size = 10,000`): `10,000` rows in `792.13 ms` (`12,624.2 rows/s`, `1,720.27 KB`); **`100,000` rows in `4,822.23 ms` (`20,737.3 rows/s`, `2,115.49 KB` peak heap)**.

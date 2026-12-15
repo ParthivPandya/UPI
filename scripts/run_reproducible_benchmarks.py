@@ -29,7 +29,12 @@ from veripattern.adapters import (
     VeriPatternPatternFeatureTransformer,
     XGBoostPatternAdapter,
 )
-from veripattern.benchmarks import run_all_benchmarks
+from veripattern.benchmarks import (
+    run_all_benchmarks,
+    run_feature_engineering_and_mixed_benchmark,
+    run_leakage_auditor_benchmark,
+    run_streaming_and_scale_benchmark,
+)
 
 
 def _per_sample_deterministic_noise(X_in: np.ndarray, _p: Any, *, seed: int = 42, dims: int = 20) -> np.ndarray:
@@ -407,14 +412,24 @@ def run_competitive_ml_baselines(seed: int = 42) -> dict[str, Any]:
 
     rng = np.random.default_rng(seed)
     X_base = pd.DataFrame(rng.normal(size=(50, 3)), columns=["f0", "f1", "f2"])
+    X_clean_te = pd.DataFrame(rng.normal(size=(20, 3)), columns=["f0", "f1", "f2"])
     y_base = (X_base["f0"] > 0).astype(int)
     trap_results = {
-        "target_proxy_caught": not audit_leakage(X_base.assign(leaked_target=y_base.astype(float)), y_base).passed,
-        "future_col_caught": not audit_leakage(X_base.assign(future_signal_lead1=rng.normal(size=50)), y_base).passed,
-        "row_overlap_caught": not audit_leakage(X_base, y_base, X_test=X_base.iloc[:5]).passed,
-        "group_overlap_caught": not audit_leakage(X_base, y_base, groups=[i // 2 for i in range(50)], groups_test=[0, 1, 99]).passed,
-        "prefit_scaler_caught": not audit_leakage(X_base, y_base, preprocessors=[StandardScaler().fit(X_base.to_numpy())]).passed,
-        "clean_dataset_passes": audit_leakage(X_base, y_base).passed,
+        "target_proxy_caught": audit_leakage(X_base.assign(leaked_target=y_base.astype(float)), y_base).has_failures,
+        "future_col_caught": audit_leakage(X_base.assign(future_signal_lead1=rng.normal(size=50)), y_base).has_failures,
+        "row_overlap_caught": audit_leakage(X_base, y_base, X_test=X_base.iloc[:5]).has_failures,
+        "group_overlap_caught": audit_leakage(X_base, y_base, groups=[i // 2 for i in range(50)], groups_test=[0, 1, 99]).has_failures,
+        "prefit_scaler_caught": audit_leakage(X_base, y_base, preprocessors=[StandardScaler().fit(X_base.to_numpy())]).has_failures,
+        "clean_dataset_passes": audit_leakage(
+            X_base,
+            y_base,
+            X_test=X_clean_te,
+            groups=[i // 2 for i in range(50)],
+            groups_test=[100 + i // 2 for i in range(20)],
+            preprocessors=[],
+            feature_selectors=[],
+            non_temporal=True,
+        ).passed,
     }
     return {"wine_models": comparison, "leakage_traps": trap_results}
 
@@ -422,6 +437,7 @@ def run_competitive_ml_baselines(seed: int = 42) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run full reproducible VeriPattern benchmark & ablation package.")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--include-1m", action="store_true", help="Include 1,000,000-row streaming scale benchmark tier")
     parser.add_argument("--manifest", type=Path, default=Path("benchmarks/manifest.json"))
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
@@ -429,6 +445,7 @@ def main() -> None:
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(args.manifest.read_text(encoding="utf-8")) if args.manifest.exists() else {}
+    tiers = (10_000, 100_000, 1_000_000) if args.include_1m else (10_000, 100_000)
     report = {
         "environment": {
             "veripattern_version": __version__,
@@ -444,6 +461,9 @@ def main() -> None:
         "real_world_multidataset": run_real_world_multidataset_suite(seeds=(args.seed, args.seed + 1, args.seed + 2)),
         "competitive_baselines": run_competitive_ml_baselines(seed=args.seed),
         "ablations": run_ablation_study(seed=args.seed),
+        "leakage_calibration": run_leakage_auditor_benchmark(seed=args.seed),
+        "streaming_scale": run_streaming_and_scale_benchmark(row_tiers=tiers, seed=args.seed),
+        "mixed_categorical_and_fe": run_feature_engineering_and_mixed_benchmark(seed=args.seed),
     }
     text = json.dumps(report, indent=2, default=str)
     if args.output:

@@ -4,7 +4,9 @@
 
 | Name | Role | GitHub Handle | Contact |
 |---|---|---|---|
-| **Parthiv Pandya** | Creator & Lead Maintainer | [@ParthivPandya](https://github.com/ParthivPandya) | `parthiv.pandya@yahoo.co.in` |
+| **Parthiv Pandya** | Creator & Sole Current Maintainer | [@ParthivPandya](https://github.com/ParthivPandya) | `parthiv.pandya@yahoo.co.in` |
+
+> **Governance & `v1.0` Multi-Maintainer Goal:** VeriPattern currently has **one active maintainer**. Before promoting from `0.x` Beta to `1.0.0`, the project aims to onboard at least two additional active maintainers, an external ML validation reviewer, and an external security reviewer (enforced alongside `.github/CODEOWNERS`). No external names are listed until confirmed.
 
 ---
 

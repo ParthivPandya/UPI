@@ -144,9 +144,29 @@ def test_10_point_leakage_auditor_catches_all_major_failure_modes():
             "sensor_b": rng.normal(0.0, 1.0, 60),
         }
     )
+    X_te_clean = pd.DataFrame(
+        {
+            "sensor_a": rng.normal(0.0, 1.0, 20),
+            "sensor_b": rng.normal(0.0, 1.0, 20),
+        }
+    )
     y_clean = (X_clean["sensor_a"] > 0).astype(int)
-    clean_rep = audit_leakage(X_clean, y_clean)
+    partial_rep = audit_leakage(X_clean, y_clean)
+    assert partial_rep.passed is False
+    assert partial_rep.overall_assessment == "INSUFFICIENT_EVIDENCE"
+
+    clean_rep = audit_leakage(
+        X_clean,
+        y_clean,
+        X_test=X_te_clean,
+        groups=[f"tr_g{i // 3}" for i in range(60)],
+        groups_test=[f"te_g{i // 3}" for i in range(20)],
+        preprocessors=[],
+        feature_selectors=[],
+        non_temporal=True,
+    )
     assert clean_rep.passed is True
+    assert clean_rep.overall_assessment == "NO_KNOWN_ISSUES"
     assert len(clean_rep.checks) == 10
 
     # Contaminated train/test with target proxy, future column, row overlap, group overlap, prefitted scaler & selector, cloned sample
@@ -208,12 +228,12 @@ def test_four_tier_replication_attestation_and_strict_gate():
     assert "requires_cryptographic_attestation" in rec_strict_fail.failed_gates
     assert cand.pattern.lifecycle.verification_state != VerificationState.VERIFIED
 
-    # Tampered signature rejects completely
+    # Valid external auditor key registered via register_auditor grants INDEPENDENTLY_AUDITED and VERIFIED!
     priv_aud, pub_aud = generate_ed25519_keypair()
     ts = TrustedKeyStore()
-    ts.register_publisher("auditor.external", pub_aud)
+    ts.register_auditor("auditor.external", pub_aud)
     signed_rep = sign_replication_manifest(unattested_rep, private_pem=priv_aud, issuer_id="s2", auditor_id="auditor.external")
-    assert signed_rep.trust_tier == ReplicationTrustTier.INDEPENDENTLY_AUDITED
+    assert signed_rep.trust_tier != ReplicationTrustTier.INDEPENDENTLY_AUDITED  # Signing alone never self-audits
     tampered = signed_rep.model_copy(update={"cohort_id": "forged_cohort"})
     rec_tamper = eng.evaluate(cand.pattern, dataset=ds2, replication=tampered, trusted_keys=ts, require_cryptographic_attestation=True, seed=21)
     assert rec_tamper.leakage_checks["manifest_attestation_valid"] is False

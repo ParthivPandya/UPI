@@ -1,9 +1,10 @@
-"""High-level user-friendly VeriPattern API: one-call leakage audit, discovery, replication & transferability report."""
+"""High-level user-friendly VeriPattern API: leakage audit, nested fold-local discovery, untouched holdout evaluation & provenance."""
 
 from __future__ import annotations
 
 import html
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -11,12 +12,14 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field
 
+from veripattern.adapters.integrations import VeriPatternTabularPreprocessor
 from veripattern.core.models import (
     Modality,
     ReplicationEvidence,
     VerificationState,
 )
 from veripattern.detectors.base import UnsupportedDetectorError
+from veripattern.ingestion.engine import align_forecast_horizon, assess_dataset_overlap
 from veripattern.leakage import LeakageAuditor, LeakageAuditReport
 from veripattern.registry import ExperimentRecord, ExperimentRegistry
 from veripattern.registry.experiments import capture_runtime_environment, compute_code_fingerprint
@@ -24,8 +27,31 @@ from veripattern.sdk.engine import PatternEngine
 from veripattern.transfer.engine import TransferExperimentReport
 
 
+class HoldoutEvaluationReport(BaseModel):
+    """Untouched holdout (`test_data` or `validation_data`) metrics, uncertainty intervals, and evaluation record."""
+
+    role: str
+    sample_count: int
+    task_type: str
+    metric_name: str
+    pattern_id: str | None = None
+    detector_used: str = "none"
+    estimator_used: str
+    baseline_score: float
+    pattern_assisted_score: float
+    performance_delta: float
+    delta_ci_lower: float | None = None
+    delta_ci_upper: float | None = None
+    p_value: float
+    extra_metrics: dict[str, float] = Field(default_factory=dict)
+    categorical_columns: list[str] = Field(default_factory=list)
+    excluded_columns: dict[str, str] = Field(default_factory=dict)
+    verdict: str
+    evaluation_record: dict[str, Any] = Field(default_factory=dict)
+
+
 class AnalysisReport(BaseModel):
-    """Beginner-friendly, decision-ready JSON / HTML / CLI summary of VeriPattern checks."""
+    """Decision-ready JSON / HTML / CLI summary separating nested CV, replication, holdout test, and reference checks."""
 
     summary: str
     modality: str
@@ -34,11 +60,20 @@ class AnalysisReport(BaseModel):
     cv_strategy: str
     sample_count: int
     feature_columns: list[str] = Field(default_factory=list)
+    numeric_columns: list[str] = Field(default_factory=list)
+    categorical_columns: list[str] = Field(default_factory=list)
+    excluded_columns: dict[str, str] = Field(default_factory=dict)
+    evaluation_scopes: list[str] = Field(default_factory=list)
+    fold_local_discovery_enforced: bool = True
+    horizon_alignment_mode: str = "none"
     leakage_report: LeakageAuditReport
     discovered_patterns_count: int = 0
     verified_patterns_count: int = 0
     top_patterns: list[dict[str, Any]] = Field(default_factory=list)
     transfer_report: TransferExperimentReport | None = None
+    validation_report: HoldoutEvaluationReport | None = None
+    test_report: HoldoutEvaluationReport | None = None
+    reference_overlap_report: dict[str, Any] | None = None
     recommendations: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     experiment_id: str | None = None
@@ -68,17 +103,40 @@ class AnalysisReport(BaseModel):
             "</tr>"
             for p in self.top_patterns
         )
-        tr_block = "<p>No supervised transfer evaluation requested.</p>"
+        tr_block = "<p>No supervised nested CV evaluation requested.</p>"
         if self.transfer_report is not None:
             t = self.transfer_report
             tr_block = (
+                f"<p><strong>Scope:</strong> <code>{html.escape(t.evaluation_scope)}</code> | "
+                f"<strong>Fold-local discovery:</strong> <code>{t.fold_local_discovery}</code></p>"
                 f"<p><strong>Verdict:</strong> <code>{html.escape(t.verdict)}</code> | "
                 f"<strong>Metric ({html.escape(t.metric_name)}):</strong> "
                 f"{t.baseline_mean:.4f} (baseline) -> {t.pattern_assisted_mean:.4f} (assisted, "
                 f"delta={t.performance_delta:+.4f}, p={t.p_value:.4g})</p>"
                 f"<p>{html.escape(t.explanation)}</p>"
             )
+        hold_block = "<p>No untouched `test_data` with target labels provided.</p>"
+        if self.test_report is not None:
+            ht = self.test_report
+            hold_block = (
+                f"<p><strong>Untouched `test_data` ({ht.sample_count} rows):</strong> "
+                f"{html.escape(ht.metric_name)} = {ht.baseline_score:.4f} (baseline) -> "
+                f"{ht.pattern_assisted_score:.4f} (assisted, delta={ht.performance_delta:+.4f}, "
+                f"95% CI [{ht.delta_ci_lower}, {ht.delta_ci_upper}], p={ht.p_value:.4g}) | "
+                f"<strong>Verdict:</strong> <code>{html.escape(ht.verdict)}</code></p>"
+            )
         recs = "".join(f"<li>{html.escape(r)}</li>" for r in self.recommendations)
+        lr = self.leakage_report
+        assess_cls = (
+            "pass"
+            if lr.overall_assessment == "NO_KNOWN_ISSUES"
+            else ("fail" if lr.overall_assessment == "ISSUES_FOUND" else "not_evaluated")
+        )
+        missing_line = (
+            f"<p><strong>Missing Audit Inputs:</strong> <code>{html.escape(', '.join(lr.missing_inputs))}</code></p>"
+            if lr.missing_inputs
+            else ""
+        )
         doc = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -95,6 +153,7 @@ class AnalysisReport(BaseModel):
   .pass {{ background: #166534; color: #dcfce7; }}
   .warn {{ background: #854d0e; color: #fef9c3; }}
   .fail {{ background: #991b1b; color: #fee2e2; }}
+  .not_evaluated {{ background: #334155; color: #cbd5e1; }}
 </style>
 </head>
 <body>
@@ -103,24 +162,32 @@ class AnalysisReport(BaseModel):
     <p><strong>Summary:</strong> {html.escape(self.summary)}</p>
     <p><strong>Modality:</strong> {html.escape(self.modality)} | <strong>Task:</strong> {html.escape(self.task_type)} |
        <strong>CV:</strong> {html.escape(self.cv_strategy)} | <strong>Samples:</strong> {self.sample_count} |
+       <strong>Scopes:</strong> <code>{html.escape(', '.join(self.evaluation_scopes))}</code> |
        <strong>Experiment ID:</strong> <code>{html.escape(self.experiment_id or 'ephemeral')}</code></p>
+    <p><strong>Features:</strong> numeric={len(self.numeric_columns)}, categorical={len(self.categorical_columns)}, excluded={len(self.excluded_columns)}</p>
   </div>
   <div class="card">
-    <h2>1. 10-Point Leakage Audit ({html.escape(self.leakage_report.risk_level.upper())})</h2>
+    <h2>1. Leakage Audit <span class="badge {assess_cls}">{html.escape(lr.overall_assessment)}</span> ({lr.checks_evaluated}/10 evaluated, {lr.evidence_coverage_pct:.0f}% coverage)</h2>
+    {missing_line}
+    <p><em>{html.escape(lr.limitations_notice)}</em></p>
     <table><thead><tr><th>ID</th><th>Check</th><th>Status</th><th>Explanation</th></tr></thead>
     <tbody>{checks_rows}</tbody></table>
   </div>
   <div class="card">
-    <h2>2. Discovered &amp; Validated Patterns ({self.discovered_patterns_count} discovered, {self.verified_patterns_count} verified)</h2>
+    <h2>2. Exploratory Patterns Discovered on Training Data ({self.discovered_patterns_count} discovered, {self.verified_patterns_count} verified)</h2>
     <table><thead><tr><th>Pattern ID</th><th>Name</th><th>Type</th><th>State</th></tr></thead>
     <tbody>{pat_rows}</tbody></table>
   </div>
   <div class="card">
-    <h2>3. Controlled Transferability Evaluation</h2>
+    <h2>3. Nested Fold-Local Evaluation</h2>
     {tr_block}
   </div>
   <div class="card">
-    <h2>4. Actionable Recommendations</h2>
+    <h2>4. Untouched Holdout Evaluation (`test_data`)</h2>
+    {hold_block}
+  </div>
+  <div class="card">
+    <h2>5. Actionable Recommendations</h2>
     <ul>{recs}</ul>
   </div>
 </body>
@@ -151,6 +218,15 @@ def _load_input_table(source: Any) -> pd.DataFrame | np.ndarray:
     raise TypeError(f"Unsupported data input type: {type(source).__name__}")
 
 
+def _to_frame(loaded: Any) -> pd.DataFrame:
+    if isinstance(loaded, pd.DataFrame):
+        return loaded.copy()
+    arr = np.asarray(loaded)
+    if arr.ndim == 1:
+        arr = arr.reshape(-1, 1)
+    return pd.DataFrame(arr, columns=[f"f_{i}" for i in range(arr.shape[1])])
+
+
 def _resolve_estimator_spec(estimator: Any, is_clf: bool, seed: int) -> Any:
     if estimator is None or not isinstance(estimator, str):
         return estimator
@@ -178,6 +254,46 @@ def _resolve_estimator_spec(estimator: Any, is_clf: bool, seed: int) -> Any:
     return None
 
 
+def _prepare_split_components(
+    raw_df: pd.DataFrame,
+    *,
+    tgt_col: str | None,
+    ts_col: str | None,
+    grp_col: str | None,
+    forecast_horizon: int | None,
+    horizon_unit: str,
+    horizon_timedelta: Any | None,
+    external_groups: Any | None = None,
+) -> tuple[pd.DataFrame, np.ndarray | None, pd.Series | None, np.ndarray | None, list[str], str]:
+    df = raw_df.copy()
+    horizon_mode = "none"
+    h_warnings: list[str] = []
+
+    if forecast_horizon is not None and forecast_horizon > 0 and tgt_col and tgt_col in df.columns:
+        df, y_vec, ts_vec, grp_vec, h_warnings = align_forecast_horizon(
+            df,
+            target_col=tgt_col,
+            timestamp_col=ts_col if ts_col in df.columns else None,
+            group_col=grp_col if grp_col in df.columns else None,
+            forecast_horizon=int(forecast_horizon),
+            horizon_unit=horizon_unit,
+            horizon_timedelta=horizon_timedelta,
+        )
+        prefix = "group_wise_" if (grp_col and grp_col in df.columns) else "single_series_"
+        horizon_mode = f"{prefix}{horizon_unit}"
+    else:
+        y_vec = df[tgt_col].to_numpy() if (tgt_col and tgt_col in df.columns) else None
+        ts_vec = df[ts_col] if (ts_col and ts_col in df.columns) else None
+        if grp_col and grp_col in df.columns:
+            grp_vec = df[grp_col].to_numpy()
+        elif external_groups is not None:
+            grp_vec = np.asarray(external_groups)
+        else:
+            grp_vec = None
+
+    return df, y_vec, ts_vec, grp_vec, h_warnings, horizon_mode
+
+
 def analyze(
     data: Any,
     *,
@@ -189,11 +305,20 @@ def analyze(
         "auto", "stratified", "kfold", "group", "walk_forward", "purged_walk_forward", "sliding_walk_forward"
     ] = "auto",
     forecast_horizon: int | None = None,
+    horizon_unit: Literal["rows", "timedelta"] = "rows",
+    horizon_timedelta: Any | None = None,
     metric: str = "auto",
     domain: str = "general",
-    test_data: Any | None = None,
+    validation_data: Any | None = None,
     replication_data: Any | None = None,
     replication_evidence: ReplicationEvidence | None = None,
+    trusted_keys: Any | None = None,
+    require_cryptographic_attestation: bool = False,
+    test_data: Any | None = None,
+    reference_data: Any | None = None,
+    non_temporal: bool = False,
+    independent_entities: bool = False,
+    categorical_strategy: Literal["auto", "onehot", "ordinal", "none"] = "auto",
     estimator: Any = None,
     registry: ExperimentRegistry | None = None,
     registry_db: str | Path | None = None,
@@ -205,47 +330,54 @@ def analyze(
     seed: int = 42,
 ) -> AnalysisReport:
     """
-    One-call VeriPattern workflow for tabular & time-series ML:
-      1. Runs 10-point leakage audit (target, future, overlap, group, global scaling, windows).
-      2. Discovers & validates FDR-controlled patterns without leaking target/future fields.
-      3. Evaluates controlled CV baseline vs. pattern-assisted transferability & negative-transfer risk.
-      4. Optionally records complete provenance & replay metadata to ExperimentRegistry and writes HTML/JSON.
+    One-call VeriPattern workflow with strict leakage hygiene & explicit role separation:
+      - `data`: training/development dataset (outer CV runs fold-local discovery inside each fold).
+      - `validation_data`: optional separate validation set evaluated against training-fit models.
+      - `replication_data`: separate cohort testing independent pattern replication (`PatternEngine.evaluate`).
+      - `test_data`: untouched final holdout evaluation producing point metrics, CIs, and EvaluationRecord.
+      - `reference_data`: integrity/overlap/schema reference only (never used for fitting or scoring).
     """
-    loaded = _load_input_table(data)
-    df = loaded.copy() if isinstance(loaded, pd.DataFrame) else pd.DataFrame(
-        np.asarray(loaded) if np.asarray(loaded).ndim == 2 else np.asarray(loaded).reshape(-1, 1),
-        columns=[f"f_{i}" for i in range(np.asarray(loaded).shape[1] if np.asarray(loaded).ndim == 2 else 1)],
+    raw_df = _to_frame(_load_input_table(data))
+    ts_col: str | None = timestamp if isinstance(timestamp, str) and timestamp in raw_df.columns else None
+    grp_col: str | None = groups if isinstance(groups, str) and groups in raw_df.columns else None
+    tgt_col: str | None = target if isinstance(target, str) else None
+    if tgt_col is not None and tgt_col not in raw_df.columns:
+        raise ValueError(f"Target column '{tgt_col}' not found in data columns {list(raw_df.columns)}.")
+
+    df, y_vec, ts_vec, grp_vec, horizon_warnings, horizon_mode = _prepare_split_components(
+        raw_df,
+        tgt_col=tgt_col,
+        ts_col=ts_col,
+        grp_col=grp_col,
+        forecast_horizon=forecast_horizon,
+        horizon_unit=horizon_unit,
+        horizon_timedelta=horizon_timedelta,
+        external_groups=groups if grp_col is None else None,
     )
-
-    ts_col: str | None = timestamp if isinstance(timestamp, str) and timestamp in df.columns else None
-    ts_vec: Any = df[ts_col] if ts_col is not None else timestamp
-
-    grp_col: str | None = groups if isinstance(groups, str) and groups in df.columns else None
-    grp_vec: np.ndarray | None = (
-        df[grp_col].to_numpy()
-        if grp_col is not None
-        else (np.asarray(groups) if groups is not None else None)
-    )
-
-    tgt_col: str | None = None
-    y_vec: np.ndarray | None = None
-    if isinstance(target, str):
-        if target not in df.columns:
-            raise ValueError(f"Target column '{target}' not found in data columns {list(df.columns)}.")
-        tgt_col = target
-        y_vec = df[target].to_numpy()
-    elif target is not None:
+    if ts_vec is None and ts_col is None and timestamp is not None:
+        ts_vec = pd.Series(timestamp)
+        if forecast_horizon and forecast_horizon > 0 and tgt_col is None and y_vec is None:
+            ts_vec = ts_vec.iloc[: len(df)].reset_index(drop=True)
+    if y_vec is None and target is not None and tgt_col is None:
         y_vec = np.asarray(target)
 
-    # Feature columns exclude target, timestamp, and group identifier cleanly
-    excluded = {c for c in (tgt_col, ts_col, grp_col) if c is not None}
-    feat_df = df.drop(columns=[c for c in excluded if c in df.columns])
-    num_feat_df = feat_df.select_dtypes(include=[np.number])
+    excluded_ids = {c for c in (tgt_col, ts_col, grp_col) if c is not None}
+    feat_df = df.drop(columns=[c for c in excluded_ids if c in df.columns])
+
+    probe_prep = VeriPatternTabularPreprocessor(scale=False, categorical_strategy=categorical_strategy)
+    num_cols, cat_cols, model_excluded = probe_prep._split_df_columns(feat_df)
+    all_excluded: dict[str, str] = {}
+    if tgt_col:
+        all_excluded[tgt_col] = "target_column"
+    if ts_col:
+        all_excluded[ts_col] = "timestamp_column"
+    if grp_col:
+        all_excluded[grp_col] = "group_identifier"
+    all_excluded.update(model_excluded)
 
     is_ts = ts_vec is not None or validation in ("walk_forward", "purged_walk_forward", "sliding_walk_forward")
     modality = Modality.TIME_SERIES if is_ts else Modality.TABULAR
 
-    # 1. Determine CV strategy cleanly
     eff_cv = validation
     if eff_cv == "auto":
         if is_ts:
@@ -253,38 +385,88 @@ def analyze(
         elif grp_vec is not None:
             eff_cv = "group"
 
-    # 2. Run 10-point leakage audit BEFORE fitting anything
-    audit_df = feat_df.copy()
+    # Prepare untouched test_data / validation_data / reference_data for leakage audit & evaluation
+    test_df_raw = _to_frame(_load_input_table(test_data)) if test_data is not None else None
+    val_df_raw = _to_frame(_load_input_table(validation_data)) if validation_data is not None else None
+    ref_df_raw = _to_frame(_load_input_table(reference_data)) if reference_data is not None else None
+
+    audit_x_test: pd.DataFrame | None = None
+    audit_groups_test: np.ndarray | None = None
+    audit_split_df = test_df_raw if test_df_raw is not None else (val_df_raw if val_df_raw is not None else ref_df_raw)
+    if audit_split_df is not None:
+        drop_te = [c for c in (tgt_col, ts_col, grp_col) if c in audit_split_df.columns]
+        audit_x_test = audit_split_df.drop(columns=drop_te)
+        if grp_col and grp_col in audit_split_df.columns:
+            audit_groups_test = audit_split_df[grp_col].to_numpy()
+
     preprocs = [estimator] if estimator is not None and not isinstance(estimator, str) and hasattr(estimator, "mean_") else None
     leakage_rep = LeakageAuditor().audit(
-        audit_df,
+        feat_df.copy(),
         y_vec,
-        X_test=_load_input_table(test_data) if test_data is not None else None,
+        X_test=audit_x_test,
         timestamps=ts_vec,
         groups=grp_vec,
+        groups_test=audit_groups_test,
         cv_strategy=eff_cv,
         forecast_horizon=forecast_horizon,
         preprocessors=preprocs,
+        non_temporal=non_temporal and not is_ts,
+        independent_entities=independent_entities,
     )
 
-    # 3. Infer task cleanly when task="auto"
     if task == "auto":
         if y_vec is None:
             eff_task = "unsupervised"
             is_clf = False
         else:
             uniq = np.unique(y_vec)
-            is_clf = (
-                y_vec.dtype.kind in ("U", "S", "O", "b")
-                or (len(uniq) <= 10 and np.all(np.equal(np.mod(np.asarray(uniq, dtype=float), 1), 0)))
+            is_clf = y_vec.dtype.kind in ("U", "S", "O", "b") or (
+                len(uniq) <= 10 and np.all(np.equal(np.mod(np.asarray(uniq, dtype=float), 1), 0))
             )
             eff_task = "classification" if is_clf else "regression"
     else:
         eff_task = task
         is_clf = eff_task == "classification"
 
-    # 4. Ingest safely (target isolated, evaluation_mode=True) and discover patterns
+    resolved_est = _resolve_estimator_spec(estimator, is_clf=is_clf, seed=seed)
     eng = PatternEngine(":memory:")
+    warnings_list: list[str] = list(horizon_warnings)
+    if cat_cols:
+        warnings_list.append(
+            f"Encoded {len(cat_cols)} categorical column(s) strictly inside folds ({cat_cols}); categorical_strategy='{categorical_strategy}'."
+        )
+    if model_excluded:
+        warnings_list.append(f"Explicitly excluded columns from feature modeling: {model_excluded}")
+
+    eval_scopes: list[str] = []
+    transfer_rep: TransferExperimentReport | None = None
+    algos = ["temporal" if modality == Modality.TIME_SERIES else "statistical"]
+    modeled_df = feat_df[[c for c in feat_df.columns if c in num_cols or c in cat_cols]]
+
+    # 1. TRUE NESTED FOLD-LOCAL DISCOVERY + CV EVALUATION (outer validation folds never seen during discovery!)
+    if y_vec is not None and not modeled_df.empty and len(modeled_df) >= 10:
+        try:
+            transfer_rep = eng.transfer.evaluate_nested_transfer(
+                modeled_df,
+                y_vec,
+                modality=modality,
+                domain=domain,
+                algorithms=algos,
+                task_type=eff_task if eff_task in ("classification", "regression") else "auto",
+                cv_strategy=eff_cv,
+                eval_metric=metric,
+                groups=grp_vec,
+                timestamps=ts_vec,
+                categorical_strategy=categorical_strategy,
+                estimator=resolved_est,
+                n_splits=min(n_splits, max(2, len(modeled_df) // 4)),
+                seed=seed,
+            )
+            eval_scopes.append("within_dataset_nested_cv")
+        except ValueError as exc:
+            warnings_list.append(f"Nested CV evaluation skipped: {exc}")
+
+    # 2. Exploratory training-only ingestion & discovery for inspection, replication, and untouched test evaluation
     ds_train = eng.ingest(
         df,
         modality=modality,
@@ -293,25 +475,44 @@ def analyze(
         timestamp_column=ts_col,
         target_column=tgt_col,
         exclude_columns=[grp_col] if grp_col else None,
-        forecast_horizon=max(0, int(forecast_horizon or 0)),
+        forecast_horizon=0,  # Already aligned cleanly with group-wise align_forecast_horizon above
         evaluation_mode=True,
     )
-    cands = eng.discover(ds_train, algorithms=["temporal" if modality == Modality.TIME_SERIES else "statistical"])
+    warnings_list.extend(ds_train.quality.warnings)
+    cands = eng.discover(ds_train, algorithms=algos, seed=seed)
     for c in cands:
         eng.register(c)
 
-    # 5. Optional independent replication evaluation
+    # Pick compatible pattern discovered strictly from training data for downstream replication/holdout
+    primary_cand = None
+    schema_probe = {
+        "modality": modality.value,
+        "domain": domain,
+        "columns": list(num_cols) if num_cols else list(modeled_df.columns),
+        "sample_count": len(df),
+    }
+    for c in cands:
+        try:
+            det = eng.detectors.resolve(c.pattern)
+            ok, _ = det.is_compatible(c.pattern, schema_probe)
+            if ok:
+                primary_cand = c
+                break
+        except UnsupportedDetectorError as exc:
+            warnings_list.append(str(exc))
+
+    # 3. Independent replication on separate replication_data
     if replication_data is not None and cands:
-        rep_loaded = _load_input_table(replication_data)
+        rep_loaded = _to_frame(_load_input_table(replication_data))
         ds_rep = eng.ingest(
             rep_loaded,
             modality=modality,
             domain=domain,
             dataset_id=f"analyze-{domain}-rep",
             source_id=replication_evidence.source_id if replication_evidence else "replication_source",
-            timestamp_column=ts_col,
-            target_column=tgt_col,
-            exclude_columns=[grp_col] if grp_col else None,
+            timestamp_column=ts_col if ts_col in rep_loaded.columns else None,
+            target_column=tgt_col if tgt_col in rep_loaded.columns else None,
+            exclude_columns=[grp_col] if (grp_col and grp_col in rep_loaded.columns) else None,
             evaluation_mode=True,
         )
         rep_ev = replication_evidence or ReplicationEvidence(
@@ -323,63 +524,105 @@ def analyze(
             is_independent_replication=True,
         )
         for c in cands[:3]:
-            eng.evaluate(c, dataset=ds_rep, replication=rep_ev, seed=seed)
+            eng.evaluate(
+                c,
+                dataset=ds_rep,
+                replication=rep_ev,
+                trusted_keys=trusted_keys,
+                require_cryptographic_attestation=require_cryptographic_attestation,
+                seed=seed,
+            )
+        eval_scopes.append("independent_replication")
 
-    # 6. Controlled CV transfer evaluation when supervised target is available and at least one compatible pattern exists
-    transfer_rep: TransferExperimentReport | None = None
-    warnings_list: list[str] = list(ds_train.quality.warnings)
-    resolved_est = _resolve_estimator_spec(estimator, is_clf=is_clf, seed=seed)
+    # 4. Separate validation_data / untouched test_data holdout evaluation (with metrics, CI & evaluation record!)
+    def _eval_split(raw_split: pd.DataFrame, split_role: str) -> HoldoutEvaluationReport | None:
+        if y_vec is None or not tgt_col or tgt_col not in raw_split.columns or modeled_df.empty:
+            return None
+        s_df, y_s, _, _, s_warns, _ = _prepare_split_components(
+            raw_split,
+            tgt_col=tgt_col,
+            ts_col=ts_col if ts_col in raw_split.columns else None,
+            grp_col=grp_col if grp_col in raw_split.columns else None,
+            forecast_horizon=forecast_horizon,
+            horizon_unit=horizon_unit,
+            horizon_timedelta=horizon_timedelta,
+        )
+        warnings_list.extend(f"[{split_role}] {w}" for w in s_warns)
+        if y_s is None or len(y_s) < 4:
+            warnings_list.append(f"[{split_role}] Insufficient rows after horizon alignment for evaluation.")
+            return None
+        split_feats = s_df[[c for c in modeled_df.columns if c in s_df.columns]]
+        if split_feats.shape[1] != modeled_df.shape[1]:
+            warnings_list.append(f"[{split_role}] Feature schema mismatch against training columns.")
+            return None
+        res_dict = eng.transfer.evaluate_untouched_holdout(
+            modeled_df,
+            y_vec,
+            split_feats,
+            y_s,
+            pattern=primary_cand.pattern if primary_cand else None,
+            task_type=eff_task if eff_task in ("classification", "regression") else "auto",
+            eval_metric=metric,
+            categorical_strategy=categorical_strategy,
+            estimator=resolved_est,
+            seed=seed,
+        )
+        ds_s = eng.ingest(
+            s_df,
+            modality=modality,
+            domain=domain,
+            dataset_id=f"analyze-{domain}-{split_role}",
+            timestamp_column=ts_col if ts_col in s_df.columns else None,
+            target_column=tgt_col,
+            evaluation_mode=True,
+        )
+        return HoldoutEvaluationReport(
+            role=split_role,
+            **res_dict,
+            evaluation_record={
+                "split_role": split_role,
+                "dataset_id": ds_s.dataset_id,
+                "dataset_hash": ds_s.dataset_hash,
+                "evaluated_at": datetime.now(UTC).isoformat(),
+            },
+        )
 
-    if y_vec is not None and not num_feat_df.empty and len(num_feat_df) >= 10:
-        X_mat = num_feat_df.to_numpy(dtype=float)
-        compatible_cand = None
-        schema_probe = {
-            "modality": modality.value,
-            "domain": domain,
-            "columns": list(num_feat_df.columns),
-            "sample_count": len(num_feat_df),
+    validation_rep: HoldoutEvaluationReport | None = None
+    if val_df_raw is not None:
+        validation_rep = _eval_split(val_df_raw, "validation_data")
+        if validation_rep is not None:
+            eval_scopes.append("validation_split")
+
+    test_rep: HoldoutEvaluationReport | None = None
+    if test_df_raw is not None:
+        test_rep = _eval_split(test_df_raw, "test_data")
+        if test_rep is not None:
+            eval_scopes.append("untouched_test_holdout")
+        else:
+            warnings_list.append("`test_data` supplied without target column; used for overlap/leakage check only.")
+
+    # 5. Reference data overlap/integrity check (never trained on)
+    ref_overlap_rep: dict[str, Any] | None = None
+    if ref_df_raw is not None:
+        ds_ref = eng.ingest(
+            ref_df_raw,
+            modality=modality,
+            domain=domain,
+            dataset_id=f"analyze-{domain}-reference",
+            timestamp_column=ts_col if ts_col in ref_df_raw.columns else None,
+            target_column=tgt_col if tgt_col in ref_df_raw.columns else None,
+            evaluation_mode=True,
+        )
+        ratio, status, cov = assess_dataset_overlap(ds_train, ds_ref)
+        ref_overlap_rep = {
+            "reference_dataset_id": ds_ref.dataset_id,
+            "reference_dataset_hash": ds_ref.dataset_hash,
+            "overlap_ratio": ratio,
+            "overlap_status": status,
+            "fingerprint_coverage": cov,
+            "role": "integrity_and_overlap_comparison_only",
         }
-        for c in cands:
-            try:
-                det = eng.detectors.resolve(c.pattern)
-                ok, _ = det.is_compatible(c.pattern, schema_probe)
-                if ok:
-                    compatible_cand = c
-                    break
-            except UnsupportedDetectorError as exc:
-                warnings_list.append(str(exc))
-
-        if compatible_cand is not None:
-            # Handle forecast_horizon shift identically to ds_train if requested on df directly
-            y_eval = y_vec
-            ts_eval = ts_vec
-            grp_eval = grp_vec
-            if forecast_horizon and forecast_horizon > 0 and len(X_mat) > forecast_horizon:
-                h = int(forecast_horizon)
-                X_mat = X_mat[:-h]
-                y_eval = y_vec[h:]
-                if ts_eval is not None:
-                    ts_eval = pd.Series(ts_eval).iloc[:-h].reset_index(drop=True)
-                if grp_eval is not None:
-                    grp_eval = grp_eval[:-h]
-
-            try:
-                transfer_rep = eng.evaluate_transfer(
-                    compatible_cand.pattern.pattern_id,
-                    X_mat,
-                    y_eval,
-                    target_domain=domain,
-                    task_type=eff_task if eff_task in ("classification", "regression") else "auto",
-                    cv_strategy=eff_cv,
-                    eval_metric=metric,
-                    groups=grp_eval,
-                    timestamps=ts_eval,
-                    estimator=resolved_est,
-                    n_splits=min(n_splits, max(2, len(X_mat) // 4)),
-                    seed=seed,
-                )
-            except ValueError as exc:
-                warnings_list.append(f"Transfer evaluation skipped: {exc}")
+        eval_scopes.append("reference_overlap_check")
 
     top_patterns = [
         {
@@ -398,20 +641,33 @@ def analyze(
     ]
 
     recs: list[str] = []
-    if not leakage_rep.passed:
-        recs.append("CRITICAL: Resolve failed leakage checks before trusting any downstream validation score.")
+    if leakage_rep.has_failures:
+        recs.append("CRITICAL: Resolve failed leakage checks before trusting any validation or holdout score.")
+    elif leakage_rep.overall_assessment == "INSUFFICIENT_EVIDENCE":
+        recs.append(
+            f"Leakage coverage incomplete ({leakage_rep.checks_evaluated}/10 checks evaluated; "
+            f"missing: {', '.join(leakage_rep.missing_inputs)}). Do not certify leakage absence from omitted inputs."
+        )
     if not verified_ids and cands:
-        recs.append("Supply an independent replication dataset (e.g. `replication_data=...` + `ReplicationEvidence`) to promote provisional patterns to VERIFIED.")
+        recs.append(
+            "Supply an independent replication dataset (`replication_data=...`) with external auditor trust to promote provisional patterns to VERIFIED."
+        )
     if transfer_rep is not None and transfer_rep.negative_transfer_detected:
-        recs.append("Negative transfer detected: do NOT deploy discovered pattern features on this target task.")
+        recs.append("Negative transfer detected inside nested folds: do NOT deploy discovered pattern features on this target task.")
     elif transfer_rep is not None and transfer_rep.verdict == "positive_transfer":
-        recs.append("Validated positive transfer established cleanly inside leakage-isolated CV folds.")
+        recs.append("Validated positive gain established inside fold-local nested CV.")
+    if test_rep is not None:
+        recs.append(
+            f"Untouched `test_data` evaluation ({test_rep.metric_name}): {test_rep.baseline_score:.4f} -> "
+            f"{test_rep.pattern_assisted_score:.4f} (verdict={test_rep.verdict})."
+        )
     if not recs:
-        recs.append("Audit passed cleanly; export validated artifacts via PatternPack or log additional independent cohorts.")
+        recs.append("All supplied checks evaluated with no detected leakage failures; preserve evidence bundle for provenance.")
 
     summary = (
-        f"{leakage_rep.summary} Discovered {len(cands)} pattern(s) ({len(verified_ids)} verified)."
-        + (f" Transfer verdict: {transfer_rep.verdict} ({transfer_rep.metric_name} delta={transfer_rep.performance_delta:+.4f})." if transfer_rep else "")
+        f"{leakage_rep.summary} Exploratory training patterns: {len(cands)} ({len(verified_ids)} verified)."
+        + (f" Nested CV verdict: {transfer_rep.verdict} ({transfer_rep.metric_name} delta={transfer_rep.performance_delta:+.4f})." if transfer_rep else "")
+        + (f" Untouched test_data delta={test_rep.performance_delta:+.4f} ({test_rep.verdict})." if test_rep else "")
     )
 
     exp_id: str | None = None
@@ -427,6 +683,10 @@ def analyze(
                 "delta": transfer_rep.performance_delta,
                 "p_value": transfer_rep.p_value,
             }
+        if test_rep is not None:
+            metrics_map["test_baseline"] = test_rep.baseline_score
+            metrics_map["test_assisted"] = test_rep.pattern_assisted_score
+            metrics_map["test_delta"] = test_rep.performance_delta
         rec = ExperimentRecord(
             name=experiment_name or f"analyze-{domain}",
             dataset_id=ds_train.dataset_id,
@@ -437,13 +697,13 @@ def analyze(
             target_column=tgt_col,
             timestamp_column=ts_col,
             cv_strategy=eff_cv,
-            metric_name=transfer_rep.metric_name if transfer_rep else metric,
+            metric_name=transfer_rep.metric_name if transfer_rep else (test_rep.metric_name if test_rep else metric),
             seed=seed,
             discovered_pattern_ids=[c.pattern.pattern_id for c in cands],
             verified_pattern_ids=verified_ids,
-            model_artifact_ref=transfer_rep.estimator_used if transfer_rep else None,
+            model_artifact_ref=transfer_rep.estimator_used if transfer_rep else (test_rep.estimator_used if test_rep else None),
             leakage_passed=leakage_rep.passed,
-            transfer_verdict=transfer_rep.verdict if transfer_rep else None,
+            transfer_verdict=transfer_rep.verdict if transfer_rep else (test_rep.verdict if test_rep else None),
             metrics=metrics_map,
             parent_experiment_id=parent_experiment_id,
             package_versions=capture_runtime_environment(),
@@ -456,6 +716,8 @@ def analyze(
                         "timestamp": ts_col,
                         "validation": validation,
                         "forecast_horizon": forecast_horizon,
+                        "horizon_unit": horizon_unit,
+                        "categorical_strategy": categorical_strategy,
                         "metric": metric,
                         "n_splits": n_splits,
                     }
@@ -471,12 +733,21 @@ def analyze(
         task_type=eff_task,
         cv_strategy=eff_cv,
         sample_count=len(df),
-        feature_columns=list(num_feat_df.columns),
+        feature_columns=list(modeled_df.columns),
+        numeric_columns=num_cols,
+        categorical_columns=cat_cols,
+        excluded_columns=all_excluded,
+        evaluation_scopes=eval_scopes or ["leakage_audit_and_discovery"],
+        fold_local_discovery_enforced=True,
+        horizon_alignment_mode=horizon_mode,
         leakage_report=leakage_rep,
         discovered_patterns_count=len(cands),
         verified_patterns_count=len(verified_ids),
         top_patterns=top_patterns,
         transfer_report=transfer_rep,
+        validation_report=validation_rep,
+        test_report=test_rep,
+        reference_overlap_report=ref_overlap_rep,
         recommendations=recs,
         warnings=warnings_list,
         experiment_id=exp_id,

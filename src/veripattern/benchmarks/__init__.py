@@ -1,5 +1,15 @@
-"""Reproducible 3-domain UPI Benchmark Suite."""
+"""Reproducible multi-domain, leakage-TPR/FPR, streaming scale, and comparative VeriPattern benchmarks."""
 
+from veripattern.benchmarks.scientific_suite import (
+    run_feature_engineering_and_mixed_benchmark,
+    run_leakage_auditor_benchmark,
+    run_streaming_and_scale_benchmark,
+)
 from veripattern.benchmarks.suite import run_all_benchmarks
 
-__all__ = ["run_all_benchmarks"]
+__all__ = [
+    "run_all_benchmarks",
+    "run_feature_engineering_and_mixed_benchmark",
+    "run_leakage_auditor_benchmark",
+    "run_streaming_and_scale_benchmark",
+]

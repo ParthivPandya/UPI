@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pandas as pd
 
 from veripattern.core.models import Modality
 from veripattern.ingestion.engine import DatasetBundle
-from veripattern.sdk.engine import PatternEngine
+
+if TYPE_CHECKING:
+    from veripattern.sdk.engine import PatternEngine
 
 
 def ingest_openml_dataset(

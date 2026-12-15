@@ -1,0 +1,46 @@
+name: Supply Chain & Dependency Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "41 3 * * 2"
+
+jobs:
+  audit-and-sbom:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and security tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[cli,api]" bandit pip-audit cyclonedx-bom
+
+      - name: Run Bandit static security scan
+        run: bandit -r src -q
+
+      - name: Run pip-audit vulnerability check
+        run: pip-audit --strict --progress-spinner off
+
+      - name: Generate CycloneDX SBOM artifact
+        run: |
+          mkdir -p security-artifacts
+          cyclonedx-py environment --of json -o security-artifacts/veripattern-sbom.cdx.json
+
+      - name: Upload CycloneDX SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: veripattern-cyclonedx-sbom
+          path: security-artifacts/veripattern-sbom.cdx.json

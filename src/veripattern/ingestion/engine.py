@@ -938,3 +938,114 @@ def compute_sample_overlap_ratio(
         key_scope_b=key_scope_b,
     )
     return ratio
+
+
+def align_forecast_horizon(
+    df: pd.DataFrame,
+    *,
+    target_col: str,
+    timestamp_col: str | None = None,
+    group_col: str | None = None,
+    forecast_horizon: int = 1,
+    horizon_unit: str = "rows",
+    horizon_timedelta: Any | None = None,
+) -> tuple[pd.DataFrame, np.ndarray, pd.Series | None, np.ndarray | None, list[str]]:
+    """
+    Causal group-wise and timestamp-aware forecast horizon alignment.
+
+    Prevents panel-data cross-group target contamination where global array shifting pairs
+    entity A's final feature row with entity B's initial target observation, and checks for
+    irregular sampling when row-step horizons are combined with timestamps.
+    """
+    if target_col not in df.columns:
+        raise ValueError(f"Target column '{target_col}' not found in DataFrame.")
+    if horizon_unit not in ("rows", "timedelta"):
+        raise ValueError(f"Unsupported horizon_unit '{horizon_unit}'; choose 'rows' or 'timedelta'.")
+    if horizon_unit == "rows" and forecast_horizon <= 0:
+        raise ValueError("forecast_horizon must be >= 1 for row-step horizon alignment.")
+
+    work = df.copy()
+    work["_orig_pos"] = np.arange(len(work))
+    warnings_out: list[str] = []
+
+    if timestamp_col and timestamp_col in work.columns:
+        parsed_ts = pd.to_datetime(work[timestamp_col], errors="coerce")
+        if parsed_ts.isna().any():
+            raise ValueError(f"Column '{timestamp_col}' contains invalid or missing timestamps during horizon alignment.")
+        work["_parsed_ts"] = parsed_ts
+    else:
+        work["_parsed_ts"] = pd.NaT
+
+    sort_cols = ([group_col] if group_col and group_col in work.columns else []) + (
+        ["_parsed_ts"] if timestamp_col and timestamp_col in work.columns else ["_orig_pos"]
+    )
+    work = work.sort_values(sort_cols, kind="mergesort").reset_index(drop=True)
+
+    # Check irregular sampling cadence inside series when timestamps are available
+    if timestamp_col and timestamp_col in work.columns and horizon_unit == "rows":
+        dt_seconds: list[float] = []
+        grp_iter = (
+            [g for _, g in work.groupby(group_col, sort=False)]
+            if group_col and group_col in work.columns
+            else [work]
+        )
+        for g_df in grp_iter:
+            diffs = g_df["_parsed_ts"].diff().dropna().dt.total_seconds().to_numpy(dtype=float)
+            pos_diffs = diffs[diffs > 0]
+            dt_seconds.extend(pos_diffs.tolist())
+        if len(dt_seconds) >= 3:
+            median_dt = float(np.median(dt_seconds))
+            if median_dt > 0 and float(np.std(dt_seconds) / median_dt) > 0.15:
+                warnings_out.append(
+                    "Irregular sampling intervals detected with row-step forecast_horizon; "
+                    "consider elapsed-time `horizon_unit='timedelta'` + `horizon_timedelta=...`."
+                )
+
+    kept_frames: list[pd.DataFrame] = []
+    grp_frames = (
+        [g for _, g in work.groupby(group_col, sort=False)]
+        if group_col and group_col in work.columns
+        else [work]
+    )
+
+    if horizon_unit == "timedelta":
+        if timestamp_col is None or timestamp_col not in work.columns:
+            raise ValueError("horizon_unit='timedelta' requires a valid timestamp column.")
+        if horizon_timedelta is None:
+            raise ValueError("horizon_unit='timedelta' requires `horizon_timedelta` (e.g., '5min' or Timedelta).")
+        delta_td = pd.Timedelta(horizon_timedelta)
+        for g_df in grp_frames:
+            ts_vals = g_df["_parsed_ts"].to_numpy()
+            tgt_vals = g_df[target_col].to_numpy()
+            aligned_y: list[Any] = []
+            keep_mask = np.zeros(len(g_df), dtype=bool)
+            for idx_i in range(len(g_df)):
+                cutoff = ts_vals[idx_i] + np.timedelta64(int(delta_td.value), "ns")
+                j = int(np.searchsorted(ts_vals, cutoff, side="left"))
+                if j < len(g_df):
+                    keep_mask[idx_i] = True
+                    aligned_y.append(tgt_vals[j])
+            sub = g_df.loc[keep_mask].copy()
+            if not sub.empty:
+                sub[target_col] = aligned_y
+                kept_frames.append(sub)
+    else:
+        h = int(forecast_horizon)
+        for g_df in grp_frames:
+            if len(g_df) <= h:
+                continue
+            sub = g_df.iloc[:-h].copy()
+            sub[target_col] = g_df[target_col].iloc[h:].to_numpy()
+            kept_frames.append(sub)
+
+    if not kept_frames:
+        raise ValueError("No aligned rows remain after applying group-wise forecast horizon shift.")
+
+    out = pd.concat(kept_frames, ignore_index=True)
+    if timestamp_col and timestamp_col in out.columns:
+        out = out.sort_values(["_parsed_ts", "_orig_pos"], kind="mergesort").reset_index(drop=True)
+    y_out = out[target_col].to_numpy()
+    ts_out = out[timestamp_col].reset_index(drop=True) if timestamp_col and timestamp_col in out.columns else None
+    grp_out = out[group_col].to_numpy() if group_col and group_col in out.columns else None
+    out = out.drop(columns=[c for c in ("_orig_pos", "_parsed_ts") if c in out.columns])
+    return out, y_out, ts_out, grp_out, warnings_out
