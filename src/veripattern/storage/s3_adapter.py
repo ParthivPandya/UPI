@@ -17,7 +17,12 @@ class S3ObjectStorageAdapter:
         if client is not None:
             self._s3 = client
         else:
-            import boto3
+            try:
+                import boto3
+            except ImportError as exc:
+                raise ImportError(
+                    'S3ObjectStorageAdapter requires optional dependencies. Install with `pip install "veripattern[s3]"`.'
+                ) from exc
 
             self._s3 = boto3.client("s3", endpoint_url=endpoint_url)
 
@@ -32,13 +37,18 @@ class S3ObjectStorageAdapter:
         return key
 
     def get_pack(self, pack_id: str, version: str) -> PatternPack:
-        from botocore.exceptions import ClientError
+        try:
+            from botocore.exceptions import ClientError
+
+            client_errors: tuple[type[BaseException], ...] = (ClientError,)
+        except ImportError:
+            client_errors = ()
 
         key = f"{self.prefix}{pack_id}/{version}/pack.vpack.json"
         try:
             resp = self._s3.get_object(Bucket=self.bucket, Key=key)
-        except ClientError as exc:
-            err_code = str(exc.response.get("Error", {}).get("Code", ""))
+        except client_errors as exc:
+            err_code = str(getattr(exc, "response", {}).get("Error", {}).get("Code", ""))
             if err_code not in ("NoSuchKey", "404", "NotFound"):
                 raise
             legacy_key = f"{self.prefix}{pack_id}/{version}/pack.upipack.json"

@@ -80,3 +80,11 @@ def test_unknown_upi_submodule_raises_module_not_found():
 
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("upi.does_not_exist_xyz")
+
+
+def test_compute_key_id_normalizes_crlf_line_endings():
+    from veripattern.packs.manager import compute_key_id
+
+    _, pub_lf = generate_ed25519_keypair()
+    pub_crlf = pub_lf.replace(b"\n", b"\r\n")
+    assert compute_key_id(pub_crlf) == compute_key_id(pub_lf)

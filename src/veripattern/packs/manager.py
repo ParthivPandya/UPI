@@ -36,8 +36,9 @@ def generate_ed25519_keypair() -> tuple[bytes, bytes]:
 
 
 def compute_key_id(public_pem: bytes) -> str:
-    """Compute a deterministic key identifier from an Ed25519 public key PEM."""
-    return f"ed25519-{hashlib.sha256(public_pem).hexdigest()[:16]}"
+    """Compute a deterministic key identifier from an Ed25519 public key PEM (line-ending normalized)."""
+    canonical_pem = public_pem.replace(b"\r\n", b"\n").replace(b"\r", b"\n").rstrip(b"\n") + b"\n"
+    return f"ed25519-{hashlib.sha256(canonical_pem).hexdigest()[:16]}"
 
 
 def _parse_semver(ver: str) -> Version:
