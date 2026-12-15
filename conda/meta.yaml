@@ -1,5 +1,5 @@
 {% set name = "veripattern" %}
-{% set version = "0.6.0" %}
+{% set version = "0.7.0" %}
 
 package:
   name: {{ name|lower }}
@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
-  sha256: 1eb5b085137feaf2c8cd6f755452616c8a6cca35be8fec507fe9750a345a0358
+  sha256: b8d46b768e264242fcff7ffccbcde3964e8e85251a0424445d9725cb91d8e413
 
 build:
   number: 0
