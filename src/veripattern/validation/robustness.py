@@ -70,6 +70,9 @@ class RobustnessVerdictReport(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     summary: str
 
+    def _repr_html_(self) -> str:
+        return self.leakage_report._repr_html_()
+
 
 def _unpack_index_dataset(item: Any, target_col: str | None) -> tuple[pd.DataFrame | np.ndarray, np.ndarray]:
     if isinstance(item, tuple) and len(item) == 2:
@@ -305,7 +308,7 @@ def validate_series(
         fold_deltas.append(sc_m - sc_b)
 
     real_cv_score = round(float(np.mean(fold_scores)), 4)
-    first_tr, first_te = splits[0]
+    first_tr, first_te = splits[-1]
     X_aud_tr = X_in.iloc[first_tr] if isinstance(X_in, pd.DataFrame) else X_in[first_tr]
     X_aud_te = X_in.iloc[first_te] if isinstance(X_in, pd.DataFrame) else X_in[first_te]
     g_aud_tr = grp_vec[first_tr] if grp_vec is not None else None

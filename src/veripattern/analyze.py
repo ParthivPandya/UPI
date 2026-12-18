@@ -22,7 +22,7 @@ from veripattern.detectors.base import UnsupportedDetectorError
 from veripattern.ingestion.engine import align_forecast_horizon, assess_dataset_overlap
 from veripattern.leakage import LeakageAuditor, LeakageAuditReport
 from veripattern.registry import ExperimentRecord, ExperimentRegistry
-from veripattern.registry.experiments import capture_runtime_environment, compute_code_fingerprint
+from veripattern.registry.experiments import capture_runtime_environment, compute_code_fingerprint, compute_holdout_hash
 from veripattern.sdk.engine import PatternEngine
 from veripattern.transfer.engine import TransferExperimentReport
 
@@ -167,7 +167,7 @@ class AnalysisReport(BaseModel):
     <p><strong>Features:</strong> numeric={len(self.numeric_columns)}, categorical={len(self.categorical_columns)}, excluded={len(self.excluded_columns)}</p>
   </div>
   <div class="card">
-    <h2>1. Leakage Audit <span class="badge {assess_cls}">{html.escape(lr.overall_assessment)}</span> ({lr.checks_evaluated}/10 evaluated, {lr.evidence_coverage_pct:.0f}% coverage)</h2>
+    <h2>1. Leakage Audit <span class="badge {assess_cls}">{html.escape(lr.overall_assessment)}</span> ({lr.checks_evaluated}/{len(lr.checks)} evaluated, {lr.evidence_coverage_pct:.0f}% coverage)</h2>
     {missing_line}
     <p><em>{html.escape(lr.limitations_notice)}</em></p>
     <table><thead><tr><th>ID</th><th>Check</th><th>Status</th><th>Explanation</th></tr></thead>
@@ -197,6 +197,9 @@ class AnalysisReport(BaseModel):
             Path(output_path).write_text(doc, encoding="utf-8")
         return doc
 
+    def _repr_html_(self) -> str:
+        return self.to_html()
+
 
 def _load_input_table(source: Any) -> pd.DataFrame | np.ndarray:
     if isinstance(source, (str, Path)):
@@ -213,6 +216,8 @@ def _load_input_table(source: Any) -> pd.DataFrame | np.ndarray:
         raise ValueError(f"Unsupported file format '{suf}'. Use .csv, .json, .parquet, or .npy.")
     if isinstance(source, (pd.DataFrame, np.ndarray)):
         return source
+    if hasattr(source, "to_pandas") and callable(source.to_pandas):
+        return source.to_pandas()
     if isinstance(source, list):
         return pd.DataFrame(source)
     raise TypeError(f"Unsupported data input type: {type(source).__name__}")
@@ -221,6 +226,8 @@ def _load_input_table(source: Any) -> pd.DataFrame | np.ndarray:
 def _to_frame(loaded: Any) -> pd.DataFrame:
     if isinstance(loaded, pd.DataFrame):
         return loaded.copy()
+    if hasattr(loaded, "to_pandas") and callable(loaded.to_pandas):
+        return loaded.to_pandas().copy()
     arr = np.asarray(loaded)
     if arr.ndim == 1:
         arr = arr.reshape(-1, 1)
@@ -320,6 +327,9 @@ def analyze(
     independent_entities: bool = False,
     categorical_strategy: Literal["auto", "onehot", "ordinal", "none"] = "auto",
     estimator: Any = None,
+    discover: bool = True,
+    adversarial_check: bool = True,
+    config: Any | None = None,
     registry: ExperimentRegistry | None = None,
     registry_db: str | Path | None = None,
     experiment_name: str | None = None,
@@ -327,6 +337,7 @@ def analyze(
     output_html: str | Path | None = None,
     output_json: str | Path | None = None,
     n_splits: int = 5,
+    n_jobs: int = -1,
     seed: int = 42,
 ) -> AnalysisReport:
     """
@@ -391,19 +402,32 @@ def analyze(
     ref_df_raw = _to_frame(_load_input_table(reference_data)) if reference_data is not None else None
 
     audit_x_test: pd.DataFrame | None = None
+    audit_y_test: np.ndarray | None = None
     audit_groups_test: np.ndarray | None = None
     audit_split_df = test_df_raw if test_df_raw is not None else (val_df_raw if val_df_raw is not None else ref_df_raw)
     if audit_split_df is not None:
         drop_te = [c for c in (tgt_col, ts_col, grp_col) if c in audit_split_df.columns]
         audit_x_test = audit_split_df.drop(columns=drop_te)
+        if tgt_col and tgt_col in audit_split_df.columns:
+            audit_y_test = audit_split_df[tgt_col].to_numpy()
         if grp_col and grp_col in audit_split_df.columns:
             audit_groups_test = audit_split_df[grp_col].to_numpy()
+
+    reg_instance = registry or (ExperimentRegistry(registry_db) if registry_db is not None else None)
+    test_holdout_hash: str | None = None
+    holdout_reuse_cnt: int | None = None
+    if audit_x_test is not None:
+        test_holdout_hash = compute_holdout_hash(audit_x_test)
+        if reg_instance is not None:
+            hr = reg_instance.get_holdout_reuse_report(test_holdout_hash)
+            holdout_reuse_cnt = int(hr.get("reuse_count", 0))
 
     preprocs = [estimator] if estimator is not None and not isinstance(estimator, str) and hasattr(estimator, "mean_") else None
     leakage_rep = LeakageAuditor().audit(
         feat_df.copy(),
         y_vec,
         X_test=audit_x_test,
+        y_test=audit_y_test,
         timestamps=ts_vec,
         groups=grp_vec,
         groups_test=audit_groups_test,
@@ -412,6 +436,9 @@ def analyze(
         preprocessors=preprocs,
         non_temporal=non_temporal and not is_ts,
         independent_entities=independent_entities,
+        run_adversarial_check=adversarial_check,
+        holdout_reuse_count=holdout_reuse_cnt,
+        config=config,
     )
 
     if task == "auto":
@@ -444,7 +471,8 @@ def analyze(
     modeled_df = feat_df[[c for c in feat_df.columns if c in num_cols or c in cat_cols]]
 
     # 1. TRUE NESTED FOLD-LOCAL DISCOVERY + CV EVALUATION (outer validation folds never seen during discovery!)
-    if y_vec is not None and not modeled_df.empty and len(modeled_df) >= 10:
+    del n_jobs
+    if discover and y_vec is not None and not modeled_df.empty and len(modeled_df) >= 10:
         try:
             transfer_rep = eng.transfer.evaluate_nested_transfer(
                 modeled_df,
@@ -466,7 +494,7 @@ def analyze(
         except ValueError as exc:
             warnings_list.append(f"Nested CV evaluation skipped: {exc}")
 
-    # 2. Exploratory training-only ingestion & discovery for inspection, replication, and untouched test evaluation
+    # 2. Exploratory training-only ingestion & discovery (skipped in fast `discover=False` audit mode)
     ds_train = eng.ingest(
         df,
         modality=modality,
@@ -479,7 +507,7 @@ def analyze(
         evaluation_mode=True,
     )
     warnings_list.extend(ds_train.quality.warnings)
-    cands = eng.discover(ds_train, algorithms=algos, seed=seed)
+    cands = eng.discover(ds_train, algorithms=algos, seed=seed) if discover else []
     for c in cands:
         eng.register(c)
 
@@ -645,7 +673,7 @@ def analyze(
         recs.append("CRITICAL: Resolve failed leakage checks before trusting any validation or holdout score.")
     elif leakage_rep.overall_assessment == "INSUFFICIENT_EVIDENCE":
         recs.append(
-            f"Leakage coverage incomplete ({leakage_rep.checks_evaluated}/10 checks evaluated; "
+            f"Leakage coverage incomplete ({leakage_rep.checks_evaluated}/{len(leakage_rep.checks)} checks evaluated; "
             f"missing: {', '.join(leakage_rep.missing_inputs)}). Do not certify leakage absence from omitted inputs."
         )
     if not verified_ids and cands:
@@ -671,7 +699,6 @@ def analyze(
     )
 
     exp_id: str | None = None
-    reg_instance = registry or (ExperimentRegistry(registry_db) if registry_db is not None else None)
     if reg_instance is not None or experiment_name is not None:
         if reg_instance is None:
             reg_instance = ExperimentRegistry(":memory:")
@@ -691,6 +718,8 @@ def analyze(
             name=experiment_name or f"analyze-{domain}",
             dataset_id=ds_train.dataset_id,
             dataset_hash=ds_train.dataset_hash,
+            holdout_dataset_hash=test_holdout_hash,
+            holdout_metric_value=test_rep.baseline_score if test_rep else None,
             domain=domain,
             modality=modality.value,
             task_type=eff_task,
@@ -757,3 +786,19 @@ def analyze(
     if output_json is not None:
         report.to_json(output_json)
     return report
+
+
+import inspect as _inspect
+import sys as _sys
+import types as _types
+
+
+class _CallableAnalyzeModule(_types.ModuleType):
+    """Ensure `veripattern.analyze(...)` remains directly callable even when `veripattern.analyze` module is imported."""
+
+    def __call__(self, *args: Any, **kwargs: Any) -> AnalysisReport:
+        return analyze(*args, **kwargs)
+
+
+_sys.modules[__name__].__class__ = _CallableAnalyzeModule
+_sys.modules[__name__].__signature__ = _inspect.signature(analyze)  # type: ignore[attr-defined]

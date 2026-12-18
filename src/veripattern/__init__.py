@@ -1,79 +1,127 @@
-"""VeriPattern (formerly UPI) - Machine-Discovered Knowledge & Scientific Validation Infrastructure."""
+"""VeriPattern - Lean ML Leakage Audit, Independent Replication & Knowledge Validation Infrastructure."""
+
+from __future__ import annotations
+
+import importlib
+from typing import Any
 
 from veripattern._version import __version__
-from veripattern.analyze import AnalysisReport, HoldoutEvaluationReport, analyze
-from veripattern.core.models import (
-    ApplicabilityProfile,
-    ConfidenceDimensions,
-    ContextSpec,
-    DetectorCompatibilityReport,
-    DetectorImplementation,
-    DiscoveryState,
-    EvaluationRecord,
-    EvaluationRequest,
-    EvaluationState,
-    EvidenceBundle,
-    EvidenceClassification,
-    LifecycleSpec,
-    Modality,
-    OutcomeSpec,
-    PatternApplicabilityReport,
-    PatternDefinition,
-    PatternExecutionContract,
-    PatternFamily,
-    PatternOccurrence,
-    PatternPack,
-    PatternRelationship,
-    PatternVersion,
-    RelationshipType,
-    ReplicationEvidence,
-    ReplicationTrustTier,
-    RepresentationBundle,
-    StructureSpec,
-    VerificationState,
-    VisibilityTier,
+from veripattern.audit import (
+    AuditSuiteReport,
+    LabelPermutationReport,
+    ModalitySplitAuditReport,
+    audit,
+    audit_image_splits,
+    audit_text_splits,
+    export_sarif,
 )
-from veripattern.detectors import DetectorRegistry, PatternDetector, UnsupportedDetectorError
-from veripattern.evidence import (
-    EvidenceVerificationResult,
-    export_evidence_bundle,
-    verify_evidence_bundle,
-)
-from veripattern.falsification import CounterexampleCase, FalsificationEngine, FalsificationReport
-from veripattern.firewall import (
-    FirewallDecision,
-    ValidationFirewall,
-    generate_evidence_cards,
-    validate_pipeline,
-)
-from veripattern.ingestion import FingerprintKeyring, align_forecast_horizon, assess_dataset_overlap
-from veripattern.leakage import LeakageAuditor, LeakageAuditReport, LeakageCheckResult, audit_leakage
-from veripattern.registry import ExperimentRecord, ExperimentRegistry
-from veripattern.sdk.engine import PatternEngine
-from veripattern.transfer.engine import PurgedEmbargoedSplit, TransferBatchReport
-from veripattern.validation import (
-    PlaceboBaselineReport,
-    PlaceboValidator,
-    ReplicationProgrammeRegistry,
-    ReplicationSubmission,
-    ReplicationSubmissionStage,
-    deflated_performance_probability,
-    holm_bonferroni_adjust,
-    sign_replication_manifest,
-    verify_replication_manifest,
-    white_reality_check,
-)
-from veripattern.validation.robustness import (
-    CrossIndexSliceResult,
-    CrossIndexTransferReport,
-    RobustnessVerdictReport,
-    evaluate_cross_index_transfer,
-    validate_series,
+from veripattern.config import SuppressionRule, VeriPatternConfig, load_veripattern_config
+from veripattern.leakage import (
+    CHECK_TO_TAXONOMY_ID,
+    LEAKAGE_TAXONOMY,
+    LeakageAuditor,
+    LeakageAuditReport,
+    LeakageCheckResult,
+    LeakageTaxonomyCategory,
+    audit_leakage,
+    get_taxonomy_for_check,
 )
 
+# Full-platform modules remain cleanly separated from fast `veripattern.audit` imports via lazy PEP 562 lookup.
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "AnalysisReport": ("veripattern.analyze", "AnalysisReport"),
+    "HoldoutEvaluationReport": ("veripattern.analyze", "HoldoutEvaluationReport"),
+    "analyze": ("veripattern.analyze", "analyze"),
+    "ApplicabilityProfile": ("veripattern.core.models", "ApplicabilityProfile"),
+    "ConfidenceDimensions": ("veripattern.core.models", "ConfidenceDimensions"),
+    "ContextSpec": ("veripattern.core.models", "ContextSpec"),
+    "DetectorCompatibilityReport": ("veripattern.core.models", "DetectorCompatibilityReport"),
+    "DetectorImplementation": ("veripattern.core.models", "DetectorImplementation"),
+    "DiscoveryState": ("veripattern.core.models", "DiscoveryState"),
+    "EvaluationRecord": ("veripattern.core.models", "EvaluationRecord"),
+    "EvaluationRequest": ("veripattern.core.models", "EvaluationRequest"),
+    "EvaluationState": ("veripattern.core.models", "EvaluationState"),
+    "EvidenceBundle": ("veripattern.core.models", "EvidenceBundle"),
+    "EvidenceClassification": ("veripattern.core.models", "EvidenceClassification"),
+    "LifecycleSpec": ("veripattern.core.models", "LifecycleSpec"),
+    "Modality": ("veripattern.core.models", "Modality"),
+    "OutcomeSpec": ("veripattern.core.models", "OutcomeSpec"),
+    "PatternApplicabilityReport": ("veripattern.core.models", "PatternApplicabilityReport"),
+    "PatternDefinition": ("veripattern.core.models", "PatternDefinition"),
+    "PatternExecutionContract": ("veripattern.core.models", "PatternExecutionContract"),
+    "PatternFamily": ("veripattern.core.models", "PatternFamily"),
+    "PatternOccurrence": ("veripattern.core.models", "PatternOccurrence"),
+    "PatternPack": ("veripattern.core.models", "PatternPack"),
+    "PatternRelationship": ("veripattern.core.models", "PatternRelationship"),
+    "PatternVersion": ("veripattern.core.models", "PatternVersion"),
+    "RelationshipType": ("veripattern.core.models", "RelationshipType"),
+    "ReplicationEvidence": ("veripattern.core.models", "ReplicationEvidence"),
+    "ReplicationTrustTier": ("veripattern.core.models", "ReplicationTrustTier"),
+    "RepresentationBundle": ("veripattern.core.models", "RepresentationBundle"),
+    "StructureSpec": ("veripattern.core.models", "StructureSpec"),
+    "VerificationState": ("veripattern.core.models", "VerificationState"),
+    "VisibilityTier": ("veripattern.core.models", "VisibilityTier"),
+    "DetectorRegistry": ("veripattern.detectors", "DetectorRegistry"),
+    "PatternDetector": ("veripattern.detectors", "PatternDetector"),
+    "UnsupportedDetectorError": ("veripattern.detectors", "UnsupportedDetectorError"),
+    "EvidenceVerificationResult": ("veripattern.evidence", "EvidenceVerificationResult"),
+    "export_evidence_bundle": ("veripattern.evidence", "export_evidence_bundle"),
+    "verify_evidence_bundle": ("veripattern.evidence", "verify_evidence_bundle"),
+    "CounterexampleCase": ("veripattern.falsification", "CounterexampleCase"),
+    "FalsificationEngine": ("veripattern.falsification", "FalsificationEngine"),
+    "FalsificationReport": ("veripattern.falsification", "FalsificationReport"),
+    "FirewallDecision": ("veripattern.firewall", "FirewallDecision"),
+    "ValidationFirewall": ("veripattern.firewall", "ValidationFirewall"),
+    "export_model_info_sheet": ("veripattern.firewall", "export_model_info_sheet"),
+    "generate_evidence_cards": ("veripattern.firewall", "generate_evidence_cards"),
+    "validate_pipeline": ("veripattern.firewall", "validate_pipeline"),
+    "FingerprintKeyring": ("veripattern.ingestion", "FingerprintKeyring"),
+    "align_forecast_horizon": ("veripattern.ingestion", "align_forecast_horizon"),
+    "assess_dataset_overlap": ("veripattern.ingestion", "assess_dataset_overlap"),
+    "ExperimentRecord": ("veripattern.registry", "ExperimentRecord"),
+    "ExperimentRegistry": ("veripattern.registry", "ExperimentRegistry"),
+    "PatternEngine": ("veripattern.sdk.engine", "PatternEngine"),
+    "PurgedEmbargoedSplit": ("veripattern.transfer.engine", "PurgedEmbargoedSplit"),
+    "TransferBatchReport": ("veripattern.transfer.engine", "TransferBatchReport"),
+    "PlaceboBaselineReport": ("veripattern.validation", "PlaceboBaselineReport"),
+    "PlaceboValidator": ("veripattern.validation", "PlaceboValidator"),
+    "ReplicationProgrammeRegistry": ("veripattern.validation", "ReplicationProgrammeRegistry"),
+    "ReplicationSubmission": ("veripattern.validation", "ReplicationSubmission"),
+    "ReplicationSubmissionStage": ("veripattern.validation", "ReplicationSubmissionStage"),
+    "deflated_performance_probability": ("veripattern.validation", "deflated_performance_probability"),
+    "holm_bonferroni_adjust": ("veripattern.validation", "holm_bonferroni_adjust"),
+    "sign_replication_manifest": ("veripattern.validation", "sign_replication_manifest"),
+    "verify_replication_manifest": ("veripattern.validation", "verify_replication_manifest"),
+    "white_reality_check": ("veripattern.validation", "white_reality_check"),
+    "CrossIndexSliceResult": ("veripattern.validation.robustness", "CrossIndexSliceResult"),
+    "CrossIndexTransferReport": ("veripattern.validation.robustness", "CrossIndexTransferReport"),
+    "RobustnessVerdictReport": ("veripattern.validation.robustness", "RobustnessVerdictReport"),
+    "evaluate_cross_index_transfer": ("veripattern.validation.robustness", "evaluate_cross_index_transfer"),
+    "validate_series": ("veripattern.validation.robustness", "validate_series"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    target = _LAZY_EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module 'veripattern' has no attribute '{name}'")
+    mod_name, attr_name = target
+    mod = importlib.import_module(mod_name)
+    val = getattr(mod, attr_name)
+    globals()[name] = val
+    return val
+
+
+def __dir__() -> list[str]:
+    return sorted(__all__)
+
+
 __all__ = [
+    "CHECK_TO_TAXONOMY_ID",
+    "LEAKAGE_TAXONOMY",
     "AnalysisReport",
     "ApplicabilityProfile",
+    "AuditSuiteReport",
     "ConfidenceDimensions",
     "ContextSpec",
     "CounterexampleCase",
@@ -96,11 +144,14 @@ __all__ = [
     "FingerprintKeyring",
     "FirewallDecision",
     "HoldoutEvaluationReport",
+    "LabelPermutationReport",
     "LeakageAuditReport",
     "LeakageAuditor",
     "LeakageCheckResult",
+    "LeakageTaxonomyCategory",
     "LifecycleSpec",
     "Modality",
+    "ModalitySplitAuditReport",
     "OutcomeSpec",
     "PatternApplicabilityReport",
     "PatternDefinition",
@@ -124,21 +175,30 @@ __all__ = [
     "RepresentationBundle",
     "RobustnessVerdictReport",
     "StructureSpec",
+    "SuppressionRule",
     "TransferBatchReport",
     "UnsupportedDetectorError",
     "ValidationFirewall",
+    "VeriPatternConfig",
     "VerificationState",
     "VisibilityTier",
     "__version__",
     "align_forecast_horizon",
     "analyze",
     "assess_dataset_overlap",
+    "audit",
+    "audit_image_splits",
     "audit_leakage",
+    "audit_text_splits",
     "deflated_performance_probability",
     "evaluate_cross_index_transfer",
     "export_evidence_bundle",
+    "export_model_info_sheet",
+    "export_sarif",
     "generate_evidence_cards",
+    "get_taxonomy_for_check",
     "holm_bonferroni_adjust",
+    "load_veripattern_config",
     "sign_replication_manifest",
     "validate_pipeline",
     "validate_series",

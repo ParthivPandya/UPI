@@ -31,6 +31,7 @@ from veripattern.adapters import (
 )
 from veripattern.benchmarks import (
     run_all_benchmarks,
+    run_external_leakage_benchmark,
     run_feature_engineering_and_mixed_benchmark,
     run_leakage_auditor_benchmark,
     run_streaming_and_scale_benchmark,
@@ -413,7 +414,7 @@ def run_competitive_ml_baselines(seed: int = 42) -> dict[str, Any]:
     rng = np.random.default_rng(seed)
     X_base = pd.DataFrame(rng.normal(size=(50, 3)), columns=["f0", "f1", "f2"])
     X_clean_te = pd.DataFrame(rng.normal(size=(20, 3)), columns=["f0", "f1", "f2"])
-    y_base = (X_base["f0"] > 0).astype(int)
+    y_base = (0.8 * X_base["f0"] + 0.7 * X_base["f1"] > 0).astype(int)
     trap_results = {
         "target_proxy_caught": audit_leakage(X_base.assign(leaked_target=y_base.astype(float)), y_base).has_failures,
         "future_col_caught": audit_leakage(X_base.assign(future_signal_lead1=rng.normal(size=50)), y_base).has_failures,
@@ -438,6 +439,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run full reproducible VeriPattern benchmark & ablation package.")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--include-1m", action="store_true", help="Include 1,000,000-row streaming scale benchmark tier")
+    parser.add_argument("--openml", action="store_true", help="Also run optional OpenML dataset checks when network is available")
     parser.add_argument("--manifest", type=Path, default=Path("benchmarks/manifest.json"))
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
@@ -462,6 +464,7 @@ def main() -> None:
         "competitive_baselines": run_competitive_ml_baselines(seed=args.seed),
         "ablations": run_ablation_study(seed=args.seed),
         "leakage_calibration": run_leakage_auditor_benchmark(seed=args.seed),
+        "external_leakage_benchmark": run_external_leakage_benchmark(seed=args.seed, try_openml=args.openml),
         "streaming_scale": run_streaming_and_scale_benchmark(row_tiers=tiers, seed=args.seed),
         "mixed_categorical_and_fe": run_feature_engineering_and_mixed_benchmark(seed=args.seed),
     }

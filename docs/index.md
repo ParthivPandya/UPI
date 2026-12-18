@@ -1,22 +1,22 @@
 # VeriPattern *(formerly UPI)*
 
-**Leakage-Free ML Validation, Independent Replication & Reusable Machine-Discovered Knowledge Infrastructure**
+**Leakage Auditing, Pipeline Permutation Verification & Machine-Discovered Knowledge Validation for Tabular & Time-Series ML**
 
-VeriPattern helps developers determine whether their machine-learning results are trustworthy, whether discovered knowledge genuinely replicates, and whether reusing that knowledge is likely to help or harm—without requiring an LLM, GPU, or hosted vector database.
+VeriPattern provides sub-second leakage detection (`veripattern.audit`), real `sklearn.Pipeline` + label-permutation auditing, overlapping-label purged CV (`validate_series`), SARIF v2.1.0 CI gates, and optional fold-local knowledge discovery (`veripattern.analyze`)—with honest `not_evaluated` semantics and zero mandatory LLM, GPU, or cloud vector database.
 
 ---
 
 ## Quick Install
 
 ```bash
-# Minimal local-first core
+# Minimal local-first core (`veripattern.audit` + core validation)
 pip install veripattern
 
 # Modular optional extras
 pip install "veripattern[cli]"       # Typer + Rich CLI
 pip install "veripattern[api]"       # FastAPI REST API + httpx registry client
-pip install "veripattern[gbdt]"      # XGBoost & LightGBM fold adapters (macOS: `brew install libomp`)
-pip install "veripattern[ml]"        # PyTorch MLP fold adapter
+pip install "veripattern[gbdt]"      # XGBoost & LightGBM adapters (macOS: `brew install libomp`)
+pip install "veripattern[ml]"        # PyTorch MLP adapter
 pip install "veripattern[postgres]"  # PostgreSQL + pgvector backend
 pip install "veripattern[duckdb]"    # DuckDB occurrence analytics backend
 pip install "veripattern[mcp]"       # FastMCP server for AI agents
@@ -24,43 +24,36 @@ pip install "veripattern[s3]"        # S3-compatible artifact storage
 pip install "veripattern[all]"       # All optional extras
 ```
 
-## Five-Second Validation Example
+## Five-Second Dataset & Pipeline Audit (`veripattern.audit`)
 
 ```python
-import numpy as np
-import pandas as pd
+from sklearn.datasets import load_breast_cancer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 import veripattern
 
-rng = np.random.default_rng(42)
-t_idx = pd.date_range("2026-01-01", periods=80, freq="5min")
-signal = np.sin(np.linspace(0, 8 * np.pi, 80)) + rng.normal(0, 0.15, 80)
+bc = load_breast_cancer(as_frame=True)
+df_train, df_test = train_test_split(bc.frame, test_size=0.25, stratify=bc.target, random_state=42)
 
-df_all = pd.DataFrame({
-    "timestamp": t_idx,
-    "temperature": 50.0 + signal * 5.0,
-    "vibration": signal,
-    "failure": (signal > 0.5).astype(int),
-})
-report = veripattern.analyze(
-    df_all.iloc[:60],
-    target="failure",
-    task="classification",
-    timestamp="timestamp",
-    test_data=df_all.iloc[60:],
-    validation="walk_forward",
-    forecast_horizon=1,
-    independent_entities=True,
-    domain="plant_maintenance",
+# Fast sub-second table & split audit (L1-L8 taxonomy, zero discovery overhead)
+rep = veripattern.audit(df_train, target="target", test_data=df_test, non_temporal=True, independent_entities=True)
+assert not rep.has_failures
+
+# Real sklearn Pipeline audit + empirical label-permutation sanity backstop
+pipe = Pipeline([("scaler", StandardScaler()), ("clf", LogisticRegression(max_iter=500))])
+pipe_rep = veripattern.audit(
+    pipe, bc.data, bc.target, cv=5, run_permutation_test=True, n_permutations=8,
+    non_temporal=True, independent_entities=True,
 )
-assert not report.leakage_report.has_failures
-assert report.fold_local_discovery_enforced
+assert pipe_rep.permutation_report is not None and not pipe_rep.permutation_report.leak_suspected
 ```
 
 ## Explore the Documentation
 
-- **[Public Trust & Evidence Center](TRUST_AND_EVIDENCE.md) & [Replication Programme](REPLICATION_PROGRAMME.md):** Actual verified implementation states, security posture, and community failed/reproduced submission workflow.
-
-- **[API Reference](API_REFERENCE.md):** `veripattern.analyze`, `PatternEngine`, `LeakageAuditor`, `ExperimentRegistry`, REST endpoints, CLI commands, and TypeScript SDK.
-- **[Competitive Benchmarks](COMPETITIVE_BENCHMARK_REPORT.md) & [Case Studies](CASE_STUDIES.md):** Honest multi-domain benchmarks (`UCI Wine`, `UCI Breast Cancer`, `UCI Digits`, `UCI Diabetes`, external CPython AST reuse, and synthetic `Plant A → B → C` walk-forward transfer).
-- **[Architecture Gap Analysis](ARCHITECTURE_GAP_ANALYSIS.md) & [Feature Support Matrix](FEATURE_SUPPORT_MATRIX.md):** Transparent implementation status distinguishing tested beta features, experimental descriptors, and future ecosystem milestones.
+- **[Public Trust & Evidence Center](TRUST_AND_EVIDENCE.md) & [Replication Programme](REPLICATION_PROGRAMME.md):** Verified implementation states, honest published benchmark misses, security posture, and community submission workflow.
+- **[API Reference](API_REFERENCE.md):** `veripattern.audit`, `veripattern.analyze`, `LeakageAuditor` (`L1–L8`), `audit_text_splits`, `audit_image_splits`, `export_sarif`, `export_model_info_sheet`, `ExperimentRegistry` holdout reuse tracking, and CLI/REST/SDK reference.
+- **[Benchmarks](BENCHMARKS.md) & [Competitive Benchmark Report](COMPETITIVE_BENCHMARK_REPORT.md):** Real public datasets (`breast_cancer`, `wine`, `diabetes`, `digits`, OpenML IDs `31`/`37`), 12-case L1–L8 literature leakage detection (`12/12` caught + published XOR miss), latency vs plain `sklearn` CV (`2.27x`), and ablation baselines.
+- **[Architecture Gap Analysis](ARCHITECTURE_GAP_ANALYSIS.md) & [Feature Support Matrix](FEATURE_SUPPORT_MATRIX.md):** Transparent maturity labels distinguishing beta-tested modules from remaining `v1.0` governance gates.
 - **[Migration Guide](MIGRATION_GUIDE.md):** Upgrading smoothly from `upi-engine` (`UPI`) to `veripattern` (`VeriPattern`).

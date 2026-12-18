@@ -1,0 +1,7 @@
+- id: veripattern-gate
+  name: VeriPattern ML Leakage Gate
+  description: Run VeriPattern L1-L8 leakage gate on tabular or time-series CSV/Parquet fixtures
+  entry: veripattern gate
+  language: python
+  types_or: [csv, parquet]
+  pass_filenames: true

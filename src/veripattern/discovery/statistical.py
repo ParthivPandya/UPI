@@ -65,51 +65,69 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
         candidates: list[DiscoveryCandidate] = []
         det = self.metadata()
 
-        # 1. Pairwise correlation & monotonic dependence discovery WITH mandatory multiple-testing correction
-        # If testing both Pearson and Spearman per pair, both tests enter the hypothesis family (2 * n_pairs)
+        # 1. Vectorized pairwise correlation & monotonic dependence discovery WITH mandatory multiple-testing correction
+        valid_cols = [c for c in num_cols if np.std(df[c].to_numpy(dtype=float)) > 0]
         pair_results: list[dict[str, Any]] = []
         hyp_pvals: list[float] = []
-        for i in range(len(num_cols)):
-            for j in range(i + 1, len(num_cols)):
-                col1, col2 = num_cols[i], num_cols[j]
-                c1, c2 = str(col1), str(col2)
-                x = df[col1].to_numpy(dtype=float)
-                y = df[col2].to_numpy(dtype=float)
-                if np.std(x) == 0 or np.std(y) == 0:
-                    continue
-                if assoc_metric == "pearson":
-                    r, p_val = stats.pearsonr(x, y)
-                    hyp_idx = len(hyp_pvals)
-                    hyp_pvals.append(float(p_val))
-                    pair_results.append(
-                        {"c1": c1, "c2": c2, "r": float(r), "rho": float(r), "best_r": float(r), "raw_p": float(p_val), "metric": "pearson", "hyp_idx": hyp_idx}
-                    )
-                elif assoc_metric == "spearman":
-                    rho, sp_p = stats.spearmanr(x, y)
-                    hyp_idx = len(hyp_pvals)
-                    hyp_pvals.append(float(sp_p))
-                    pair_results.append(
-                        {"c1": c1, "c2": c2, "r": float(rho), "rho": float(rho), "best_r": float(rho), "raw_p": float(sp_p), "metric": "spearman", "hyp_idx": hyp_idx}
-                    )
-                else:
-                    r, p_val = stats.pearsonr(x, y)
-                    rho, sp_p = stats.spearmanr(x, y)
-                    idx_p = len(hyp_pvals)
-                    hyp_pvals.append(float(p_val))
-                    idx_s = len(hyp_pvals)
-                    hyp_pvals.append(float(sp_p))
-                    pair_results.append(
-                        {
-                            "c1": c1,
-                            "c2": c2,
-                            "r": float(r),
-                            "rho": float(rho),
-                            "p_pearson": float(p_val),
-                            "p_spearman": float(sp_p),
-                            "idx_p": idx_p,
-                            "idx_s": idx_s,
-                        }
-                    )
+        if len(valid_cols) >= 2:
+            mat = df[valid_cols].to_numpy(dtype=float)
+            n_obs = len(mat)
+            dof = max(1, n_obs - 2)
+            # Vectorized Pearson matrix + two-sided t p-value
+            pear_mat = np.corrcoef(mat, rowvar=False) if assoc_metric in ("pearson", "both") else None
+            if assoc_metric in ("spearman", "both"):
+                ranked = stats.rankdata(mat, axis=0)
+                spear_mat = np.corrcoef(ranked, rowvar=False)
+            else:
+                spear_mat = None
+
+            def _corr_pval(r_val: float) -> float:
+                r_c = float(np.clip(r_val, -0.999999999, 0.999999999))
+                if abs(r_c) >= 1.0 - 1e-12:
+                    return 0.0
+                t_stat = abs(r_c) * np.sqrt(dof / max(1e-15, 1.0 - r_c * r_c))
+                return float(2.0 * stats.t.sf(t_stat, df=dof))
+
+            for i in range(len(valid_cols)):
+                for j in range(i + 1, len(valid_cols)):
+                    c1, c2 = str(valid_cols[i]), str(valid_cols[j])
+                    if assoc_metric == "pearson" and pear_mat is not None:
+                        r = float(pear_mat[i, j])
+                        p_val = _corr_pval(r)
+                        hyp_idx = len(hyp_pvals)
+                        hyp_pvals.append(p_val)
+                        pair_results.append(
+                            {"c1": c1, "c2": c2, "r": r, "rho": r, "best_r": r, "raw_p": p_val, "metric": "pearson", "hyp_idx": hyp_idx}
+                        )
+                    elif assoc_metric == "spearman" and spear_mat is not None:
+                        rho = float(spear_mat[i, j])
+                        sp_p = _corr_pval(rho)
+                        hyp_idx = len(hyp_pvals)
+                        hyp_pvals.append(sp_p)
+                        pair_results.append(
+                            {"c1": c1, "c2": c2, "r": rho, "rho": rho, "best_r": rho, "raw_p": sp_p, "metric": "spearman", "hyp_idx": hyp_idx}
+                        )
+                    elif pear_mat is not None and spear_mat is not None:
+                        r = float(pear_mat[i, j])
+                        p_val = _corr_pval(r)
+                        rho = float(spear_mat[i, j])
+                        sp_p = _corr_pval(rho)
+                        idx_p = len(hyp_pvals)
+                        hyp_pvals.append(p_val)
+                        idx_s = len(hyp_pvals)
+                        hyp_pvals.append(sp_p)
+                        pair_results.append(
+                            {
+                                "c1": c1,
+                                "c2": c2,
+                                "r": r,
+                                "rho": rho,
+                                "p_pearson": p_val,
+                                "p_spearman": sp_p,
+                                "idx_p": idx_p,
+                                "idx_s": idx_s,
+                            }
+                        )
 
         if pair_results:
             m_hyp = len(hyp_pvals)
@@ -226,17 +244,22 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
         # 2. Regime / Cluster discovery via KMeans on standardized features
         if len(df) >= 20 and len(num_cols) >= 2:
             X = df[num_cols].to_numpy(dtype=float)
+            if len(X) > 2000:
+                idx_km = np.linspace(0, len(X) - 1, num=2000, dtype=int)
+                X_km = X[idx_km]
+            else:
+                X_km = X
             scaler = StandardScaler()
-            Xs = scaler.fit_transform(X)
-            k = min(int(kwargs.get("n_clusters", self.parameters["n_clusters"])), max(2, len(df) // 10))
-            km = KMeans(n_clusters=k, n_init=10, random_state=seed)
+            Xs = scaler.fit_transform(X_km)
+            k = min(int(kwargs.get("n_clusters", self.parameters["n_clusters"])), max(2, len(X_km) // 10))
+            km = KMeans(n_clusters=k, n_init=5, random_state=seed)
             labels = km.fit_predict(Xs)
             for cluster_idx in range(k):
                 mask = labels == cluster_idx
                 cnt = int(mask.sum())
                 if cnt < 5:
                     continue
-                centroid = X[mask].mean(axis=0)
+                centroid = X_km[mask].mean(axis=0)
                 pat_id = new_pattern_id("VP-CLST")
                 feat_dict = {str(c): round(float(v), 4) for c, v in zip(num_cols, centroid)}
                 pattern = PatternDefinition(
@@ -278,15 +301,17 @@ class StatisticalDiscoveryAlgorithm(DiscoveryAlgorithm):
         # 3. Multivariate outlier/anomaly cluster discovery via IsolationForest
         if len(df) >= 25 and len(num_cols) >= 1:
             X = df[num_cols].to_numpy(dtype=float)
+            X_iso = X[np.linspace(0, len(X) - 1, num=2000, dtype=int)] if len(X) > 2000 else X
             iso = IsolationForest(
+                n_estimators=50,
                 contamination=float(kwargs.get("contamination", self.parameters["contamination"])),
                 random_state=seed,
             )
-            preds = iso.fit_predict(X)
+            preds = iso.fit_predict(X_iso)
             anomaly_idx = np.where(preds == -1)[0]
             if len(anomaly_idx) >= 2:
                 pat_id = new_pattern_id("VP-ANOM")
-                anom_mean = X[anomaly_idx].mean(axis=0)
+                anom_mean = X_iso[anomaly_idx].mean(axis=0)
                 pattern = PatternDefinition(
                     pattern_id=pat_id,
                     name=f"Multivariate anomaly signature ({len(anomaly_idx)} instances)",

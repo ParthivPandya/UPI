@@ -150,7 +150,7 @@ def test_10_point_leakage_auditor_catches_all_major_failure_modes():
             "sensor_b": rng.normal(0.0, 1.0, 20),
         }
     )
-    y_clean = (X_clean["sensor_a"] > 0).astype(int)
+    y_clean = (0.8 * X_clean["sensor_a"] + 0.7 * X_clean["sensor_b"] > 0).astype(int)
     partial_rep = audit_leakage(X_clean, y_clean)
     assert partial_rep.passed is False
     assert partial_rep.overall_assessment == "INSUFFICIENT_EVIDENCE"
@@ -167,7 +167,7 @@ def test_10_point_leakage_auditor_catches_all_major_failure_modes():
     )
     assert clean_rep.passed is True
     assert clean_rep.overall_assessment == "NO_KNOWN_ISSUES"
-    assert len(clean_rep.checks) == 10
+    assert len(clean_rep.checks) == 12
 
     # Contaminated train/test with target proxy, future column, row overlap, group overlap, prefitted scaler & selector, cloned sample
     X_dirty = X_clean.copy()

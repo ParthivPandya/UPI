@@ -20,6 +20,9 @@ class FirewallDecision(BaseModel):
     pipeline_findings: list[str] = Field(default_factory=list)
     leakage_report: LeakageAuditReport
 
+    def _repr_html_(self) -> str:
+        return self.leakage_report._repr_html_()
+
 
 class ValidationFirewall:
     """
@@ -43,6 +46,8 @@ class ValidationFirewall:
         require_temporal_cv_for_timestamps: bool = True,
         non_temporal: bool = False,
         independent_entities: bool = False,
+        config: Any | None = None,
+        y_test: Any | None = None,
     ) -> FirewallDecision:
         steps = _walk_sklearn_estimators([pipeline] if pipeline is not None else [])
         fitted_steps: list[Any] = []
@@ -62,6 +67,7 @@ class ValidationFirewall:
             X_train,
             y_train,
             X_test=X_test,
+            y_test=y_test,
             timestamps=timestamps,
             groups=groups,
             groups_test=groups_test,
@@ -71,6 +77,7 @@ class ValidationFirewall:
             feature_selectors=selectors if selectors else ([] if pipeline is not None else None),
             non_temporal=non_temporal,
             independent_entities=independent_entities,
+            config=config,
         )
 
         blocking: list[str] = []
@@ -88,11 +95,11 @@ class ValidationFirewall:
             )
         if require_complete_coverage and leakage_rep.checks_not_evaluated > 0:
             blocking.append(
-                f"Incomplete audit evidence ({leakage_rep.checks_evaluated}/10 evaluated; missing: {', '.join(leakage_rep.missing_inputs)})"
+                f"Incomplete audit evidence ({leakage_rep.checks_evaluated}/{len(leakage_rep.checks)} evaluated; missing: {', '.join(leakage_rep.missing_inputs)})"
             )
         elif leakage_rep.checks_not_evaluated > 0:
             warns.append(
-                f"Incomplete leakage audit coverage ({leakage_rep.checks_evaluated}/10 evaluated; missing: {', '.join(leakage_rep.missing_inputs)})"
+                f"Incomplete leakage audit coverage ({leakage_rep.checks_evaluated}/{len(leakage_rep.checks)} evaluated; missing: {', '.join(leakage_rep.missing_inputs)})"
             )
         for c in leakage_rep.checks:
             if c.status == "warn":
@@ -167,3 +174,67 @@ def generate_evidence_cards(report: Any) -> dict[str, Any]:
         "experiment_card": experiment_card,
         "model_validation_card": model_card,
     }
+
+
+def export_model_info_sheet(
+    report: Any,
+    output_path: str | None = None,
+    *,
+    fmt: Literal["markdown", "json"] = "markdown",
+) -> str:
+    """Export a Model Validation Info Sheet mapping every audit check to L1-L8 taxonomy, limitations & gaps."""
+    import json
+    from pathlib import Path
+
+    raw = report.model_dump(mode="json") if hasattr(report, "model_dump") else dict(report)
+    lr = raw.get("leakage_report") or raw
+    cards = generate_evidence_cards(report)
+    tax_rows = [
+        {
+            "taxonomy_id": c.get("taxonomy_id", "L1"),
+            "taxonomy_category": c.get("taxonomy_category", ""),
+            "check_id": c.get("check_id", ""),
+            "name": c.get("name", ""),
+            "status": c.get("status", ""),
+            "severity": c.get("severity", ""),
+            "detail": c.get("plain_language_explanation", ""),
+        }
+        for c in lr.get("checks", [])
+    ]
+    sheet = {
+        "sheet_type": "VeriPatternModelInfoSheet",
+        "overall_assessment": lr.get("overall_assessment"),
+        "evidence_coverage_pct": lr.get("evidence_coverage_pct"),
+        "missing_inputs": lr.get("missing_inputs", []),
+        "taxonomy_audit": tax_rows,
+        "evidence_cards": cards,
+    }
+    if fmt == "json":
+        text = json.dumps(sheet, indent=2, default=str)
+    else:
+        lines = [
+            "# VeriPattern Model Validation Info Sheet",
+            "",
+            f"- **Overall Assessment:** `{sheet['overall_assessment']}`",
+            f"- **Evidence Coverage:** `{sheet['evidence_coverage_pct']}%`",
+            f"- **Missing Inputs:** `{', '.join(sheet['missing_inputs']) or 'None'}`",
+            "",
+            "## L1-L8 Leakage Taxonomy Breakdown",
+            "",
+            "| Taxonomy | Check | Status | Severity | Summary |",
+            "|---|---|---|---|---|",
+        ]
+        for r in tax_rows:
+            lines.append(
+                f"| `{r['taxonomy_id']}` {r['taxonomy_category']} | `{r['check_id']}` | **{str(r['status']).upper()}** | {r['severity']} | {r['detail']} |"
+            )
+        lines.extend(["", "## Model Validation Card", "", f"- **Intended Use:** {cards['model_validation_card']['intended_use']}"])
+        if cards["model_validation_card"].get("nested_cv_verdict"):
+            lines.append(f"- **Nested CV Verdict:** `{cards['model_validation_card']['nested_cv_verdict']}`")
+        if cards["model_validation_card"].get("untouched_test_verdict"):
+            lines.append(f"- **Untouched Holdout Verdict:** `{cards['model_validation_card']['untouched_test_verdict']}`")
+        text = "\n".join(lines) + "\n"
+
+    if output_path is not None:
+        Path(output_path).write_text(text, encoding="utf-8")
+    return text

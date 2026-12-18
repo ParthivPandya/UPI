@@ -1,48 +1,34 @@
-# Architecture Gap Analysis (`v0.5.0` → `v0.7.0`)
+# Architecture Gap Analysis (`v0.5.0` → `v0.8.0`)
 
-**Updated:** 2026-12-15 (`veripattern v0.7.0`)  
+**Updated:** 2026-12-18 (`veripattern v0.8.0`)  
 **Repository:** `https://github.com/ParthivPandya/VeriPattern`
 
-This document records the concrete scientific, architectural, packaging, and governance gaps identified across prior audits and their resolution state in **`VeriPattern v0.7.0`**.
+This document records the concrete scientific, architectural, UX, and ecosystem gaps identified across both prior audits and hands-on PyPI `0.7.0` evaluations, and their resolution state in **`VeriPattern v0.8.0`**.
 
 ---
 
-## 1. Closed `v0.5.0` & `v0.6.0` P0 Scientific Integrity Gaps
+## 1. Closed `v0.8.0` Hands-On Audit & Usability Gaps
 
-1. **Nested Fold-Local Discovery (`src/veripattern/transfer/engine.py`, `src/veripattern/analyze.py`) — Closed in `v0.7.0`**
-   - *Prior Issue (`v0.6.0`):* `analyze()` discovered patterns on the full input dataset before cross-validation.
-   - *Resolution:* Added `TransferabilityEngine.evaluate_nested_transfer(...)` running ingestion, pattern discovery, pattern selection, categorical encoding, and imputation strictly inside each outer training fold, regression-tested with future-only holdout patterns.
-2. **4-State Auditor Status Semantics (`src/veripattern/leakage/auditor.py`) — Closed in `v0.7.0`**
-   - *Prior Issue (`v0.6.0`):* Omitting `X_test`, `groups`, `timestamps`, or `preprocessors` defaulted checks to `"pass"` / green `"PASSED"`.
-   - *Resolution:* Added explicit `"not_evaluated"`, `checks_evaluated`, `checks_not_evaluated`, `evidence_coverage_pct`, `missing_inputs`, recursive `Pipeline`/`ColumnTransformer` inspection, standardized SMOTE neighbor distance checks, and `overall_assessment: NO_KNOWN_ISSUES | ISSUES_FOUND | INSUFFICIENT_EVIDENCE`.
-3. **Genuine Untouched `test_data` Evaluation & 4-Role Contract (`src/veripattern/analyze.py`) — Closed in `v0.7.0`**
-   - *Prior Issue (`v0.6.0`):* `test_data` was audited only for overlap in `analyze()`.
-   - *Resolution:* Explicitly separated `validation_data`, `replication_data`, `test_data` (`HoldoutEvaluationReport` with CIs, permutation p-values, and `EvaluationRecord`), and `reference_data`.
-4. **Group-Wise Horizon Alignment (`src/veripattern/ingestion/engine.py`) — Closed in `v0.7.0`**
-   - *Prior Issue (`v0.6.0`):* Global array slicing `X[:-h], y[h:]` risked cross-group label bleeding on panel time-series.
-   - *Resolution:* Added `align_forecast_horizon(...)` isolating each entity group cleanly with both `horizon_unit="rows"` and elapsed `horizon_unit="timedelta"` + irregular cadence warnings.
-5. **External Auditor Trust Root (`src/veripattern/packs/manager.py`, `src/veripattern/validation/engine.py`) — Closed in `v0.7.0`**
-   - *Prior Issue (`v0.6.0`):* Self-generated keys registered via `register_publisher` could qualify as `INDEPENDENTLY_AUDITED`.
-   - *Resolution:* `sign_replication_manifest()` never self-grants `INDEPENDENTLY_AUDITED`; `TrustedKeyStore.register_auditor(...)` enforces explicit `key_role="independent_auditor"`, key expiry, revocation, audit history, and binds `audit_report_hash`, `methodology`, `split_protocol`, and `reviewer_identity`.
-6. **Stricter Temporal Auto-CV & Mixed Categoricals (`src/veripattern/transfer/engine.py`, `src/veripattern/adapters/integrations.py`) — Closed in `v0.7.0`**
-   - *Resolution:* `cv_strategy="auto"` selects `"walk_forward"` whenever `timestamps` are present, tracks skipped/used folds, and adds fold-isolated OneHot/Ordinal encoding with unseen/missing category handling + explicit excluded-column reporting.
-7. **Inside-Fold Preprocessor Parity, Chronological Checks, Lean Core & Cross-OS CI — Closed in `v0.6.0–v0.7.0`**
-   - *Resolution:* Fold-fitted median imputation parity, CRLF-normalized `compute_key_id`, modular extras (`[cli]`, `[api]`, ..., `[all]`), MkDocs Material site, and Ubuntu/Windows/macOS CI.
+1. **Non-Linear Single-Feature Proxy Leaks (`src/veripattern/leakage/auditor.py`) — Closed in `v0.8.0`**
+   - *Prior Issue (`v0.7.0`):* Relying purely on Pearson correlation thresholds (`0.96`/`0.995`) missed `failure = (signal > 0.5)` (`stump AUC = 1.0`, `|r| ~ 0.77`) and zero-correlation symmetric proxies (`u**2 < 1.2`).
+   - *Resolution:* Added single-feature rank ROC-AUC, CV depth-2 tree checks, Spearman/tree R², and OOF categorical accuracy, calibrated against real `breast_cancer` (`0.9755` AUC -> `warn`), `wine`, `diabetes`, and `digits` with zero false failures, while transparently documenting pure XOR multi-feature interactions as a known miss. Also replaced the leaky `README.md` and `docs/index.md` `signal > 0.5` quickstarts.
+2. **Full-Data Target Encoding, Near-Duplicates, Candidate Inference & Pre-Scaled Arrays — Closed in `v0.8.0`**
+   - *Resolution:* Added `target_encoding_leakage` (`L5`, catching deterministic group-to-target rate transforms even after dropping the category column), `train_test_overlap` RMS standardized near-duplicate checks (`< 2.5e-2`), candidate `groups`/`timestamp` inference (flagging inferred ID overlap even when `groups=` is omitted), and pre-scaled input heuristics when no scaler object was passed.
+3. **Lean `veripattern.audit` Package, Pipeline Permutation Backstop & Speed — Closed in `v0.8.0`**
+   - *Resolution:* Split standalone `veripattern.audit` from heavy Pattern DNA/Hub/MCP modules via lazy PEP 562 `__getattr__` + callable modules; added `veripattern.audit(pipeline, X, y, cv=..., run_permutation_test=True, n_jobs=-1)` detecting pre-fit optimism gaps & shuffled-label leakage; vectorized `StatisticalDiscoveryAlgorithm` and added `discover=False` / `--audit-only`; added `adversarial_drift` covariate shift check and `ExperimentRegistry` `holdout_reuse_leakage` counter.
+4. **Developer Workflow Ecosystem & Modality Splits — Closed in `v0.8.0`**
+   - *Resolution:* Added canonical L1–L8 taxonomy mapping, `export_model_info_sheet`, SARIF v2.1.0 (`veripattern audit` & `veripattern gate --format sarif`), `veripattern.toml` config with audited suppressions, `pytest11` plugin, `.pre-commit-hooks.yaml`, `audit_text_splits` / `audit_image_splits`, `PyTorchLightningLeakageCallback`, `HFTrainerLeakageCallback`, MLflow/W&B audit helpers, Jupyter `_repr_html_()`, and Polars conversion.
 
 ---
 
-## 2. Implemented P1 Trust, Firewall, Falsification & Benchmark Modules (`v0.7.0`)
+## 2. Previously Closed `v0.6.0–v0.7.0` Integrity Gaps (Retained)
 
-- **Portable Evidence Bundles (`src/veripattern/evidence/`):** 14-file `veripattern-evidence/` directory + SHA-256 checksums + optional Ed25519 signature + `veripattern evidence verify`.
-- **ML Validation Firewall, Evidence Cards & CI Gate (`src/veripattern/firewall/`, `.github/actions/veripattern-gate`):** `validate_pipeline()`, `generate_evidence_cards()`, and `veripattern gate`.
-- **Counterexample & Falsification Engine (`src/veripattern/falsification/`):** Regime-slice, group, missingness, and feature-shift probing.
-- **Replication Programme (`src/veripattern/validation/programme.py`, `docs/TRUST_AND_EVIDENCE.md`):** Preserves failed/contradicting replications alongside public Trust Center & Security CI (`CodeQL`, `pip-audit`, CycloneDX SBOM, Dependabot).
+- Nested fold-local discovery inside outer CV folds (`evaluate_nested_transfer`), 4-state `not_evaluated` semantics, 4-role `test_data` evaluation, `align_forecast_horizon`, `PurgedEmbargoedSplit`, `PlaceboValidator`, `evaluate_cross_index_transfer`, external `TrustedKeyStore.register_auditor`, mixed categoricals, portable `veripattern-evidence/` bundles, `ValidationFirewall`, `FalsificationEngine`, and CodeQL + `pip-audit` + CycloneDX SBOM CI.
 
 ---
 
-## 3. Remaining Open Roadmap Toward `v0.8–v1.0`
+## 3. Remaining Open Roadmap Toward `v0.9–v1.0`
 
-1. **Full External Benchmark Suites (`v0.8`):** Automated OpenML-CC18 / UCR-UEA / M4-M5 multi-dataset harness and head-to-head external AutoGluon/FLAML/tsfresh runs archived at scale.
-2. **Distributed / Multi-Million Row Out-of-Core Stress Suites (`v0.9`):** Default CI currently exercises up to `100,000` streaming rows (with `1M` available via `--include-1m`).
-3. **Human Governance & Third-Party Audits (`v1.0` Gate):** Additional independent active maintainers, external human ML scientific review, and external third-party security audit before leaving Beta (`0.x`).
-4. **Future Ecosystem:** Hosted public Pattern Hub web portal, `.NET` / `Java` / `Rust` SDKs, and neural multimodal encoders.
+1. **Human Governance & External Independent Reviews (`v1.0` Gate):** Additional active maintainers, independent external ML research validation, and external third-party security audit before promoting from Beta (`0.x`) to `1.0.0`.
+2. **Full Multi-Million Row Out-of-Core Suites (`v0.9`):** Default CI covers up to `100k` rows (`1M` via `--include-1m`).
+3. **Large-Scale External Corpus Automation:** Automated full 72-dataset OpenML-CC18 / AutoML comparison archive at scale beyond local CI runners (currently probed on bundled UCI datasets + optional `--openml` IDs `31`/`37`).

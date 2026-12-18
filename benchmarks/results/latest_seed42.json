@@ -1,6 +1,6 @@
 {
   "environment": {
-    "veripattern_version": "0.7.0",
+    "veripattern_version": "0.8.0",
     "python_version": "3.14.3",
     "platform": "Windows-11-10.0.26300-SP0",
     "numpy": "2.4.4",
@@ -9,8 +9,8 @@
     "scikit_learn": "1.8.0"
   },
   "manifest": {
-    "manifest_version": "3.1.0",
-    "veripattern_version": "0.7.0",
+    "manifest_version": "4.0.0",
+    "veripattern_version": "0.8.0",
     "legacy_name": "upi-engine",
     "evidence_taxonomy": {
       "project_reuse": "Different applications consume the same pattern over partitioned subsets of one source archive",
@@ -59,15 +59,15 @@
         "id": "external_multi_repo_ast_reuse",
         "evidence_level": "external_replication",
         "origin": "three_independent_real_codebases",
-        "source_path": "cpython asyncio -> cpython email -> src/upi/",
+        "source_path": "cpython asyncio -> cpython email -> src/veripattern/",
         "license": "PSF-2.0 & Apache-2.0",
-        "split_protocol": "Genuine external source replication: AST structural patterns discovered in stdlib asyncio, replicated on stdlib email, scanned and evaluated on src/upi/"
+        "split_protocol": "Genuine external source replication: AST structural patterns discovered in stdlib asyncio, replicated on stdlib email, scanned and evaluated on src/veripattern/"
       },
       {
         "id": "industrial_vibration_plant_abc",
         "evidence_level": "synthetic_ablation",
         "origin": "synthetic_deterministic",
-        "generator": "upi.benchmarks.suite._benchmark_industrial_timeseries",
+        "generator": "veripattern.benchmarks.suite._benchmark_industrial_timeseries",
         "license": "Apache-2.0",
         "split_protocol": "Synthetic Plant A discovery -> Plant B replication -> Plant C walk-forward transfer (140 windows)"
       },
@@ -75,9 +75,17 @@
         "id": "null_noise_fdr_24cols",
         "evidence_level": "synthetic_ablation",
         "origin": "synthetic_deterministic",
-        "generator": "upi.benchmarks.suite._benchmark_quality_memory_and_drift",
+        "generator": "veripattern.benchmarks.suite._benchmark_quality_memory_and_drift",
         "license": "Apache-2.0",
         "split_protocol": "2 true linear pairs + 20 Gaussian noise cols (552 Pearson+Spearman tests), BH FDR at alpha=0.05"
+      },
+      {
+        "id": "external_leakage_literature_battery",
+        "evidence_level": "dataset_replication",
+        "origin": "real_public_bundled_sklearn_plus_literature_traps",
+        "generator": "veripattern.benchmarks.external_suite.run_external_leakage_benchmark",
+        "license": "Apache-2.0",
+        "split_protocol": "Clean real datasets (breast_cancer, wine, diabetes, digits) + 12 L1-L8 leakage scenarios + transparent XOR interaction miss probe + latency comparison vs plain sklearn CV"
       }
     ],
     "ablations": [
@@ -89,7 +97,7 @@
     ]
   },
   "benchmarks": {
-    "upi_version": "0.7.0",
+    "upi_version": "0.8.0",
     "seed": 42,
     "domains": [
       {
@@ -100,7 +108,7 @@
         "eval_effect_size": 0.386,
         "eval_adjusted_p_value": 0.049505,
         "transfer": {
-          "source_pattern_id": "VP-NOVEL-9ADCEE71AEC5",
+          "source_pattern_id": "VP-NOVEL-16A094A2CABB",
           "target_domain": "industrial_pump_plant_c",
           "task_type": "classification",
           "metric_name": "accuracy",
@@ -147,7 +155,7 @@
           ],
           "reproducibility_seed": 42
         },
-        "elapsed_ms": 758.06
+        "elapsed_ms": 2134.17
       },
       {
         "domain": "software_and_event_sequences",
@@ -155,7 +163,7 @@
         "ast_discovered": 2,
         "top_sequence_verified": "verified",
         "eval_support": 0.6667,
-        "elapsed_ms": 39.41
+        "elapsed_ms": 74.87
       },
       {
         "domain": "structured_tabular_and_graph",
@@ -164,8 +172,8 @@
         "association_state": "verified",
         "association_adjusted_p_value": 0.02985,
         "search_matches": 5,
-        "search_latency_ms": 3.398,
-        "elapsed_ms": 2767.37
+        "search_latency_ms": 6.742,
+        "elapsed_ms": 4558.83
       }
     ],
     "public_comparison": {
@@ -182,8 +190,8 @@
       "vector_cosine_acc": 0.9851,
       "upi_pattern_assisted_acc": 0.9814,
       "upi_pattern_assisted_std": 0.0166,
-      "cross_domain_transfer_verdict": "inconclusive",
-      "cross_domain_delta": -0.007
+      "cross_domain_transfer_verdict": "neutral",
+      "cross_domain_delta": -0.0053
     },
     "quality_and_lifecycle": {
       "domain": "quality_efficiency_and_lifecycle",
@@ -196,15 +204,15 @@
       "few_shot_upi_supervised_acc": 0.9259,
       "few_shot_upi_semisupervised_acc": 0.9259,
       "drift_detection_delay_samples": 0,
-      "peak_memory_kb": 1560.84
+      "peak_memory_kb": 1397.63
     },
     "scale": {
       "domain": "scale_and_occurrences",
       "inserted_occurrences": 25000,
       "total_counted": 25000,
       "concurrent_pages_fetched": 4,
-      "batch_insert_ms": 449.72,
-      "concurrent_query_latency_ms": 6.8
+      "batch_insert_ms": 600.65,
+      "concurrent_query_latency_ms": 10.627
     }
   },
   "real_world_multidataset": {
@@ -217,7 +225,7 @@
         "lr_upi_f1": 0.9834,
         "rf_baseline_acc": 0.9717,
         "rf_upi_acc": 0.9773,
-        "elapsed_ms": 2823.9
+        "elapsed_ms": 2638.55
       },
       {
         "seed": 43,
@@ -226,8 +234,8 @@
         "lr_baseline_f1": 0.9944,
         "lr_upi_f1": 0.9837,
         "rf_baseline_acc": 0.9662,
-        "rf_upi_acc": 0.961,
-        "elapsed_ms": 3550.27
+        "rf_upi_acc": 0.9552,
+        "elapsed_ms": 3122.03
       },
       {
         "seed": 44,
@@ -237,7 +245,7 @@
         "lr_upi_f1": 0.9774,
         "rf_baseline_acc": 0.9776,
         "rf_upi_acc": 0.9665,
-        "elapsed_ms": 3099.76
+        "elapsed_ms": 2652.36
       }
     ],
     "uci_breast_cancer_partitioned_reuse_brier": {
@@ -252,7 +260,7 @@
       "estimator": "RandomForestClassifier",
       "metric": "pr_auc",
       "baseline_pr_auc": 0.9993,
-      "assisted_pr_auc": 0.9997,
+      "assisted_pr_auc": 0.9996,
       "verdict": "neutral"
     },
     "uci_diabetes_batch_fdr_transfer": {
@@ -277,38 +285,38 @@
       "logistic_regression": {
         "mean_accuracy": 0.9833,
         "mean_macro_f1": 0.9829,
-        "elapsed_ms": 133.21,
-        "peak_memory_kb": 90.04
+        "elapsed_ms": 157.3,
+        "peak_memory_kb": 91.22
       },
       "random_forest": {
         "mean_accuracy": 0.9775,
         "mean_macro_f1": 0.9784,
-        "elapsed_ms": 3355.88,
-        "peak_memory_kb": 198.5
+        "elapsed_ms": 6553.39,
+        "peak_memory_kb": 180.48
       },
       "pytorch_mlp": {
         "mean_accuracy": 0.9721,
         "mean_macro_f1": 0.9726,
-        "elapsed_ms": 24263.48,
-        "peak_memory_kb": 143279.73
+        "elapsed_ms": 48318.88,
+        "peak_memory_kb": 143296.82
       },
       "xgboost": {
         "mean_accuracy": 0.9549,
         "mean_macro_f1": 0.9568,
-        "elapsed_ms": 1455.25,
-        "peak_memory_kb": 156.91
+        "elapsed_ms": 1431.48,
+        "peak_memory_kb": 155.98
       },
       "lightgbm": {
         "mean_accuracy": 0.9606,
         "mean_macro_f1": 0.9622,
-        "elapsed_ms": 654.03,
-        "peak_memory_kb": 1424.09
+        "elapsed_ms": 627.65,
+        "peak_memory_kb": 1422.5
       },
       "veripattern_logreg_assisted": {
         "mean_accuracy": 0.9833,
         "mean_macro_f1": 0.9834,
-        "elapsed_ms": 15506.57,
-        "peak_memory_kb": 1123.08
+        "elapsed_ms": 10917.99,
+        "peak_memory_kb": 931.13
       }
     },
     "leakage_traps": {
@@ -352,8 +360,8 @@
     "fnr": 0.0,
     "precision": 1.0,
     "recall": 1.0,
-    "elapsed_ms": 599.35,
-    "peak_memory_kb": 477.25,
+    "elapsed_ms": 58020.82,
+    "peak_memory_kb": 1426.18,
     "cases": [
       {
         "scenario": "target_proxy",
@@ -469,6 +477,214 @@
       }
     ]
   },
+  "external_leakage_benchmark": {
+    "suite": "external_leakage_benchmark",
+    "seed": 42,
+    "real_clean_datasets": [
+      {
+        "dataset": "breast_cancer",
+        "rows": 569,
+        "cols": 30,
+        "audit_ms": 1745.0,
+        "overall_assessment": "INSUFFICIENT_EVIDENCE",
+        "has_failures": false,
+        "warnings": [
+          "target_leakage"
+        ]
+      },
+      {
+        "dataset": "wine",
+        "rows": 178,
+        "cols": 13,
+        "audit_ms": 729.36,
+        "overall_assessment": "INSUFFICIENT_EVIDENCE",
+        "has_failures": false,
+        "warnings": []
+      },
+      {
+        "dataset": "diabetes",
+        "rows": 442,
+        "cols": 10,
+        "audit_ms": 713.22,
+        "overall_assessment": "INSUFFICIENT_EVIDENCE",
+        "has_failures": false,
+        "warnings": []
+      },
+      {
+        "dataset": "digits",
+        "rows": 1797,
+        "cols": 64,
+        "audit_ms": 4719.77,
+        "overall_assessment": "INSUFFICIENT_EVIDENCE",
+        "has_failures": false,
+        "warnings": []
+      }
+    ],
+    "clean_datasets_false_failures": 0,
+    "optional_openml": [
+      {
+        "openml_id": 31,
+        "rows": 1000,
+        "has_failures": false,
+        "warnings": [
+          "train_test_overlap"
+        ],
+        "audit_ms": 2351.41
+      },
+      {
+        "openml_id": 37,
+        "rows": 768,
+        "has_failures": false,
+        "warnings": [],
+        "audit_ms": 1571.51
+      }
+    ],
+    "latency_comparison_ms": {
+      "dataset": "breast_cancer (569x30)",
+      "plain_sklearn_cv": 370.25,
+      "veripattern_fast_audit": 839.16,
+      "veripattern_pipeline_plus_10_perms": 3688.59,
+      "veripattern_analyze_audit_only": 655.53,
+      "audit_vs_sklearn_ratio": 2.27
+    },
+    "detectable_leakage_cases_caught": "12/12",
+    "overall_recall_including_hard_misses": 0.9231,
+    "known_misses": [
+      "MISS_pure_bivariate_xor_interaction"
+    ],
+    "cases": [
+      {
+        "case_id": "L1_threshold_proxy",
+        "taxonomy": "L1",
+        "expected_check": "target_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L1_quadratic_zero_linear_corr",
+        "taxonomy": "L1",
+        "expected_check": "target_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L1_categorical_1to1_proxy",
+        "taxonomy": "L1",
+        "expected_check": "target_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L3_prescaled_matrix_no_scaler_arg",
+        "taxonomy": "L3",
+        "expected_check": "global_preprocessing_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": false,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L3_prefitted_sklearn_pipeline",
+        "taxonomy": "L3",
+        "expected_check": "global_preprocessing_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L4_prefitted_selector_pipeline",
+        "taxonomy": "L4",
+        "expected_check": "feature_selection_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L5_full_data_target_encoding",
+        "taxonomy": "L5",
+        "expected_check": "target_encoding_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L5_dropped_category_target_encoding",
+        "taxonomy": "L5",
+        "expected_check": "target_encoding_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L6_near_duplicate_split_leak",
+        "taxonomy": "L6",
+        "expected_check": "train_test_overlap",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": false,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L7_inferred_patient_id_overlap",
+        "taxonomy": "L7",
+        "expected_check": "group_overlap",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L8_deployment_covariate_drift",
+        "taxonomy": "L8",
+        "expected_check": "adversarial_drift",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": true,
+        "perm_caught": false,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "L8_stateful_pipeline_permutation_backstop",
+        "taxonomy": "L8",
+        "expected_check": "target_leakage",
+        "expected_flagged": true,
+        "detected": true,
+        "strict_fail": false,
+        "perm_caught": true,
+        "known_hard_miss": false
+      },
+      {
+        "case_id": "MISS_pure_bivariate_xor_interaction",
+        "taxonomy": "L1",
+        "expected_check": "target_leakage",
+        "expected_flagged": true,
+        "detected": false,
+        "strict_fail": false,
+        "perm_caught": false,
+        "known_hard_miss": true
+      }
+    ]
+  },
   "streaming_scale": {
     "suite": "streaming_and_row_scale",
     "chunk_size": 10000,
@@ -476,16 +692,16 @@
       {
         "rows": 10000,
         "chunks": 1,
-        "elapsed_ms": 792.13,
-        "rows_per_sec": 12624.2,
+        "elapsed_ms": 1278.27,
+        "rows_per_sec": 7823.0,
         "peak_memory_kb": 1720.27
       },
       {
         "rows": 100000,
         "chunks": 10,
-        "elapsed_ms": 4822.23,
-        "rows_per_sec": 20737.3,
-        "peak_memory_kb": 2115.49
+        "elapsed_ms": 14646.66,
+        "rows_per_sec": 6827.5,
+        "peak_memory_kb": 2116.11
       }
     ]
   },

@@ -262,6 +262,38 @@ def log_pattern_to_mlflow(pattern: PatternDefinition, mlflow_client: Any = None)
     return payload
 
 
+def log_audit_to_mlflow(report: Any, mlflow_client: Any = None) -> dict[str, Any]:
+    """Export LeakageAuditReport / AuditSuiteReport / AnalysisReport metrics & L1-L8 findings to MLflow."""
+    raw = report.model_dump(mode="json") if hasattr(report, "model_dump") else dict(report)
+    lr = raw.get("leakage_report") or raw
+    metrics: dict[str, float] = {
+        "leakage_checks_evaluated": float(lr.get("checks_evaluated", 0)),
+        "leakage_checks_not_evaluated": float(lr.get("checks_not_evaluated", 0)),
+        "leakage_evidence_coverage_pct": float(lr.get("evidence_coverage_pct", 0.0)),
+        "leakage_failed_count": float(sum(1 for c in lr.get("checks", []) if c.get("status") == "fail")),
+        "leakage_warn_count": float(sum(1 for c in lr.get("checks", []) if c.get("status") == "warn")),
+    }
+    params = {
+        "leakage_assessment": str(lr.get("overall_assessment", "unknown")),
+        "leakage_risk_level": str(lr.get("risk_level", "unknown")),
+    }
+    if mlflow_client is not None:
+        if hasattr(mlflow_client, "log_params"):
+            mlflow_client.log_params(params)
+        if hasattr(mlflow_client, "log_metrics"):
+            mlflow_client.log_metrics(metrics)
+    return {"params": params, "metrics": metrics}
+
+
+def log_audit_to_wandb(report: Any, wandb_run: Any = None) -> dict[str, Any]:
+    """Export VeriPattern leakage audit metrics & taxonomy checks to a Weights & Biases run."""
+    payload = log_audit_to_mlflow(report)
+    flat = {**{f"veripattern/{k}": v for k, v in payload["metrics"].items()}, **{f"veripattern/{k}": v for k, v in payload["params"].items()}}
+    if wandb_run is not None and hasattr(wandb_run, "log"):
+        wandb_run.log(flat)
+    return flat
+
+
 # Backward-compatible aliases (deprecated in v1.0.0)
 UPITabularPreprocessor = VeriPatternTabularPreprocessor
 UPIPatternFeatureTransformer = VeriPatternPatternFeatureTransformer

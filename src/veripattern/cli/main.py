@@ -36,10 +36,14 @@ def analyze(
     horizon: int | None = typer.Option(None, help="Forecast horizon rows for temporal prediction"),
     domain: str = typer.Option("general", help="Domain name"),
     metric: str = typer.Option("auto", help="Evaluation metric (auto, accuracy, f1, roc_auc, pr_auc, brier, r2, mae, rmse)"),
+    discover: bool = typer.Option(True, "--discover/--audit-only", help="Run fold-local discovery vs fast audit-only mode"),
     registry_db: str | None = typer.Option(None, help="Optional ExperimentRegistry SQLite DB path"),
     test_data: Path | None = typer.Option(None, "--test-data", help="Optional untouched holdout test CSV/JSON/Parquet"),
     evidence_dir: Path | None = typer.Option(None, "--evidence-dir", help="Export portable veripattern-evidence bundle"),
     cards_json: Path | None = typer.Option(None, "--cards-json", help="Write portable Dataset/Experiment/Model Evidence Cards JSON"),
+    sarif_out: Path | None = typer.Option(None, "--sarif", help="Write SARIF v2.1.0 report for GitHub Code Scanning"),
+    info_sheet_out: Path | None = typer.Option(None, "--info-sheet", help="Write Markdown Model Validation Info Sheet"),
+    config: Path | None = typer.Option(None, "--config", help="Optional veripattern.toml config file"),
     categorical_strategy: str = typer.Option("auto", help="auto | onehot | ordinal | none"),
     html_out: Path | None = typer.Option(None, "--html", help="Write self-contained HTML report"),
     json_out: Path | None = typer.Option(None, "--json", help="Write structured JSON report"),
@@ -56,6 +60,8 @@ def analyze(
         forecast_horizon=horizon,
         domain=domain,
         metric=metric,
+        discover=discover,
+        config=config,
         test_data=test_data,
         categorical_strategy=categorical_strategy,  # type: ignore[arg-type]
         registry_db=registry_db,
@@ -76,10 +82,70 @@ def analyze(
 
         cards_json.write_text(json.dumps(generate_evidence_cards(rep), indent=2, default=str), encoding="utf-8")
         console.print(f"[green]Evidence cards written to {cards_json}[/green]")
+    if sarif_out is not None:
+        from veripattern.audit import export_sarif
+
+        export_sarif(rep, sarif_out, artifact_uri=str(source))
+        console.print(f"[green]SARIF report written to {sarif_out}[/green]")
+    if info_sheet_out is not None:
+        from veripattern.firewall import export_model_info_sheet
+
+        export_model_info_sheet(rep, str(info_sheet_out), fmt="markdown")
+        console.print(f"[green]Model info sheet written to {info_sheet_out}[/green]")
     if html_out:
         console.print(f"[green]HTML report written to {html_out}[/green]")
     if json_out:
         console.print(f"[green]JSON report written to {json_out}[/green]")
+
+
+@app.command("audit")
+def audit_cmd(
+    source: Path = typer.Argument(..., help="Input dataset CSV, JSON, Parquet, or NPY"),
+    target: str | None = typer.Option(None, help="Target column name"),
+    test_data: Path | None = typer.Option(None, "--test-data", help="Optional held-out/test split file"),
+    timestamp: str | None = typer.Option(None, help="Timestamp column name"),
+    groups: str | None = typer.Option(None, help="Entity/group column name"),
+    horizon: int | None = typer.Option(None, help="Forecast horizon rows"),
+    non_temporal: bool = typer.Option(False, "--non-temporal", help="Declare static non-temporal snapshot"),
+    independent_entities: bool = typer.Option(False, "--independent-entities", help="Declare independent single-row subjects"),
+    permutation_test: bool = typer.Option(False, "--permutation-test", help="Run Leakly-style empirical label-permutation sanity check"),
+    n_permutations: int = typer.Option(15, help="Number of permutations when --permutation-test is enabled"),
+    config: Path | None = typer.Option(None, "--config", help="Optional veripattern.toml config path"),
+    sarif_out: Path | None = typer.Option(None, "--sarif", help="Write SARIF v2.1.0 output"),
+    info_sheet_out: Path | None = typer.Option(None, "--info-sheet", help="Write Markdown Model Info Sheet"),
+    html_out: Path | None = typer.Option(None, "--html", help="Write HTML audit report"),
+    json_out: Path | None = typer.Option(None, "--json", help="Write JSON audit report"),
+    strict: bool = typer.Option(False, "--strict", help="Exit non-zero if any leakage failure is found"),
+    seed: int = typer.Option(42, help="Random seed"),
+) -> None:
+    """Fast standalone ML leakage & split audit (zero Pattern DNA / discovery overhead)."""
+    from veripattern.audit import audit as run_fast_audit
+
+    rep = run_fast_audit(
+        source,
+        target=target,
+        test_data=test_data,
+        timestamp=timestamp,
+        groups=groups,
+        forecast_horizon=horizon,
+        non_temporal=non_temporal,
+        independent_entities=independent_entities,
+        run_permutation_test=permutation_test,
+        n_permutations=n_permutations,
+        config=config,
+        output_html=html_out,
+        output_json=json_out,
+        output_sarif=sarif_out,
+        seed=seed,
+    )
+    console.print(f"[cyan]{rep.summary}[/cyan]")
+    for rec in rep.recommendations:
+        console.print(f"  * {rec}")
+    if info_sheet_out is not None:
+        rep.to_model_info_sheet(info_sheet_out, fmt="markdown")
+        console.print(f"[green]Model info sheet written to {info_sheet_out}[/green]")
+    if strict and rep.has_failures:
+        raise typer.Exit(code=1)
 
 
 @app.command()
@@ -435,12 +501,20 @@ def gate(
     validation: str = typer.Option("auto", help="CV strategy"),
     horizon: int | None = typer.Option(None, help="Forecast horizon rows"),
     require_complete: bool = typer.Option(False, help="Fail gate if any audit check is not_evaluated"),
+    config: Path | None = typer.Option(None, "--config", help="Optional veripattern.toml config path"),
+    fmt: str = typer.Option("json", "--format", help="json | sarif | info_sheet"),
+    output: Path | None = typer.Option(None, "--output", help="Optional output file path (e.g., results.sarif)"),
 ) -> None:
     """CI/CD policy gate blocking ML builds with failed leakage checks or invalid temporal splits."""
     import pandas as pd
 
     from veripattern.analyze import _load_input_table, _to_frame
-    from veripattern.firewall import validate_pipeline
+    from veripattern.audit import export_sarif
+    from veripattern.config import load_veripattern_config
+    from veripattern.firewall import export_model_info_sheet, validate_pipeline
+
+    cfg = load_veripattern_config(config)
+    eff_require_complete = require_complete or cfg.thresholds.require_complete_coverage
 
     df = _to_frame(_load_input_table(source))
     ts = df[timestamp] if timestamp and timestamp in df.columns else None
@@ -470,9 +544,20 @@ def gate(
         groups_test=grp_te,
         cv_strategy=eff_cv,
         forecast_horizon=horizon,
-        require_complete_coverage=require_complete,
+        require_complete_coverage=eff_require_complete,
+        config=cfg,
     )
-    console.print_json(dec.model_dump_json(indent=2))
+    if fmt.lower() == "sarif":
+        sarif_doc = export_sarif(dec, output_path=output, artifact_uri=str(source))
+        console.print_json(json.dumps(sarif_doc, indent=2, default=str))
+    elif fmt.lower() in ("info_sheet", "markdown"):
+        sheet_txt = export_model_info_sheet(dec, output_path=str(output) if output else None, fmt="markdown")
+        console.print(sheet_txt)
+    else:
+        txt = dec.model_dump_json(indent=2)
+        if output is not None:
+            output.write_text(txt, encoding="utf-8")
+        console.print_json(txt)
     if not dec.allowed:
         raise typer.Exit(code=1)
 

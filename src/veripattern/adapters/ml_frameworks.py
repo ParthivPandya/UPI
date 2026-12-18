@@ -254,3 +254,108 @@ def run_pipeline_validation_step(
         experiment_name=f"pipeline-{domain}",
     )
     return rep.model_dump(mode="json")
+
+
+def _extract_dataloader_samples(loader: Any, max_rows: int = 1000) -> np.ndarray | None:
+    """Safely extract flattened feature arrays from a PyTorch DataLoader / iterable batch source."""
+    rows: list[np.ndarray] = []
+    seen = 0
+    for batch in loader:
+        x_b = batch[0] if isinstance(batch, (list, tuple)) else batch.get("x") if isinstance(batch, dict) else batch
+        arr = x_b.detach().cpu().numpy() if hasattr(x_b, "detach") else np.asarray(x_b)
+        if arr.ndim == 1:
+            arr = arr.reshape(-1, 1)
+        elif arr.ndim > 2:
+            arr = arr.reshape(arr.shape[0], -1)
+        rows.append(arr.astype(float))
+        seen += len(arr)
+        if seen >= max_rows:
+            break
+    return np.vstack(rows)[:max_rows] if rows else None
+
+
+class PyTorchLightningLeakageCallback:
+    """
+    Lightweight callback compatible with PyTorch Lightning (`on_fit_start(trainer, pl_module)`)
+    that audits `train_dataloader` vs `val_dataloader` for row overlap, cloned samples, and covariate drift.
+    Works cleanly with or without `lightning` / `pytorch_lightning` installed.
+    """
+
+    def __init__(self, *, fail_on_leakage: bool = True, max_rows: int = 1000) -> None:
+        self.fail_on_leakage = fail_on_leakage
+        self.max_rows = max_rows
+        self.last_report: Any = None
+
+    def audit_dataloaders(self, train_loader: Any, val_loader: Any) -> Any:
+        from veripattern.leakage.auditor import LeakageAuditor
+
+        X_tr = _extract_dataloader_samples(train_loader, max_rows=self.max_rows)
+        X_va = _extract_dataloader_samples(val_loader, max_rows=self.max_rows)
+        if X_tr is None or X_va is None:
+            return None
+        rep = LeakageAuditor().audit(X_tr, X_test=X_va, non_temporal=True, independent_entities=True, preprocessors=[])
+        self.last_report = rep
+        if self.fail_on_leakage and rep.has_failures:
+            raise RuntimeError(f"PyTorchLightningLeakageCallback blocked fit: {rep.summary}")
+        return rep
+
+    def on_fit_start(self, trainer: Any, pl_module: Any = None) -> Any:
+        del pl_module
+        dm = getattr(trainer, "datamodule", None)
+        tr_dl = getattr(trainer, "train_dataloader", None) or (dm.train_dataloader() if dm and hasattr(dm, "train_dataloader") else None)
+        va_dl = getattr(trainer, "val_dataloaders", None) or (dm.val_dataloader() if dm and hasattr(dm, "val_dataloader") else None)
+        if isinstance(va_dl, (list, tuple)):
+            va_dl = va_dl[0] if va_dl else None
+        if callable(tr_dl):
+            tr_dl = tr_dl()
+        if callable(va_dl):
+            va_dl = va_dl()
+        if tr_dl is not None and va_dl is not None:
+            return self.audit_dataloaders(tr_dl, va_dl)
+        return None
+
+
+class HFTrainerLeakageCallback:
+    """
+    Lightweight callback compatible with Hugging Face `TrainerCallback` (`on_train_begin(args, state, control, **kwargs)`)
+    auditing `train_dataset` vs `eval_dataset` text or feature splits prior to fine-tuning.
+    Works cleanly with or without `transformers` installed.
+    """
+
+    def __init__(self, *, text_field: str = "text", fail_on_leakage: bool = True, max_rows: int = 1000) -> None:
+        self.text_field = text_field
+        self.fail_on_leakage = fail_on_leakage
+        self.max_rows = max_rows
+        self.last_report: Any = None
+
+    def audit_datasets(self, train_dataset: Any, eval_dataset: Any) -> Any:
+        from veripattern.audit.modalities import audit_text_splits
+
+        def _extract_texts(ds: Any) -> list[str]:
+            out: list[str] = []
+            for idx, item in enumerate(ds):
+                if idx >= self.max_rows:
+                    break
+                if isinstance(item, dict):
+                    out.append(str(item.get(self.text_field, item.get("sentence", item))))
+                else:
+                    out.append(str(item))
+            return out
+
+        tr_texts = _extract_texts(train_dataset)
+        ev_texts = _extract_texts(eval_dataset)
+        if not tr_texts or not ev_texts:
+            return None
+        rep = audit_text_splits(tr_texts, ev_texts)
+        self.last_report = rep
+        if self.fail_on_leakage and rep.has_failures:
+            raise RuntimeError(f"HFTrainerLeakageCallback blocked training: {rep.summary}")
+        return rep
+
+    def on_train_begin(self, args: Any = None, state: Any = None, control: Any = None, **kwargs: Any) -> Any:
+        del args, state, control
+        tr_ds = kwargs.get("train_dataset")
+        ev_ds = kwargs.get("eval_dataset")
+        if tr_ds is not None and ev_ds is not None:
+            return self.audit_datasets(tr_ds, ev_ds)
+        return None

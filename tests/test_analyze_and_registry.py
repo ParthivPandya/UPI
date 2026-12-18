@@ -15,21 +15,23 @@ from veripattern.registry import ExperimentRegistry
 def test_high_level_analyze_tabular_with_replication_and_html_json(tmp_path):
     rng = np.random.default_rng(42)
     x1 = rng.normal(0, 1, 90)
+    n1 = rng.normal(0, 1, 90)
     df_train = pd.DataFrame(
         {
             "cpu": x1,
             "mem": 2.0 * x1 + rng.normal(0, 0.25, 90),
-            "noise": rng.normal(0, 1, 90),
-            "overloaded": (x1 > 0.1).astype(int),
+            "noise": n1,
+            "overloaded": (x1 + 0.7 * n1 > 0.1).astype(int),
         }
     )
     x2 = rng.normal(0, 1, 80)
+    n2 = rng.normal(0, 1, 80)
     df_rep = pd.DataFrame(
         {
             "cpu": x2,
             "mem": 2.0 * x2 + rng.normal(0, 0.25, 80),
-            "noise": rng.normal(0, 1, 80),
-            "overloaded": (x2 > 0.1).astype(int),
+            "noise": n2,
+            "overloaded": (x2 + 0.7 * n2 > 0.1).astype(int),
         }
     )
     reg = ExperimentRegistry(tmp_path / "exp.db")
@@ -83,12 +85,14 @@ def test_analyze_timeseries_walk_forward_and_cli(tmp_path):
     rng = np.random.default_rng(7)
     t_idx = pd.date_range("2026-01-01", periods=70, freq="5min")
     signal = np.sin(np.linspace(0, 8 * np.pi, 70)) + rng.normal(0, 0.15, 70)
+    aux = rng.normal(0, 0.8, 70)
     df = pd.DataFrame(
         {
             "timestamp": t_idx.astype(str),
             "temp": signal,
             "vib": signal * 0.5 + rng.normal(0, 0.1, 70),
-            "alarm": (signal > 0.6).astype(int),
+            "load": aux,
+            "alarm": (signal + aux > 0.5).astype(int),
         }
     )
     csv_path = tmp_path / "sensor.csv"

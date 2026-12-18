@@ -60,6 +60,8 @@ class ExperimentRecord(BaseModel):
     dataset_id: str
     dataset_hash: str
     replication_dataset_hash: str | None = None
+    holdout_dataset_hash: str | None = None
+    holdout_metric_value: float | None = None
     domain: str = "general"
     modality: str = "tabular"
     task_type: str = "classification"
@@ -105,6 +107,7 @@ class ExperimentRegistry:
                     name TEXT NOT NULL,
                     domain TEXT NOT NULL,
                     dataset_hash TEXT NOT NULL,
+                    holdout_dataset_hash TEXT,
                     evidence_status TEXT NOT NULL,
                     parent_experiment_id TEXT,
                     created_at TEXT NOT NULL,
@@ -112,8 +115,14 @@ class ExperimentRegistry:
                 );
                 """
             )
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(vp_experiments);").fetchall()}
+            if "holdout_dataset_hash" not in cols:
+                self._conn.execute("ALTER TABLE vp_experiments ADD COLUMN holdout_dataset_hash TEXT;")
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_vp_exp_domain ON vp_experiments(domain, created_at DESC);"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_vp_exp_holdout ON vp_experiments(holdout_dataset_hash, created_at DESC);"
             )
 
     def close(self) -> None:
@@ -125,14 +134,15 @@ class ExperimentRegistry:
             self._conn.execute(
                 """
                 INSERT OR REPLACE INTO vp_experiments (
-                    experiment_id, name, domain, dataset_hash, evidence_status, parent_experiment_id, created_at, payload_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                    experiment_id, name, domain, dataset_hash, holdout_dataset_hash, evidence_status, parent_experiment_id, created_at, payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """,
                 (
                     record.experiment_id,
                     record.name,
                     record.domain,
                     record.dataset_hash,
+                    record.holdout_dataset_hash,
                     record.evidence_status,
                     record.parent_experiment_id,
                     record.created_at.isoformat(),
@@ -204,6 +214,40 @@ class ExperimentRegistry:
             )
             self.log_experiment(updated)
         return reasons
+
+    def get_holdout_reuse_report(
+        self,
+        holdout_dataset_hash: str,
+        *,
+        warn_limit: int = 2,
+        fail_limit: int = 5,
+    ) -> dict[str, Any]:
+        """Count how many logged experiments evaluated the same untouched holdout hash and detect tuning on holdout."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT experiment_id, name, created_at, payload_json FROM vp_experiments WHERE holdout_dataset_hash = ? ORDER BY created_at ASC;",
+                (holdout_dataset_hash,),
+            ).fetchall()
+        records = [ExperimentRecord.model_validate_json(r[3]) for r in rows]
+        count = len(records)
+        metrics_seq = [r.holdout_metric_value for r in records if r.holdout_metric_value is not None]
+        unique_configs = len({stable_config_hash(r.config_payload) for r in records}) if records else 0
+        tuning_suspected = bool(
+            count >= warn_limit
+            and len(metrics_seq) >= 2
+            and max(metrics_seq) > min(metrics_seq) + 1e-6
+            and unique_configs >= 2
+        )
+        status = "fail" if count >= fail_limit else ("warn" if count >= warn_limit else "pass")
+        return {
+            "holdout_dataset_hash": holdout_dataset_hash,
+            "reuse_count": count,
+            "unique_configurations": unique_configs,
+            "status": status,
+            "tuning_on_holdout_suspected": tuning_suspected,
+            "experiment_ids": [r.experiment_id for r in records],
+            "holdout_metrics_history": metrics_seq,
+        }
 
     def get_lineage(self, experiment_id: str) -> dict[str, Any]:
         """Return explicit Dataset -> Pattern -> Model -> Parent Replay lineage graph."""
@@ -290,3 +334,16 @@ class ExperimentRegistry:
 def stable_config_hash(config: dict[str, Any]) -> str:
     """Compute canonical hash over experiment configuration dictionary."""
     return hashlib.sha256(json.dumps(config, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def compute_holdout_hash(df: Any) -> str:
+    """Compute canonical SHA-256 fingerprint over a holdout feature DataFrame regardless of column order."""
+    import pandas as pd
+
+    if not isinstance(df, pd.DataFrame):
+        return hashlib.sha256(repr(df).encode("utf-8")).hexdigest()
+    cols = sorted(df.columns)
+    ordered = df[cols]
+    row_hashes = pd.util.hash_pandas_object(ordered, index=False).to_numpy().tobytes()
+    col_sig = "|".join(map(str, cols)).encode("utf-8")
+    return hashlib.sha256(col_sig + b"::" + row_hashes).hexdigest()

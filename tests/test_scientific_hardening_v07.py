@@ -49,7 +49,7 @@ from veripattern.packs import TrustedKeyStore, generate_ed25519_keypair
 def test_leakage_auditor_four_states_and_nested_pipeline():
     rng = np.random.default_rng(10)
     X_tr = pd.DataFrame({"a": rng.normal(size=50), "b": rng.normal(size=50)})
-    y_tr = (X_tr["a"] > 0).astype(int)
+    y_tr = (0.8 * X_tr["a"] + 0.7 * X_tr["b"] > 0).astype(int)
 
     # Partial call must NEVER falsely report passed=True / NO_KNOWN_ISSUES
     partial = audit_leakage(X_tr, y_tr)
@@ -144,7 +144,7 @@ def test_analyze_4_roles_untouched_test_data_categorical_and_unseen_labels(tmp_p
             "x": x_tr,
             "x2": 2.0 * x_tr + rng.normal(0.0, 0.25, n_tr),
             "site": cats_tr,
-            "target": ((x_tr > 0.0) | (cats_tr == "alpha")).astype(int),
+            "target": ((0.7 * x_tr + 0.8 * rng.normal(0.0, 1.0, n_tr) > 0.0) | (cats_tr == "alpha")).astype(int),
         }
     )
     x_val = rng.normal(0.0, 1.0, n_val)
@@ -153,7 +153,7 @@ def test_analyze_4_roles_untouched_test_data_categorical_and_unseen_labels(tmp_p
             "x": x_val,
             "x2": 2.0 * x_val + rng.normal(0.0, 0.25, n_val),
             "site": rng.choice(["alpha", "beta"], size=n_val),
-            "target": (x_val > 0.0).astype(int),
+            "target": (0.7 * x_val + 0.8 * rng.normal(0.0, 1.0, n_val) > 0.0).astype(int),
         }
     )
     # Test set includes UNSEEN category "delta" and untouched target evaluation!
@@ -163,7 +163,7 @@ def test_analyze_4_roles_untouched_test_data_categorical_and_unseen_labels(tmp_p
             "x": x_te,
             "x2": 2.0 * x_te + rng.normal(0.0, 0.25, n_te),
             "site": rng.choice(["alpha", "delta", "gamma"], size=n_te),
-            "target": (x_te > 0.0).astype(int),
+            "target": (0.7 * x_te + 0.8 * rng.normal(0.0, 1.0, n_te) > 0.0).astype(int),
         }
     )
     df_ref = df_te.drop(columns=["target"]).copy()

@@ -15,7 +15,7 @@ from veripattern.packs.manager import TrustedKeyStore, generate_ed25519_keypair
 
 
 def test_canonical_veripattern_version_and_exports():
-    assert __version__ == "0.7.0"
+    assert __version__ == "0.8.0"
     assert hasattr(veripattern, "PatternEngine")
     assert hasattr(veripattern, "DetectorRegistry")
 

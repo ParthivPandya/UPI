@@ -1,50 +1,74 @@
-# API Reference (`VeriPattern v0.7.0`)
+# API Reference (`VeriPattern v0.8.0`)
 
-## 1. High-Level Developer API (Recommended Entry Point)
+## 1. Fast Leakage & Pipeline Audit API (Primary Entry Point)
 ```python
 import veripattern
 
+# 1) Audit a dataset / DataFrame / Polars DataFrame / CSV / Parquet file
+report = veripattern.audit(
+    df_train,
+    target="label",
+    test_data=df_test,             # optional holdout split (enables overlap, TE & adversarial checks)
+    timestamp="ts",                # optional (candidates inferred automatically if omitted)
+    groups="patient_id",           # optional (candidates & overlap inferred automatically if omitted)
+    non_temporal=False,            # set True for static snapshots
+    independent_entities=False,    # set True for independent rows without entity IDs
+    config="veripattern.toml",     # optional thresholds & audited check suppressions
+    registry=exp_registry,         # optional ExperimentRegistry to track repeated holdout reuse
+    output_sarif="audit.sarif",    # optional SARIF v2.1.0 output
+)
+
+# 2) Audit a real scikit-learn Pipeline + empirical label-permutation sanity check
+pipe_report = veripattern.audit(
+    pipeline,
+    X,
+    y,
+    cv=5,                          # int, sklearn splitter, or "walk_forward" / "group"
+    run_permutation_test=True,     # Leakly-style empirical label-permutation + prefit gap probe
+    n_permutations=10,
+    n_jobs=-1,
+    non_temporal=True,
+    independent_entities=True,
+)
+```
+
+- **Non-tabular splits & framework callbacks:**
+  - `veripattern.audit_text_splits(train_texts, test_texts, train_groups=..., test_groups=...)`
+  - `veripattern.audit_image_splits(train_images, test_images, train_groups=..., test_groups=...)`
+  - `veripattern.adapters.PyTorchLightningLeakageCallback` (`on_fit_start`) & `veripattern.adapters.HFTrainerLeakageCallback` (`on_train_begin`)
+  - `veripattern.adapters.log_audit_to_mlflow(report, client)` & `veripattern.adapters.log_audit_to_wandb(report, run)`
+  - Jupyter `_repr_html_()` supported on `AuditSuiteReport`, `LeakageAuditReport`, `AnalysisReport`, `FirewallDecision`, and `RobustnessVerdictReport`.
+
+## 2. High-Level Nested Validation & Holdout API (`veripattern.analyze`)
+```python
 report = veripattern.analyze(
     data=df,
     target="label",
     task="classification",         # "auto" | "classification" | "regression"
-    timestamp="timestamp",         # optional chronological column
+    timestamp="timestamp",
     validation="walk_forward",     # "auto" | "stratified" | "kfold" | "group" | "walk_forward" | "purged_walk_forward" | "sliding_walk_forward"
     forecast_horizon=1,
+    discover=False,                # set True to enable inside-fold pattern discovery & PatternEngine registration
+    test_data=df_test,             # untouched final holdout evaluation
     replication_data=df_val,       # optional independent replication cohort
     estimator="xgboost",           # sklearn estimator or "xgboost" | "lightgbm" | "pytorch" | "rf"
-    registry_db="experiments.db",  # optional ExperimentRegistry SQLite provenance
+    registry_db="experiments.db",
     output_html="report.html",
 )
 ```
 
-## 2. Core & Provenance Python SDK (`veripattern`)
-- `veripattern.PatternEngine`: full lower-level engine orchestration (`ingest`, `discover`, `evaluate`, `register`, `search`, `audit_leakage`, `check_applicability`, `analyze_contradiction`, `compose`, `evaluate_transfer`, `evaluate_transfer_batch`, `explain`, `export_pack`, `install_pack`, `build_execution_contract`).
-- `veripattern.audit_leakage(...)` / `veripattern.LeakageAuditor`: 10-check leakage diagnostics (`target_leakage`, `future_leakage`, `train_test_overlap`, `group_overlap`, `duplicate_rows`, `global_preprocessing_leakage`, `feature_selection_leakage`, `oversampling_leakage`, `rolling_window_leakage`, `horizon_contamination`).
-- `veripattern.ExperimentRegistry`: SQLite-backed provenance, environment capture, dataset-to-pattern-to-model lineage, stale-evidence detection (`detect_stale_evidence`), and deterministic `replay`.
-- `veripattern.sign_replication_manifest` / `veripattern.verify_replication_manifest`: Ed25519 dataset manifest attestations for `CRYPTOGRAPHICALLY_ATTESTED` & `INDEPENDENTLY_AUDITED` tiers.
-- `veripattern.adapters`: `XGBoostPatternAdapter`, `LightGBMPatternAdapter`, `PyTorchTabularClassifier`/`Regressor`, `VeriPatternTabularPreprocessor` (mixed numeric + OneHot/Ordinal categoricals), `VeriPatternPatternFeatureTransformer`, `dataframe_to_pandas`, `run_pipeline_validation_step`.
-- **Lightweight Offline Quantitative & Time-Series Validation (`numpy`/`pandas` zero-network):**
-  - `veripattern.PurgedEmbargoedSplit`: overlapping label (`label_end_times`) purging & `embargo_pct` walk-forward CV.
-  - `veripattern.PlaceboValidator`: shuffled labels, time-shifted labels, and random-entry noise baselines.
-  - `veripattern.evaluate_cross_index_transfer`: train on one index/market (`SP500`), evaluate out-of-sample across N-1 held-out indices (`NASDAQ`, `DAX`, `NIFTY50`, `NIKKEI`).
-  - `veripattern.deflated_performance_probability`, `veripattern.white_reality_check`, `veripattern.holm_bonferroni_adjust`: overfitting & multiple-testing correction.
-  - `veripattern.validate_series`: unified offline validator emitting machine-readable JSON `RobustnessVerdictReport` (`PASS | WARN | FAIL`).
-- **Evidence, Firewall, Falsification & Governance:** `export_evidence_bundle`, `verify_evidence_bundle`, `ValidationFirewall` (`validate_pipeline`, `generate_evidence_cards`), `FalsificationEngine`, `ReplicationProgrammeRegistry`.
-- `veripattern.packs.PatternHubCatalog`: moderation workflow (`submit`, `scan_and_verify`, `approve_verified`, `flag_pack`, `quarantine_pack`, `deprecate_pack`, `revoke_pack`).
-- `veripattern.privacy.export_compliance_evidence_bundle`: non-certifying audit evidence package exporter.
-- `import upi`: deprecated compatibility shim forwarding to `veripattern` with `DeprecationWarning`.
+## 3. Core Knowledge, Validation, Firewall & Governance (`veripattern`)
+- `veripattern.PatternEngine`: full lower-level engine (`ingest`, `discover`, `evaluate`, `register`, `search`, `audit_leakage`, `check_applicability`, `analyze_contradiction`, `compose`, `evaluate_transfer`, `evaluate_transfer_batch`, `explain`, `export_pack`, `install_pack`, `build_execution_contract`).
+- `veripattern.LeakageAuditor` / `veripattern.audit_leakage`: 12 checks mapped across the L1–L8 taxonomy (`target_leakage`, `future_leakage`, `train_test_overlap`, `group_overlap`, `duplicate_rows`, `global_preprocessing_leakage`, `feature_selection_leakage`, `target_encoding_leakage`, `oversampling_leakage`, `rolling_window_leakage`, `horizon_contamination`, `adversarial_drift`, plus optional `holdout_reuse_leakage`).
+- `veripattern.ExperimentRegistry`: SQLite provenance, `get_holdout_reuse_report`, `detect_stale_evidence`, lineage, and deterministic `replay`.
+- **Offline Quantitative & Time-Series Validation (`numpy`/`pandas` zero-network):**
+  - `PurgedEmbargoedSplit`, `PlaceboValidator`, `evaluate_cross_index_transfer`, `deflated_performance_probability`, `white_reality_check`, `holm_bonferroni_adjust`, `validate_series`.
+- **CI/CD & Reporting:** `export_sarif`, `export_model_info_sheet`, `export_evidence_bundle`, `verify_evidence_bundle`, `ValidationFirewall`, `FalsificationEngine`, `ReplicationProgrammeRegistry`, `pytest11` fixture `veripattern_audit`.
 
-## 3. REST API (FastAPI + OpenAPI)
-Run `veripattern serve --port 8000` and inspect `/docs`:
-- `GET /health`, `GET /schema/envelope`, `POST /discover`, `POST /v1/patterns/{id}/evaluations`, `POST /v1/patterns/{id}/replications`, `POST /v1/patterns/{id}/applicability`, `GET /v1/patterns/{id}/evidence`, `GET /v1/patterns/{id}/scorecard`, `POST /search`, `POST /occurrences/scan`, `POST /contradictions`, `POST /compose`, `GET /patterns/{id}/explain`, `GET /patterns/{id}/jsonld`, `GET /patterns/{id}/provo`, `GET /patterns/{id}/turtle`, `GET /patterns/{id}/shacl`, `GET /packs`, `GET /packs/{pack_id}/{version}`, `POST /packs`.
-
-## 4. CLI (`veripattern`, deprecated alias `upi`)
-- `veripattern analyze` (`--target`, `--timestamp`, `--test-data`, `--validation`, `--horizon`, `--evidence-dir`, `--cards-json`, `--html`, `--json`, `--registry-db`)
-- `veripattern validate-suite` (`--target`, `--timestamp`, `--label-end-col`, `--n-trials`, `--n-placebo`, `--json`)
-- `veripattern gate` (`--target`, `--test-data`, `--timestamp`, `--groups`, `--validation`, `--require-complete`)
-- `veripattern evidence verify` (`<bundle_dir>`, `--public-key`)
-- `veripattern discover`, `search`, `inspect`, `validate`, `applicability`, `compare`, `export`, `install`, `publish`, `uninstall`, `update`, `ui`, `benchmark`, `serve`, `mcp`.
-
-## 5. TypeScript SDK (`@veripattern/sdk`)
-- `VeriPatternClient` / `VeriPatternError` (`sdk/typescript/veripattern-client.ts`) with legacy `UPIClient` compatibility export (`sdk/typescript/upi-client.ts`).
+## 4. REST API, CLI & TypeScript SDK
+- **CLI (`veripattern` / deprecated `upi`):**
+  - `veripattern audit <source>` (`--target`, `--test-data`, `--permutation-test`, `--sarif`, `--info-sheet`, `--config`, `--strict`)
+  - `veripattern gate <source>` (`--format json|sarif|info_sheet`, `--config`, `--output`, `--require-complete`)
+  - `veripattern analyze <source>` (`--discover / --audit-only`, `--sarif`, `--info-sheet`, `--evidence-dir`, `--cards-json`)
+  - `veripattern validate-suite`, `evidence verify`, `discover`, `search`, `inspect`, `validate`, `applicability`, `compare`, `export`, `install`, `publish`, `uninstall`, `update`, `ui`, `benchmark`, `serve`, `mcp`.
+- **REST & TypeScript SDK:** FastAPI OpenAPI at `/docs` (`veripattern serve`) and `VeriPatternClient` (`sdk/typescript/veripattern-client.ts`).
