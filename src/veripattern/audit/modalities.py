@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import BaseModel, Field
@@ -19,6 +19,12 @@ class ModalitySplitAuditReport(BaseModel):
     has_failures: bool
     train_count: int
     test_count: int
+    train_inspected_count: int = 0
+    train_uninspected_count: int = 0
+    test_inspected_count: int = 0
+    test_uninspected_count: int = 0
+    perceptual_status: Literal["EVALUATED", "PARTIAL", "NOT_EVALUATED"] = "EVALUATED"
+    perceptual_reason: str | None = None
     exact_overlap_count: int = 0
     near_duplicate_count: int = 0
     group_overlap_count: int = 0
@@ -101,11 +107,21 @@ def audit_text_splits(
 
     high_near = [h for h in near_hits if h["jaccard"] >= jaccard_fail]
     has_fail = bool(exact_hits or high_near or grp_ov > 0)
-    passed = not has_fail and len(near_hits) == 0 and within_dup == 0
+    uninspected_tr = max(0, len(tr_list) - len(tr_sub))
+    uninspected_te = max(0, len(te_list) - len(te_sub))
+    perc_status: Literal["EVALUATED", "PARTIAL", "NOT_EVALUATED"] = (
+        "PARTIAL" if (uninspected_tr > 0 or uninspected_te > 0) else "EVALUATED"
+    )
+    perc_reason = (
+        f"Shingled near-duplicate check compared first {len(tr_sub)}/{len(tr_list)} train and {len(te_sub)}/{len(te_list)} test texts (exact hash ran on all rows)."
+        if perc_status == "PARTIAL"
+        else None
+    )
+    passed = not has_fail and len(near_hits) == 0 and within_dup == 0 and perc_status == "EVALUATED"
     summary = (
-        f"Text split audit {'FAIL' if has_fail else ('WARN' if near_hits or within_dup else 'PASS')}: "
+        f"Text split audit {'FAIL' if has_fail else ('WARN' if near_hits or within_dup or perc_status != 'EVALUATED' else 'PASS')}: "
         f"exact_overlap={len(exact_hits)}, near_duplicates={len(near_hits)}, "
-        f"group_overlap={grp_ov}, within_train_dups={within_dup}."
+        f"group_overlap={grp_ov}, within_train_dups={within_dup}, perceptual={perc_status}."
     )
     return ModalitySplitAuditReport(
         modality="text",
@@ -113,6 +129,12 @@ def audit_text_splits(
         has_failures=has_fail,
         train_count=len(tr_list),
         test_count=len(te_list),
+        train_inspected_count=len(tr_sub),
+        train_uninspected_count=uninspected_tr,
+        test_inspected_count=len(te_sub),
+        test_uninspected_count=uninspected_te,
+        perceptual_status=perc_status,
+        perceptual_reason=perc_reason,
         exact_overlap_count=len(exact_hits),
         near_duplicate_count=len(near_hits),
         group_overlap_count=grp_ov,
@@ -122,22 +144,20 @@ def audit_text_splits(
     )
 
 
-def _image_to_gray_array(img: Any) -> np.ndarray | None:
+def _image_to_gray_array(img: Any) -> tuple[np.ndarray | None, str | None]:
     if isinstance(img, (str, Path)):
         p = Path(img)
         if not p.exists():
-            return None
+            return None, "missing_file"
         try:
             from PIL import Image  # optional
 
             with Image.open(p) as im:
-                return np.asarray(im.convert("L"), dtype=np.float32)
-        except (OSError, ImportError, ValueError):
-            raw = np.frombuffer(p.read_bytes(), dtype=np.uint8)
-            side = max(9, int(np.sqrt(max(81, len(raw)))))
-            pad = np.zeros(side * side, dtype=np.float32)
-            pad[: min(len(raw), len(pad))] = raw[: min(len(raw), len(pad))]
-            return pad.reshape(side, side)
+                return np.asarray(im.convert("L"), dtype=np.float32), None
+        except ImportError:
+            return None, "pillow_not_installed"
+        except (OSError, ValueError):
+            return None, "image_decode_failed"
     arr = np.asarray(img, dtype=np.float32)
     if arr.ndim == 3:
         arr = arr.mean(axis=2)
@@ -146,7 +166,7 @@ def _image_to_gray_array(img: Any) -> np.ndarray | None:
         pad = np.zeros(side * side, dtype=np.float32)
         pad[: min(len(arr), len(pad))] = arr[: min(len(arr), len(pad))]
         arr = pad.reshape(side, side)
-    return arr
+    return arr, None
 
 
 def _compute_dhash64(gray: np.ndarray) -> int:
@@ -195,8 +215,26 @@ def audit_image_splits(
     exact_hits = [j for j, d in enumerate(te_digests) if d in tr_dset]
     exact_set = set(exact_hits)
 
-    tr_hashes = [_compute_dhash64(g) if (g := _image_to_gray_array(im)) is not None else None for im in tr_seq[:max_compare]]
-    te_hashes = [_compute_dhash64(g) if (g := _image_to_gray_array(im)) is not None else None for im in te_seq[:max_compare]]
+    tr_sub = tr_seq[:max_compare]
+    te_sub = te_seq[:max_compare]
+    decode_errors: list[str] = []
+    tr_hashes: list[int | None] = []
+    for im in tr_sub:
+        g, err = _image_to_gray_array(im)
+        if err and err not in decode_errors:
+            decode_errors.append(err)
+        tr_hashes.append(_compute_dhash64(g) if g is not None else None)
+    te_hashes: list[int | None] = []
+    for im in te_sub:
+        g, err = _image_to_gray_array(im)
+        if err and err not in decode_errors:
+            decode_errors.append(err)
+        te_hashes.append(_compute_dhash64(g) if g is not None else None)
+
+    evaluated_tr = sum(1 for h in tr_hashes if h is not None)
+    evaluated_te = sum(1 for h in te_hashes if h is not None)
+    uninspected_tr = max(0, len(tr_seq) - evaluated_tr)
+    uninspected_te = max(0, len(te_seq) - evaluated_te)
 
     near_matches: list[dict[str, Any]] = []
     for j, th in enumerate(te_hashes):
@@ -220,11 +258,21 @@ def audit_image_splits(
 
     severe_near = [m for m in near_matches if m["hamming_distance"] <= dhash_distance_fail]
     has_fail = bool(exact_hits or severe_near or grp_ov > 0)
-    passed = not has_fail and len(near_matches) == 0 and within_dup == 0
+    if (len(tr_seq) > 0 and evaluated_tr == 0) or (len(te_seq) > 0 and evaluated_te == 0):
+        perc_status: Literal["EVALUATED", "PARTIAL", "NOT_EVALUATED"] = "NOT_EVALUATED"
+        perc_reason = f"Perceptual dHash marked NOT_EVALUATED ({', '.join(decode_errors) or 'decoding unavailable'}); byte SHA-256 overlap still evaluated."
+    elif uninspected_tr > 0 or uninspected_te > 0:
+        perc_status = "PARTIAL"
+        perc_reason = f"Perceptual dHash evaluated {evaluated_tr}/{len(tr_seq)} train and {evaluated_te}/{len(te_seq)} test images."
+    else:
+        perc_status = "EVALUATED"
+        perc_reason = None
+
+    passed = not has_fail and len(near_matches) == 0 and within_dup == 0 and perc_status == "EVALUATED"
     summary = (
-        f"Image split audit {'FAIL' if has_fail else ('WARN' if near_matches or within_dup else 'PASS')}: "
+        f"Image split audit {'FAIL' if has_fail else ('WARN' if near_matches or within_dup or perc_status != 'EVALUATED' else 'PASS')}: "
         f"exact_overlap={len(exact_hits)}, perceptual_near_duplicates={len(near_matches)}, "
-        f"group_overlap={grp_ov}, within_train_dups={within_dup}."
+        f"group_overlap={grp_ov}, within_train_dups={within_dup}, perceptual={perc_status}."
     )
     return ModalitySplitAuditReport(
         modality="image",
@@ -232,6 +280,12 @@ def audit_image_splits(
         has_failures=has_fail,
         train_count=len(tr_seq),
         test_count=len(te_seq),
+        train_inspected_count=evaluated_tr,
+        train_uninspected_count=uninspected_tr,
+        test_inspected_count=evaluated_te,
+        test_uninspected_count=uninspected_te,
+        perceptual_status=perc_status,
+        perceptual_reason=perc_reason,
         exact_overlap_count=len(exact_hits),
         near_duplicate_count=len(near_matches),
         group_overlap_count=grp_ov,

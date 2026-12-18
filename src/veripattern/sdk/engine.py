@@ -112,6 +112,7 @@ class PatternEngine:
         fingerprint_key: bytes | None = None,
         fingerprint_key_id: str | None = None,
         fingerprint_key_scope: str | None = None,
+        compute_fingerprints: bool = True,
     ) -> DatasetBundle:
         return self.ingestion.ingest(
             source,
@@ -132,6 +133,7 @@ class PatternEngine:
             fingerprint_key=fingerprint_key,
             fingerprint_key_id=fingerprint_key_id,
             fingerprint_key_scope=fingerprint_key_scope,
+            compute_fingerprints=compute_fingerprints,
         )
 
     # --- Engine 2: Discovery ---

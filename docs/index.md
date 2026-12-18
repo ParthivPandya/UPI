@@ -41,10 +41,10 @@ df_train, df_test = train_test_split(bc.frame, test_size=0.25, stratify=bc.targe
 rep = veripattern.audit(df_train, target="target", test_data=df_test, non_temporal=True, independent_entities=True)
 assert not rep.has_failures
 
-# Real sklearn Pipeline audit + empirical label-permutation sanity backstop
+# Real sklearn Pipeline audit + structure-preserving permutation backstop (19 perms -> p_min=0.05)
 pipe = Pipeline([("scaler", StandardScaler()), ("clf", LogisticRegression(max_iter=500))])
 pipe_rep = veripattern.audit(
-    pipe, bc.data, bc.target, cv=5, run_permutation_test=True, n_permutations=8,
+    pipe, bc.data, bc.target, cv=5, profile="permutation", n_permutations=19,
     non_temporal=True, independent_entities=True,
 )
 assert pipe_rep.permutation_report is not None and not pipe_rep.permutation_report.leak_suspected

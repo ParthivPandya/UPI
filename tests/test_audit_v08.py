@@ -118,12 +118,14 @@ def test_target_encoding_and_adversarial_drift():
     rep_dropped = audit(df.drop(columns=["dept"]).iloc[:220], target="outcome", test_data=df.drop(columns=["dept"]).iloc[220:], non_temporal=True, independent_entities=True)
     assert any(c.check_id == "target_encoding_leakage" and c.status == "fail" for c in rep_dropped.leakage_report.checks)
 
-    # Covariate shift (+3.0 sigma) flagged by adversarial validation
+    # Covariate shift (+3.5 sigma) flagged cleanly as distribution_shift (warn) without misbranding as contamination failure
     X_clean = pd.DataFrame({"a": rng.normal(0, 1, 100), "b": rng.normal(0, 1, 100)})
     y_clean = (0.7 * X_clean["a"] + 0.7 * X_clean["b"] > 0).astype(int)
     X_shift = X_clean.iloc[:40].copy() + 3.5
     rep_drift = audit(X_clean, y_clean, X_test=X_shift, non_temporal=True, independent_entities=True)
-    assert any(c.check_id == "adversarial_drift" and c.status == "fail" for c in rep_drift.leakage_report.checks)
+    assert any(c.check_id == "adversarial_drift" and c.status == "warn" for c in rep_drift.leakage_report.checks)
+    assert rep_drift.has_failures is False
+    assert rep_drift.drift_assessment["distribution_shift"]["status"] == "severe"
     assert rep_drift.leakage_report.overlap_metrics["adversarial_drift_auc"] >= 0.9
 
 
@@ -211,7 +213,7 @@ def test_toml_config_sarif_info_sheet_polars_jupyter_and_cli(tmp_path):
 stump_auc_fail_threshold = 0.99
 
 [suppressions]
-duplicate_rows = { reason = "Weighted resampling intentional for baseline benchmark" }
+duplicate_rows = { reason = "Weighted resampling intentional for baseline benchmark", owner = "ml-lead", issue_ref = "VP-101", approved_by = "security", expires = "2029-12-31" }
 """,
         encoding="utf-8",
     )

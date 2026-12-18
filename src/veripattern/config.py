@@ -3,18 +3,33 @@
 from __future__ import annotations
 
 import tomllib
+from datetime import date
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class SuppressionRule(BaseModel):
-    """Explicit, auditable check suppression entry requiring rationale."""
+    """Explicit, auditable check suppression entry requiring rationale and fail-closed ISO expiry validation."""
 
     check_id: str
     reason: str
+    owner: str = ""
+    issue_ref: str = ""
+    approved_by: str = ""
     expires: str | None = None
+
+    @field_validator("expires")
+    @classmethod
+    def _validate_expires_iso(cls, v: str | None) -> str | None:
+        if v is None or v == "":
+            return None
+        try:
+            date.fromisoformat(str(v))
+        except ValueError as exc:
+            raise ValueError(f"Invalid suppression expiry date '{v}'; expected ISO format YYYY-MM-DD.") from exc
+        return str(v)
 
 
 class AuditThresholdsConfig(BaseModel):
@@ -30,6 +45,7 @@ class AuditThresholdsConfig(BaseModel):
     duplicate_fail_threshold: float = 0.25
     adversarial_auc_warn_threshold: float = 0.70
     adversarial_auc_fail_threshold: float = 0.88
+    strict_drift_as_fail: bool = False
     holdout_reuse_warn_limit: int = 2
     holdout_reuse_fail_limit: int = 5
     require_complete_coverage: bool = False
@@ -75,7 +91,19 @@ def load_veripattern_config(config_path: str | Path | None = None) -> VeriPatter
         for chk_id, meta in raw_sups.items():
             reason = str(meta.get("reason", "")) if isinstance(meta, dict) else str(meta)
             expires = str(meta["expires"]) if isinstance(meta, dict) and meta.get("expires") else None
-            sup_list.append(SuppressionRule(check_id=str(chk_id), reason=reason or "suppressed_in_config", expires=expires))
+            owner = str(meta.get("owner", "")) if isinstance(meta, dict) else ""
+            issue_ref = str(meta.get("issue_ref", "")) if isinstance(meta, dict) else ""
+            approved_by = str(meta.get("approved_by", "")) if isinstance(meta, dict) else ""
+            sup_list.append(
+                SuppressionRule(
+                    check_id=str(chk_id),
+                    reason=reason or "suppressed_in_config",
+                    owner=owner,
+                    issue_ref=issue_ref,
+                    approved_by=approved_by,
+                    expires=expires,
+                )
+            )
     elif isinstance(raw_sups, list):
         for entry in raw_sups:
             if isinstance(entry, dict) and entry.get("check_id"):
@@ -83,6 +111,9 @@ def load_veripattern_config(config_path: str | Path | None = None) -> VeriPatter
                     SuppressionRule(
                         check_id=str(entry["check_id"]),
                         reason=str(entry.get("reason") or "suppressed_in_config"),
+                        owner=str(entry.get("owner", "")),
+                        issue_ref=str(entry.get("issue_ref", "")),
+                        approved_by=str(entry.get("approved_by", "")),
                         expires=str(entry["expires"]) if entry.get("expires") else None,
                     )
                 )

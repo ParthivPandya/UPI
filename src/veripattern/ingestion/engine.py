@@ -186,6 +186,7 @@ class UniversalIngestionEngine:
         fingerprint_key: bytes | None = None,
         fingerprint_key_id: str | None = None,
         fingerprint_key_scope: str | None = None,
+        compute_fingerprints: bool = True,
     ) -> DatasetBundle:
         mod = Modality(modality) if isinstance(modality, str) else modality
         if missing_strategy is not None:
@@ -237,7 +238,10 @@ class UniversalIngestionEngine:
             key_id = self.keyring.active_key_id
             key_scope = fingerprint_key_scope or self.keyring.active_scope
 
-        row_fps, fp_method, fp_cov = self._compute_row_fingerprints(normalized, mod, hmac_key)
+        if compute_fingerprints:
+            row_fps, fp_method, fp_cov = self._compute_row_fingerprints(normalized, mod, hmac_key)
+        else:
+            row_fps, fp_method, fp_cov = [], "disabled", 0.0
         ds_id = dataset_id or f"ds-{mod.value}-{ds_hash[:10]}"
 
         sensitive_hits: list[str] = []

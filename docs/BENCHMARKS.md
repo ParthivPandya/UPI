@@ -10,21 +10,25 @@ python scripts/run_reproducible_benchmarks.py --seed 42 --output benchmarks/resu
 
 Dataset provenance, licenses, and split definitions live in [`benchmarks/manifest.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/manifest.json), with archived JSON outputs in [`benchmarks/results/latest_seed42.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/results/latest_seed42.json). Full comparative methodology and tables are in [COMPETITIVE_BENCHMARK_REPORT.md](COMPETITIVE_BENCHMARK_REPORT.md) and [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md).
 
-## Observed Baseline Results (`veripattern v0.8.0`, `seed=42`, `Python 3.14.3`)
+## Observed Baseline Results (`veripattern v0.9.0`, `seed=42`, `Python 3.14.3`)
 
+0. **210-Scenario Public Leakage Challenge Suite (`leakage_challenge_210`, `run_leakage_challenge_suite`):**
+   - **Confusion Matrix (`150` positive leaky, `60` clean/hard-benign across `14` families × `15` scenarios):** **TP = `130`, FN = `20`, FP = `0`, TN = `60`** (`20,502.95 ms`).
+   - **Summary Rates & 95% Wilson CIs:** **Precision = `1.0`**, **Specificity = `1.0` (`[0.9398, 1.0]`)**, **FDR = `0.0`**, **Detectable Non-XOR Recall = `0.9630` (`[0.9162, 0.9841]`)**, **Overall Recall = `0.8667` (`[0.8030, 0.9120]`)**, **F1 = `0.9286`**.
+   - **Transparent Miss Categories:** `xor_higher_order_interactions` (`0/15`), `nonlinear_target_leakage` (`10/15`, missed oscillating `sin(2u)>0` at `< 0.99` tree gate). Clean/hard-benign specificity is `15/15` (`1.0`) across `clean_iid_tabular`, `legitimate_high_correlation`, `legitimate_population_shift` (`+3.2 sigma`), and `clean_grouped_temporal`.
 1. **External & Literature Leakage Suite (`external_leakage_benchmark`, `run_external_leakage_benchmark`):**
    - **Clean Public Datasets (`0` false failures):**
      - `breast_cancer` (`569x30`): `has_failures=false` (emits honest `warn` on `target_leakage` for high clinical feature AUC `0.9755`).
      - `wine` (`178x13`), `diabetes` (`442x10`), `digits` (`1797x64`): `has_failures=false`, `warnings=[]`.
-     - Live OpenML (`--openml`): OpenML ID `31` (`credit-g`, `1000` rows, `has_failures=false`, `warn: train_test_overlap`) & ID `37` (`pima diabetes`, `768` rows, `has_failures=false`, `warnings=[]`).
+     - Live OpenML (`--openml`): OpenML ID `31` (`credit-g`, `1000` rows, `has_failures=false`, `warn: train_test_overlap`, `1505.9 ms`) & ID `37` (`pima diabetes`, `768` rows, `has_failures=false`, `warnings=[]`, `575.82 ms`).
    - **Literature Leakage Cases Caught (`12/12` detectable + `1` transparent known miss, `0.9231` overall recall):**
      - Caught `L1_threshold_proxy` (`signal > 0.5`), `L1_quadratic_zero_linear_corr`, `L1_categorical_1to1_proxy`, `L3_prescaled_matrix_no_scaler_arg`, `L3_prefitted_sklearn_pipeline`, `L4_prefitted_selector_pipeline`, `L5_full_data_target_encoding`, `L5_dropped_category_target_encoding`, `L6_near_duplicate_split_leak`, `L7_inferred_patient_id_overlap`, `L8_deployment_covariate_drift`, and `L8_stateful_pipeline_permutation_backstop` (`perm_caught=true`).
      - **Published Miss (`known_hard_miss`):** `MISS_pure_bivariate_xor_interaction` (2-feature XOR target with zero individual feature signal; outside single-feature heuristic scope).
    - **Latency vs Plain Scikit-Learn CV (`breast_cancer 569x30`):**
-     - `plain_sklearn_cv`: `370.25 ms`
-     - `veripattern_fast_audit`: **`839.16 ms`** (`2.27x`)
-     - `veripattern_analyze_audit_only` (`discover=False`): **`655.53 ms`**
-     - `veripattern_pipeline_plus_10_perms`: `3,688.59 ms`
+     - `plain_sklearn_cv`: `125.81 ms`
+     - `veripattern_fast_audit`: **`426.05 ms`**
+     - `veripattern_analyze_audit_only` (`discover=False`): **`379.10 ms`**
+     - `veripattern_pipeline_plus_10_perms`: `2,693.35 ms`
 2. **Original `LeakageAuditor` Calibration (`leakage_auditor_benchmark`):**
    - `14` scenarios: **`TPR = 1.0` (`10/10`), `FPR = 0.0` (`0/4`), `Precision = 1.0`, `Recall = 1.0`** (`1,426.18 KB` peak traced heap).
 3. **Industrial Time Series (`industrial_time_series`, Synthetic Deterministic):**

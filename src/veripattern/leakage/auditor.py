@@ -82,6 +82,7 @@ class LeakageCheckResult(BaseModel):
     is_heuristic: bool = False
     suppressed: bool = False
     suppression_reason: str | None = None
+    suppression_metadata: dict[str, Any] = Field(default_factory=dict)
     required_inputs: list[str] = Field(default_factory=list)
     missing_inputs: list[str] = Field(default_factory=list)
     evidence: dict[str, Any] = Field(default_factory=dict)
@@ -102,6 +103,8 @@ class LeakageAuditReport(BaseModel):
     missing_inputs: list[str] = Field(default_factory=list)
     heuristic_checks: list[str] = Field(default_factory=list)
     suppressed_checks: list[dict[str, Any]] = Field(default_factory=list)
+    has_suppressions: bool = False
+    drift_assessment: dict[str, Any] = Field(default_factory=dict)
     inferred_group_candidates: list[str] = Field(default_factory=list)
     inferred_timestamp_candidates: list[str] = Field(default_factory=list)
     limitations_notice: str = (
@@ -130,8 +133,8 @@ class LeakageAuditReport(BaseModel):
             f"<tr><td><code>{html.escape(c.taxonomy_id)}</code></td>"
             f"<td><code>{html.escape(c.check_id)}</code></td>"
             f"<td>{html.escape(c.name)}</td>"
-            f"<td><span style='padding:2px 8px;border-radius:10px;background:{_bg(c.status)};color:#fff;font-size:11px;'>"
-            f"{html.escape(c.status.upper())}</span></td>"
+            f"<td><span style='padding:2px 8px;border-radius:10px;background:{'#475569' if c.suppressed else _bg(c.status)};color:#fff;font-size:11px;'>"
+            f"{html.escape('SUPPRESSED' if c.suppressed else c.status.upper())}</span></td>"
             f"<td>{html.escape(c.plain_language_explanation)}</td></tr>"
             for c in self.checks
         )
@@ -232,19 +235,19 @@ def _single_feature_nonlinear_score(
             v2 = v.reshape(-1, 1)
             try:
                 # Quick 1-fit capacity upper bound (~0.3ms); run 3-fold CV only if signal is plausibly high
-                dt_probe = DecisionTreeClassifier(max_depth=2, random_state=42).fit(v2, y_idx)
+                dt_probe = DecisionTreeClassifier(max_depth=4, random_state=42).fit(v2, y_idx)
                 in_auc = float(roc_auc_score(y_idx, dt_probe.predict_proba(v2)[:, 1]))
-                if in_auc >= 0.90:
+                if in_auc >= 0.85:
                     cv = StratifiedKFold(n_splits=min(3, min_cls), shuffle=True, random_state=42)
                     fold_aucs: list[float] = []
                     for tr_i, te_i in cv.split(v2, y_idx):
-                        dt = DecisionTreeClassifier(max_depth=2, random_state=42).fit(v2[tr_i], y_idx[tr_i])
+                        dt = DecisionTreeClassifier(max_depth=4, random_state=42).fit(v2[tr_i], y_idx[tr_i])
                         probs = dt.predict_proba(v2[te_i])[:, 1]
                         fold_aucs.append(float(roc_auc_score(y_idx[te_i], probs)))
                     t_auc = float(np.mean(fold_aucs)) if fold_aucs else 0.0
                     if np.isfinite(t_auc) and t_auc > best_score:
                         best_score = t_auc
-                        method = "depth2_tree_cv_auc"
+                        method = "depth4_tree_cv_auc"
             except (ValueError, TypeError):
                 return method, best_score
         return method, best_score
@@ -373,20 +376,50 @@ class LeakageAuditor:
         }
         if sup is not None and check.status in ("fail", "warn"):
             active = True
-            if sup.expires:
+            reject_reason: str | None = None
+            if not str(sup.reason or "").strip():
+                active = False
+                reject_reason = "missing suppression reason"
+            elif sup.expires:
                 try:
                     if date.fromisoformat(sup.expires) < date.today():
                         active = False
+                        reject_reason = f"suppression expired on {sup.expires}"
                 except ValueError:
-                    pass
+                    # Fail CLOSED on invalid expiry date: never treat unparseable expiry as active
+                    active = False
+                    reject_reason = f"invalid expiry date '{sup.expires}' (fail-closed)"
             if active:
+                meta = {
+                    "reason": sup.reason,
+                    "owner": sup.owner,
+                    "issue_ref": sup.issue_ref,
+                    "approved_by": sup.approved_by,
+                    "expires": sup.expires,
+                    "original_status": check.status,
+                }
+                gov_ok = bool(sup.owner and sup.expires and sup.issue_ref)
                 upd["suppressed"] = True
                 upd["suppression_reason"] = sup.reason
-                upd["evidence"] = {**check.evidence, "suppressed_original_status": check.status, "suppression_reason": sup.reason}
-                upd["status"] = "pass"
+                upd["suppression_metadata"] = meta
+                upd["evidence"] = {
+                    **check.evidence,
+                    "suppressed_original_status": check.status,
+                    "suppression_reason": sup.reason,
+                    "suppression_owner": sup.owner,
+                    "suppression_issue_ref": sup.issue_ref,
+                    "suppression_expires": sup.expires,
+                    "governance_complete": gov_ok,
+                }
+                upd["status"] = "warn"  # Suppressed checks downgrade to governed warn so they are never indistinguishable from clean PASS
                 upd["severity"] = "low"
+                gov_tag = f"owner={sup.owner or 'UNSPECIFIED'}, expires={sup.expires or 'UNSPECIFIED'}, issue={sup.issue_ref or 'NONE'}"
                 upd["plain_language_explanation"] = (
-                    f"[SUPPRESSED: {sup.reason}] Original finding ({check.status}): {check.plain_language_explanation}"
+                    f"[SUPPRESSED ({gov_tag}): {sup.reason}] Original finding ({check.status}): {check.plain_language_explanation}"
+                )
+            elif reject_reason:
+                upd["plain_language_explanation"] = (
+                    f"[SUPPRESSION REJECTED: {reject_reason}] {check.plain_language_explanation}"
                 )
         return check.model_copy(update=upd)
 
@@ -705,15 +738,17 @@ class LeakageAuditor:
                     )
                 )
             elif near_cross > 0:
+                near_ratio = near_cross / max(1, len(df_test_clean))
+                is_severe_near = near_cross >= 3 and near_ratio >= 0.08
                 raw_checks.append(
                     LeakageCheckResult(
                         check_id="train_test_overlap",
                         name="Train / Test Row Overlap",
-                        status="warn",
-                        severity="high",
+                        status="fail" if is_severe_near else "warn",
+                        severity="critical" if is_severe_near else "high",
                         required_inputs=["X", "X_test"],
-                        evidence={"overlapping_rows": 0, "near_duplicate_rows": near_cross},
-                        plain_language_explanation=f"Detected {near_cross} sampled test rows that are near-duplicates (RMS standardized distance < 2.5e-2) of training rows.",
+                        evidence={"overlapping_rows": 0, "near_duplicate_rows": near_cross, "near_duplicate_ratio": round(near_ratio, 4)},
+                        plain_language_explanation=f"Detected {near_cross} sampled test rows ({near_ratio:.1%}) that are near-duplicates (RMS standardized distance < 2.5e-2) of training rows.",
                         remediation="Check for noisy re-recordings or duplicated records split across train and test.",
                     )
                 )
@@ -1401,6 +1436,23 @@ class LeakageAuditor:
                     remediation="Set forecast_horizon >= 1 to align features at time t with targets at t + horizon.",
                 )
             )
+        elif forecast_horizon >= 2 and cv_strategy not in ("purged_walk_forward", "panel_walk_forward"):
+            raw_checks.append(
+                LeakageCheckResult(
+                    check_id="horizon_contamination",
+                    name="Forecast Horizon Alignment",
+                    status="fail",
+                    severity="high",
+                    is_heuristic=True,
+                    required_inputs=["timestamps", "forecast_horizon", "cv_strategy"],
+                    evidence={"forecast_horizon": forecast_horizon, "cv_strategy": cv_strategy},
+                    plain_language_explanation=(
+                        f"Multi-step forecast_horizon={forecast_horizon} paired with unpurged '{cv_strategy}' CV leaks "
+                        "overlapping forward label windows across split boundaries."
+                    ),
+                    remediation="Switch to cv_strategy='purged_walk_forward' (or 'panel_walk_forward') with purge_samples >= forecast_horizon.",
+                )
+            )
         else:
             raw_checks.append(
                 LeakageCheckResult(
@@ -1410,8 +1462,8 @@ class LeakageAuditor:
                     severity="low",
                     is_heuristic=True,
                     required_inputs=["timestamps", "forecast_horizon"],
-                    evidence={"forecast_horizon": forecast_horizon},
-                    plain_language_explanation=f"Configured forecast_horizon={forecast_horizon} (>= 1); causal forward alignment configured.",
+                    evidence={"forecast_horizon": forecast_horizon, "cv_strategy": cv_strategy},
+                    plain_language_explanation=f"Configured forecast_horizon={forecast_horizon} (>= 1) with boundary-safe CV='{cv_strategy}'.",
                 )
             )
 
@@ -1483,20 +1535,27 @@ class LeakageAuditor:
                     top_drift = [{"feature": str(shared_cols[i]), "importance": round(float(imps[i]), 4)} for i in order]
 
                 if adv_auc >= eff_adv_fail:
+                    drift_status: Literal["warn", "fail"] = "fail" if th.strict_drift_as_fail else "warn"
+                    drift_sev: Literal["medium", "high"] = "high" if th.strict_drift_as_fail else "medium"
                     raw_checks.append(
                         LeakageCheckResult(
                             check_id="adversarial_drift",
                             name="Adversarial Validation (Train vs Test Drift)",
-                            status="fail",
-                            severity="high",
+                            status=drift_status,
+                            severity=drift_sev,
                             is_heuristic=True,
                             required_inputs=["X", "X_test"],
-                            evidence={"adversarial_auc": round(adv_auc, 4), "top_drifting_features": top_drift},
+                            evidence={
+                                "adversarial_auc": round(adv_auc, 4),
+                                "top_drifting_features": top_drift,
+                                "finding_class": "distribution_shift",
+                                "strict_drift_as_fail": th.strict_drift_as_fail,
+                            },
                             plain_language_explanation=(
-                                f"Severe train-vs-test covariate shift detected (Adversarial CV ROC-AUC={adv_auc:.3f} >= {eff_adv_fail}); "
-                                "splits differ sharply in feature distribution or contain split artifacts."
+                                f"Severe train-vs-test covariate shift detected (Adversarial CV ROC-AUC={adv_auc:.3f} >= {eff_adv_fail}). "
+                                "Distribution shift does not automatically imply train-into-test leakage; verify whether splits span different time periods/populations or contain split artifacts."
                             ),
-                            remediation="Inspect top drifting columns for non-random split artifacts, ID trends, or covariate shift.",
+                            remediation="Inspect top drifting columns for genuine population/temporal shift vs non-random split artifacts.",
                         )
                     )
                 elif adv_auc >= eff_adv_warn:
@@ -1564,7 +1623,15 @@ class LeakageAuditor:
         # Apply taxonomy metadata and audited config suppressions
         checks = [self._finalize_check(c, sup_map) for c in raw_checks]
         suppressed_records = [
-            {"check_id": c.check_id, "reason": c.suppression_reason, "original_status": c.evidence.get("suppressed_original_status")}
+            {
+                "check_id": c.check_id,
+                "reason": c.suppression_reason,
+                "original_status": c.evidence.get("suppressed_original_status"),
+                "owner": c.suppression_metadata.get("owner", ""),
+                "issue_ref": c.suppression_metadata.get("issue_ref", ""),
+                "approved_by": c.suppression_metadata.get("approved_by", ""),
+                "expires": c.suppression_metadata.get("expires"),
+            }
             for c in checks
             if c.suppressed
         ]
@@ -1596,10 +1663,20 @@ class LeakageAuditor:
         else:
             risk = "low"
 
-        passed = assessment == "NO_KNOWN_ISSUES"
+        passed = assessment == "NO_KNOWN_ISSUES" and not suppressed_records
+        adv_val = overlap_metrics.get("adversarial_drift_auc")
+        drift_assess = {
+            "contamination_leakage_risk": risk if not any(c.check_id == "adversarial_drift" and c.status == "fail" for c in checks) else "low",
+            "distribution_shift": {
+                "status": ("severe" if (adv_val is not None and adv_val >= eff_adv_fail) else ("moderate" if (adv_val is not None and adv_val >= eff_adv_warn) else ("low" if adv_val is not None else "not_evaluated"))),
+                "adversarial_auc": adv_val,
+            },
+            "applicability_risk": "high" if (adv_val is not None and adv_val >= eff_adv_fail) else ("moderate" if (adv_val is not None and adv_val >= eff_adv_warn) else "low"),
+        }
         summary = (
             f"Leakage audit {assessment} (risk={risk}, evaluated {n_eval}/{len(checks)} checks = {cov_pct:.0f}% coverage): "
-            f"{n_pass} passed, {n_warn} warnings, {n_fail} failures, {n_not_eval} not_evaluated."
+            f"{n_pass} passed, {n_warn} warnings, {n_fail} failures, {n_not_eval} not_evaluated"
+            + (f", {len(suppressed_records)} suppressed." if suppressed_records else ".")
         )
         return LeakageAuditReport(
             passed=passed,
@@ -1612,6 +1689,8 @@ class LeakageAuditor:
             missing_inputs=all_missing,
             heuristic_checks=heuristics,
             suppressed_checks=suppressed_records,
+            has_suppressions=bool(suppressed_records),
+            drift_assessment=drift_assess,
             inferred_group_candidates=inferred_groups,
             inferred_timestamp_candidates=inferred_ts,
             checks=checks,

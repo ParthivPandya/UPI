@@ -33,16 +33,24 @@ from veripattern.leakage.auditor import (
 
 
 class LabelPermutationReport(BaseModel):
-    """Empirical Leakly-style label-permutation sanity check across CV folds."""
+    """Empirical structure-preserving label-permutation sanity check across CV folds."""
 
     enabled: bool = True
+    permutation_strategy: str = "unrestricted"
+    null_methodology: str = ""
     metric_name: str
     chance_level: float
     observed_cv_score: float
     permuted_cv_mean: float
     permuted_cv_std: float
     p_value: float
+    attainable_min_p_value: float = 0.05
     n_permutations: int
+    n_successful_permutations: int = 0
+    n_failed_permutations: int = 0
+    stopped_early: bool = False
+    null_distribution_scores: list[float] = Field(default_factory=list)
+    seed: int = 42
     n_jobs: int
     passed_pipeline_score: float | None = None
     prefit_optimism_gap: float | None = None
@@ -60,11 +68,13 @@ class AuditSuiteReport(BaseModel):
     passed: bool
     has_failures: bool
     elapsed_ms: float
+    profile: str = "fast"
     sample_count: int
     feature_count: int
     pipeline_inspected: str | None = None
     pipeline_findings: list[str] = Field(default_factory=list)
     leakage_report: LeakageAuditReport
+    drift_assessment: dict[str, Any] = Field(default_factory=dict)
     permutation_report: LabelPermutationReport | None = None
     holdout_reuse_report: dict[str, Any] | None = None
     recommendations: list[str] = Field(default_factory=list)
@@ -100,9 +110,9 @@ class AuditSuiteReport(BaseModel):
             pr = self.permutation_report
             perm_html = (
                 f"<div style='margin-top:8px;padding:8px;border-radius:6px;background:#1e293b;font-size:12px;'>"
-                f"<strong>Empirical Label-Permutation Backstop ({pr.metric_name}):</strong> "
+                f"<strong>Empirical Label-Permutation Backstop ({pr.metric_name}, strategy={html.escape(pr.permutation_strategy)}):</strong> "
                 f"observed={pr.observed_cv_score:.4f}, shuffled_mean={pr.permuted_cv_mean:.4f} ± {pr.permuted_cv_std:.4f}, "
-                f"p={pr.p_value:.4g}"
+                f"p={pr.p_value:.4g} (p_min={pr.attainable_min_p_value:.4f}, ok={pr.n_successful_permutations}/{pr.n_permutations})"
                 + (f", prefit_gap={pr.prefit_optimism_gap:+.4f}" if pr.prefit_optimism_gap is not None else "")
                 + f" | leak_suspected=<code>{pr.leak_suspected}</code></div>"
             )
@@ -151,6 +161,14 @@ def _build_cv_splitter(
         return cv
     n_splits = int(cv) if isinstance(cv, int) else 5
     n_splits = max(2, min(n_splits, max(2, len(y_arr) // 4)))
+    if cv == "purged_walk_forward":
+        from veripattern.transfer.engine import PurgedEmbargoedSplit
+
+        return PurgedEmbargoedSplit(n_splits=n_splits)
+    if cv == "panel_walk_forward" and timestamps is not None:
+        from veripattern.transfer.engine import PanelTimeSeriesSplit
+
+        return PanelTimeSeriesSplit(n_splits=n_splits, timestamps=timestamps)
     if cv == "walk_forward" or (cv == "auto" and timestamps is not None):
         return TimeSeriesSplit(n_splits=n_splits)
     if (cv == "group" or (cv == "auto" and groups is not None)) and groups is not None:
@@ -220,6 +238,93 @@ def _score_estimator_cv(
     return float(np.mean(scores)), mname
 
 
+def _generate_structure_preserving_permutations(
+    y_model: np.ndarray,
+    *,
+    n_permutations: int,
+    strategy: str,
+    groups: Any | None,
+    timestamps: Any | None,
+    seed: int,
+) -> tuple[list[np.ndarray], str, str]:
+    """Generate structure-preserving null label permutations matched to tabular, grouped, time-series, or panel data."""
+    n = len(y_model)
+    rng = np.random.default_rng(seed)
+    eff_strat = strategy
+    if eff_strat == "auto":
+        if timestamps is not None and groups is not None:
+            eff_strat = "panel_block_permutation"
+        elif timestamps is not None:
+            eff_strat = "circular_shift"
+        elif groups is not None:
+            g_arr = np.asarray(groups)
+            _, g_inv = np.unique(g_arr, return_inverse=True)
+            within_varies = any(len(np.unique(y_model[g_inv == gi])) > 1 for gi in np.unique(g_inv))
+            eff_strat = "within_group" if within_varies else "cluster_shuffle"
+        else:
+            eff_strat = "unrestricted"
+
+    perms: list[np.ndarray] = []
+    if eff_strat == "within_group" and groups is not None:
+        g_arr = np.asarray(groups)
+        grp_indices = [np.where(g_arr == g)[0] for g in np.unique(g_arr)]
+        for _ in range(n_permutations):
+            yp = y_model.copy()
+            for idxs in grp_indices:
+                if len(idxs) > 1:
+                    yp[idxs] = yp[rng.permutation(idxs)]
+            perms.append(yp)
+        desc = "Within-group permutation preserving group sample structure and per-entity label balance."
+    elif eff_strat == "cluster_shuffle" and groups is not None:
+        g_arr = np.asarray(groups)
+        u_groups = np.unique(g_arr)
+        grp_indices = [np.where(g_arr == g)[0] for g in u_groups]
+        grp_modes = [y_model[idxs[0]] for idxs in grp_indices]
+        for _ in range(n_permutations):
+            yp = y_model.copy()
+            shuffled_vals = rng.permutation(grp_modes)
+            for idxs, val in zip(grp_indices, shuffled_vals):
+                yp[idxs] = val
+            perms.append(yp)
+        desc = "Cluster-level label permutation shuffling cluster outcomes across whole entity clusters."
+    elif eff_strat in ("circular_shift", "block_permutation"):
+        blk = max(3, min(max(3, n // 4), round(n ** (1.0 / 3.0)) + 2))
+        if eff_strat == "circular_shift" and n > 6:
+            min_shift = max(2, n // 10)
+            max_shift = max(min_shift + 1, n - min_shift)
+            for _ in range(n_permutations):
+                shift = int(rng.integers(min_shift, max_shift))
+                perms.append(np.roll(y_model, shift))
+            desc = "Circular time-shift null preserving sequential autocorrelation while breaking time-aligned target mapping."
+        else:
+            blocks = [np.arange(start, min(n, start + blk)) for start in range(0, n, blk)]
+            for _ in range(n_permutations):
+                perm_blks = [blocks[i] for i in rng.permutation(len(blocks))]
+                order = np.concatenate(perm_blks)
+                perms.append(y_model[order])
+            desc = f"Contiguous block permutation (block_size={blk}) preserving short-range temporal dependence."
+    elif eff_strat == "panel_block_permutation" and groups is not None:
+        g_arr = np.asarray(groups)
+        grp_indices = [np.where(g_arr == g)[0] for g in np.unique(g_arr)]
+        for _ in range(n_permutations):
+            yp = y_model.copy()
+            for idxs in grp_indices:
+                if len(idxs) > 4:
+                    shift = int(rng.integers(1, max(2, len(idxs) - 1)))
+                    yp[idxs] = np.roll(yp[idxs], shift)
+                elif len(idxs) > 1:
+                    yp[idxs] = yp[rng.permutation(idxs)]
+            perms.append(yp)
+        desc = "Panel group-aware circular/block temporal permutation preserving per-entity temporal autocorrelation."
+    else:
+        for _ in range(n_permutations):
+            perms.append(rng.permutation(y_model))
+        eff_strat = "unrestricted"
+        desc = "Unrestricted IID label permutation assuming exchangeability across observations."
+
+    return perms, eff_strat, desc
+
+
 def _run_permutation_backstop(
     estimator: Any,
     X_in: Any,
@@ -230,6 +335,8 @@ def _run_permutation_backstop(
     timestamps: Any | None,
     metric: str,
     n_permutations: int,
+    permutation_strategy: str = "auto",
+    adaptive_stop: bool = False,
     n_jobs: int,
     seed: int,
 ) -> LabelPermutationReport:
@@ -285,27 +392,94 @@ def _run_permutation_backstop(
         except (ValueError, TypeError, AttributeError, RuntimeError):
             passed_score = None
 
-    rng = np.random.default_rng(seed)
-    perms = [rng.permutation(y_model) for _ in range(max(4, n_permutations))]
+    req_n = max(1, int(n_permutations))
+    perms, used_strategy, null_desc = _generate_structure_preserving_permutations(
+        y_model,
+        n_permutations=req_n,
+        strategy=permutation_strategy,
+        groups=groups,
+        timestamps=timestamps,
+        seed=seed,
+    )
 
-    def _eval_one(y_p: np.ndarray) -> float:
+    def _eval_one(y_p: np.ndarray) -> float | None:
         try:
             sc, _ = _score_estimator_cv(
                 est, X_eval, y_p, splitter, is_clf=is_clf, is_binary=is_binary, metric=metric, groups=groups, do_clone=True
             )
-            return sc
+            return sc if np.isfinite(sc) else None
         except (ValueError, TypeError, AttributeError, RuntimeError):
-            return chance
+            return None
 
-    if n_jobs == 1 or len(perms) <= 4:
-        perm_scores = [_eval_one(yp) for yp in perms]
+    raw_scores: list[float | None] = []
+    stopped_early = False
+    if adaptive_stop and req_n > 19:
+        batch_sz = 19
+        for start in range(0, len(perms), batch_sz):
+            chunk = perms[start : start + batch_sz]
+            if n_jobs == 1 or len(chunk) <= 4:
+                chunk_res = [_eval_one(yp) for yp in chunk]
+            else:
+                chunk_res = Parallel(n_jobs=n_jobs, prefer="threads")(delayed(_eval_one)(yp) for yp in chunk)
+            raw_scores.extend(chunk_res)
+            ok_so_far = [s for s in raw_scores if s is not None]
+            if len(ok_so_far) >= 19 and start + batch_sz < len(perms):
+                k_ge = int(np.sum(np.asarray(ok_so_far) >= obs_score - 1e-12))
+                cur_p = (1 + k_ge) / (len(ok_so_far) + 1)
+                if cur_p > 0.30 and float(np.mean(ok_so_far)) <= chance + 0.05:
+                    stopped_early = True
+                    break
     else:
-        perm_scores = Parallel(n_jobs=n_jobs, prefer="threads")(delayed(_eval_one)(yp) for yp in perms)
+        if n_jobs == 1 or len(perms) <= 4:
+            raw_scores = [_eval_one(yp) for yp in perms]
+        else:
+            raw_scores = Parallel(n_jobs=n_jobs, prefer="threads")(delayed(_eval_one)(yp) for yp in perms)
 
-    perm_arr = np.asarray(perm_scores, dtype=float)
+    ok_scores = [float(s) for s in raw_scores if s is not None]
+    n_failed = len(raw_scores) - len(ok_scores)
+    warns: list[str] = []
+
+    if n_failed > 0:
+        warns.append(
+            f"{n_failed}/{len(raw_scores)} permutation evaluation(s) failed; failed runs were omitted (no synthetic chance substitution)."
+        )
+
+    if not ok_scores:
+        return LabelPermutationReport(
+            permutation_strategy=used_strategy,
+            null_methodology=null_desc,
+            metric_name=metric_name,
+            chance_level=round(chance, 4),
+            observed_cv_score=round(obs_score, 4),
+            permuted_cv_mean=round(chance, 4),
+            permuted_cv_std=0.0,
+            p_value=1.0,
+            attainable_min_p_value=1.0,
+            n_permutations=len(raw_scores),
+            n_successful_permutations=0,
+            n_failed_permutations=n_failed,
+            stopped_early=stopped_early,
+            null_distribution_scores=[],
+            seed=seed,
+            n_jobs=n_jobs,
+            passed_pipeline_score=round(passed_score, 4) if passed_score is not None else None,
+            prefit_optimism_gap=prefit_gap,
+            uncloned_perm_score=None,
+            leak_suspected=False,
+            passed=False,
+            warnings=warns + ["All permutation runs failed; permutation validity check could not complete."],
+        )
+
+    perm_arr = np.asarray(ok_scores, dtype=float)
     perm_mean = float(np.mean(perm_arr))
     perm_std = float(np.std(perm_arr))
+    min_p = float(1.0 / (len(perm_arr) + 1))
     p_val = float((1 + np.sum(perm_arr >= obs_score - 1e-12)) / (len(perm_arr) + 1))
+
+    if min_p > 0.05 + 1e-9:
+        warns.append(
+            f"Attainable add-one p-value resolution is p_min={min_p:.4f} with {len(perm_arr)} successful permutations (> 0.05); pass n_permutations>=19 for 5% significance resolution."
+        )
 
     # Also test uncloned deep copy on one shuffle to detect custom non-resetting caches
     uncloned_perm: float | None = None
@@ -327,12 +501,11 @@ def _run_permutation_backstop(
         except (ValueError, TypeError, AttributeError, RuntimeError):
             uncloned_perm = None
 
-    warns: list[str] = []
     leak_suspected = False
     if perm_mean > chance + 0.12:
         leak_suspected = True
         warns.append(
-            f"Label-permutation test scored {perm_mean:.3f} vs random chance {chance:.3f}; model learns above chance on shuffled labels."
+            f"Label-permutation test ({used_strategy}) scored {perm_mean:.3f} vs random chance {chance:.3f}; model learns above chance on permuted labels."
         )
     if prefit_gap is not None and prefit_gap > 0.04:
         leak_suspected = True
@@ -342,21 +515,28 @@ def _run_permutation_backstop(
     if uncloned_perm is not None and uncloned_perm > chance + 0.15 and perm_mean <= chance + 0.10:
         leak_suspected = True
         warns.append(
-            f"Stateful transformer carry-over detected: uncloned pipeline scored {uncloned_perm:.3f} on shuffled labels."
+            f"Stateful transformer carry-over detected: uncloned pipeline scored {uncloned_perm:.3f} on permuted labels."
         )
     if p_val > 0.15 and obs_score > chance + 0.02:
-        warns.append(f"Observed CV score {obs_score:.3f} is not statistically distinguishable from shuffled-label noise (p={p_val:.3f}).")
+        warns.append(f"Observed CV score {obs_score:.3f} is not statistically distinguishable from null noise (p={p_val:.3f}).")
 
-    # Sanity reference check when dummy exists (unused directly in output but ensures numpy types resolved cleanly)
     _ = DummyClassifier
     return LabelPermutationReport(
+        permutation_strategy=used_strategy,
+        null_methodology=null_desc,
         metric_name=metric_name,
         chance_level=round(chance, 4),
         observed_cv_score=round(obs_score, 4),
         permuted_cv_mean=round(perm_mean, 4),
         permuted_cv_std=round(perm_std, 4),
         p_value=round(p_val, 6),
-        n_permutations=len(perms),
+        attainable_min_p_value=round(min_p, 6),
+        n_permutations=len(raw_scores),
+        n_successful_permutations=len(ok_scores),
+        n_failed_permutations=n_failed,
+        stopped_early=stopped_early,
+        null_distribution_scores=[round(s, 4) for s in ok_scores],
+        seed=seed,
         n_jobs=n_jobs,
         passed_pipeline_score=round(passed_score, 4) if passed_score is not None else None,
         prefit_optimism_gap=prefit_gap,
@@ -378,6 +558,7 @@ def audit(
     y_test: Any | None = None,
     timestamp: str | Any | None = None,
     timestamps: Any | None = None,
+    sort_timestamps: bool = False,
     groups: str | Any | None = None,
     groups_test: Any | None = None,
     cv: Any = "auto",
@@ -388,8 +569,11 @@ def audit(
     independent_entities: bool = False,
     metric: str = "auto",
     adversarial_check: bool = True,
-    run_permutation_test: bool = False,
-    n_permutations: int = 10,
+    profile: Literal["fast", "standard", "permutation", "strict"] = "fast",
+    run_permutation_test: bool | None = None,
+    n_permutations: int = 19,
+    permutation_strategy: str = "auto",
+    adaptive_stop: bool = False,
     n_jobs: int = -1,
     config: VeriPatternConfig | str | Path | None = None,
     registry: Any | None = None,
@@ -440,6 +624,18 @@ def audit(
         else (pd.Series(timestamp) if timestamp is not None and ts_col is None else (df[ts_col] if ts_col else None))
     )
     grp_vec = df[grp_col].to_numpy() if grp_col else (np.asarray(groups) if groups is not None else None)
+
+    if ts_vec is not None and sort_timestamps:
+        ts_parsed = pd.to_datetime(ts_vec, errors="coerce")
+        if not ts_parsed.isna().any() and not ts_parsed.is_monotonic_increasing:
+            order = np.argsort(ts_parsed.to_numpy(), kind="mergesort")
+            df = df.iloc[order].reset_index(drop=True)
+            ts_vec = ts_vec.iloc[order].reset_index(drop=True)
+            if y_vec is not None:
+                y_vec = y_vec[order]
+            if grp_vec is not None:
+                grp_vec = grp_vec[order]
+            pipeline_findings.append("Sorted records chronologically by timestamp while maintaining aligned row mapping.")
 
     drop_cols = [c for c in (tgt_col, ts_col, grp_col) if c is not None and c in df.columns]
     X_features = df.drop(columns=drop_cols) if drop_cols else df
@@ -520,29 +716,34 @@ def audit(
     )
 
     perm_rep: LabelPermutationReport | None = None
-    if (run_permutation_test or estimator_obj is not None) and y_vec is not None and len(X_features) >= 12:
-        # Run automatically when auditing an explicit Pipeline OR when explicitly requested
-        should_perm = bool(run_permutation_test) or (estimator_obj is not None and run_permutation_test is not False)
-        if should_perm:
-            eff_jobs = n_jobs if n_jobs != -1 else cfg.thresholds.n_jobs
-            perm_rep = _run_permutation_backstop(
-                estimator_obj,
-                X_features,
-                y_vec,
-                cv=cv,
-                groups=grp_vec,
-                timestamps=ts_vec,
-                metric=metric,
-                n_permutations=n_permutations,
-                n_jobs=eff_jobs,
-                seed=seed,
-            )
-            if perm_rep.warnings:
-                pipeline_findings.extend(perm_rep.warnings)
+    eff_perm_enabled = (
+        bool(run_permutation_test)
+        if run_permutation_test is not None
+        else (estimator_obj is not None or profile in ("permutation", "strict"))
+    )
+    eff_n_perms = max(n_permutations, 49) if profile == "strict" else n_permutations
+    if eff_perm_enabled and y_vec is not None and len(X_features) >= 12:
+        eff_jobs = n_jobs if n_jobs != -1 else cfg.thresholds.n_jobs
+        perm_rep = _run_permutation_backstop(
+            estimator_obj,
+            X_features,
+            y_vec,
+            cv=cv,
+            groups=grp_vec,
+            timestamps=ts_vec,
+            metric=metric,
+            n_permutations=eff_n_perms,
+            permutation_strategy=permutation_strategy,
+            adaptive_stop=adaptive_stop,
+            n_jobs=eff_jobs,
+            seed=seed,
+        )
+        if perm_rep.warnings:
+            pipeline_findings.extend(perm_rep.warnings)
 
     has_fail = leakage_rep.has_failures or bool(perm_rep and perm_rep.leak_suspected)
     assessment = "ISSUES_FOUND" if has_fail else leakage_rep.overall_assessment
-    passed = assessment == "NO_KNOWN_ISSUES"
+    passed = assessment == "NO_KNOWN_ISSUES" and not leakage_rep.has_suppressions
 
     recs: list[str] = []
     if leakage_rep.has_failures:
@@ -594,11 +795,13 @@ def audit(
         passed=passed,
         has_failures=has_fail,
         elapsed_ms=elapsed_ms,
+        profile=profile,
         sample_count=len(X_features),
         feature_count=int(X_features.shape[1]),
         pipeline_inspected=type(estimator_obj).__name__ if estimator_obj is not None else None,
         pipeline_findings=pipeline_findings,
         leakage_report=leakage_rep,
+        drift_assessment=leakage_rep.drift_assessment,
         permutation_report=perm_rep,
         holdout_reuse_report=holdout_reuse_info,
         recommendations=recs,

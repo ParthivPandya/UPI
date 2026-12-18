@@ -1,55 +1,43 @@
-name: "VeriPattern Leakage & Split Gate"
-description: "Run VeriPattern Validation Firewall / leakage CI gate against ML datasets before accepting models or merges."
+name: "VeriPattern ML Validation CI Gate"
+description: "Run VeriPattern leakage & pipeline permutation gate checks with fail-on-incomplete evidence semantics and optional SARIF upload."
 inputs:
-  source:
-    description: "Training dataset CSV, JSON, Parquet, or NPY path"
+  dataset-path:
+    description: "Path to tabular dataset (.csv, .parquet, .json)"
     required: true
   target:
     description: "Target column name"
     required: true
-  test_data:
-    description: "Holdout test dataset path"
+  config:
+    description: "Optional veripattern.toml configuration path"
     required: false
     default: ""
-  timestamp:
-    description: "Timestamp column name"
+  format:
+    description: "Report format: json, sarif, info_sheet"
     required: false
-    default: ""
-  groups:
-    description: "Group/entity ID column name"
+    default: "sarif"
+  output-path:
+    description: "Output report file path"
     required: false
-    default: ""
-  validation:
-    description: "CV strategy (auto, walk_forward, purged_walk_forward, group, stratified, kfold)"
-    required: false
-    default: "auto"
-  horizon:
-    description: "Forecast horizon rows"
-    required: false
-    default: ""
-  require_complete:
-    description: "Fail gate if any check has status not_evaluated ('true' or 'false')"
+    default: "veripattern-gate.sarif"
+  fail-on-incomplete:
+    description: "Fail gate when any check returns NOT_EVALUATED"
     required: false
     default: "false"
+
 runs:
   using: "composite"
   steps:
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.12"
-    - name: Install VeriPattern CLI
+    - name: Run VeriPattern Gate
       shell: bash
       run: |
+        set -e
         python -m pip install --upgrade pip
         python -m pip install "veripattern[cli]"
-    - name: Run VeriPattern Policy Gate
-      shell: bash
-      run: |
-        ARGS=(gate "${{ inputs.source }}" --target "${{ inputs.target }}" --validation "${{ inputs.validation }}")
-        if [ -n "${{ inputs.test_data }}" ]; then ARGS+=(--test-data "${{ inputs.test_data }}"); fi
-        if [ -n "${{ inputs.timestamp }}" ]; then ARGS+=(--timestamp "${{ inputs.timestamp }}"); fi
-        if [ -n "${{ inputs.groups }}" ]; then ARGS+=(--groups "${{ inputs.groups }}"); fi
-        if [ -n "${{ inputs.horizon }}" ]; then ARGS+=(--horizon "${{ inputs.horizon }}"); fi
-        if [ "${{ inputs.require_complete }}" = "true" ]; then ARGS+=(--require-complete); fi
+        ARGS=(gate "${{ inputs.dataset-path }}" --target "${{ inputs.target }}" --format "${{ inputs.format }}" --out "${{ inputs.output-path }}")
+        if [ -n "${{ inputs.config }}" ]; then
+          ARGS+=(--config "${{ inputs.config }}")
+        fi
+        if [ "${{ inputs.fail-on-incomplete }}" = "true" ]; then
+          ARGS+=(--fail-on-incomplete)
+        fi
         veripattern "${ARGS[@]}"

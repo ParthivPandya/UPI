@@ -1,6 +1,6 @@
 {
   "environment": {
-    "veripattern_version": "0.8.0",
+    "veripattern_version": "0.9.0",
     "python_version": "3.14.3",
     "platform": "Windows-11-10.0.26300-SP0",
     "numpy": "2.4.4",
@@ -9,8 +9,8 @@
     "scikit_learn": "1.8.0"
   },
   "manifest": {
-    "manifest_version": "4.0.0",
-    "veripattern_version": "0.8.0",
+    "manifest_version": "5.0.0",
+    "veripattern_version": "0.9.0",
     "legacy_name": "upi-engine",
     "evidence_taxonomy": {
       "project_reuse": "Different applications consume the same pattern over partitioned subsets of one source archive",
@@ -97,7 +97,7 @@
     ]
   },
   "benchmarks": {
-    "upi_version": "0.8.0",
+    "upi_version": "0.9.0",
     "seed": 42,
     "domains": [
       {
@@ -108,7 +108,7 @@
         "eval_effect_size": 0.386,
         "eval_adjusted_p_value": 0.049505,
         "transfer": {
-          "source_pattern_id": "VP-NOVEL-16A094A2CABB",
+          "source_pattern_id": "VP-NOVEL-CD93A65A25F0",
           "target_domain": "industrial_pump_plant_c",
           "task_type": "classification",
           "metric_name": "accuracy",
@@ -122,6 +122,20 @@
           "preprocessor_consistent": true,
           "skipped_folds_count": 0,
           "used_folds_count": 5,
+          "outer_folds_attempted": 0,
+          "outer_folds_succeeded": 5,
+          "outer_folds_skipped": 0,
+          "outer_folds_failed": 0,
+          "folds_with_discovery": 0,
+          "fold_pattern_ids": [],
+          "selected_fold_pattern_ids": [],
+          "incomplete_reasons": [],
+          "purge_samples": 0,
+          "embargo_samples": 0,
+          "purged_overlap_rows": 0,
+          "embargoed_rows": 0,
+          "label_window_verified": false,
+          "purge_embargo_rationale": "strategy=walk_forward, purge_samples=0, embargo_samples=0, label_window_verified=False",
           "categorical_columns": [],
           "excluded_columns": {},
           "outer_fold_records": [],
@@ -155,7 +169,7 @@
           ],
           "reproducibility_seed": 42
         },
-        "elapsed_ms": 2134.17
+        "elapsed_ms": 2425.59
       },
       {
         "domain": "software_and_event_sequences",
@@ -163,7 +177,7 @@
         "ast_discovered": 2,
         "top_sequence_verified": "verified",
         "eval_support": 0.6667,
-        "elapsed_ms": 74.87
+        "elapsed_ms": 100.04
       },
       {
         "domain": "structured_tabular_and_graph",
@@ -172,8 +186,8 @@
         "association_state": "verified",
         "association_adjusted_p_value": 0.02985,
         "search_matches": 5,
-        "search_latency_ms": 6.742,
-        "elapsed_ms": 4558.83
+        "search_latency_ms": 6.447,
+        "elapsed_ms": 6080.83
       }
     ],
     "public_comparison": {
@@ -204,15 +218,15 @@
       "few_shot_upi_supervised_acc": 0.9259,
       "few_shot_upi_semisupervised_acc": 0.9259,
       "drift_detection_delay_samples": 0,
-      "peak_memory_kb": 1397.63
+      "peak_memory_kb": 1397.82
     },
     "scale": {
       "domain": "scale_and_occurrences",
       "inserted_occurrences": 25000,
       "total_counted": 25000,
       "concurrent_pages_fetched": 4,
-      "batch_insert_ms": 600.65,
-      "concurrent_query_latency_ms": 10.627
+      "batch_insert_ms": 738.56,
+      "concurrent_query_latency_ms": 18.088
     }
   },
   "real_world_multidataset": {
@@ -225,7 +239,7 @@
         "lr_upi_f1": 0.9834,
         "rf_baseline_acc": 0.9717,
         "rf_upi_acc": 0.9773,
-        "elapsed_ms": 2638.55
+        "elapsed_ms": 3627.74
       },
       {
         "seed": 43,
@@ -235,7 +249,7 @@
         "lr_upi_f1": 0.9837,
         "rf_baseline_acc": 0.9662,
         "rf_upi_acc": 0.9552,
-        "elapsed_ms": 3122.03
+        "elapsed_ms": 2451.38
       },
       {
         "seed": 44,
@@ -245,7 +259,7 @@
         "lr_upi_f1": 0.9774,
         "rf_baseline_acc": 0.9776,
         "rf_upi_acc": 0.9665,
-        "elapsed_ms": 2652.36
+        "elapsed_ms": 5315.26
       }
     ],
     "uci_breast_cancer_partitioned_reuse_brier": {
@@ -276,7 +290,7 @@
       "validation_repo": "cpython_stdlib_email",
       "target_repo": "veripattern_src",
       "replication_status": "INDEPENDENCE_VERIFIED",
-      "target_occurrences_found": 3,
+      "target_occurrences_found": 6,
       "target_files_scanned": 15
     }
   },
@@ -285,38 +299,38 @@
       "logistic_regression": {
         "mean_accuracy": 0.9833,
         "mean_macro_f1": 0.9829,
-        "elapsed_ms": 157.3,
-        "peak_memory_kb": 91.22
+        "elapsed_ms": 135.52,
+        "peak_memory_kb": 90.77
       },
       "random_forest": {
         "mean_accuracy": 0.9775,
         "mean_macro_f1": 0.9784,
-        "elapsed_ms": 6553.39,
-        "peak_memory_kb": 180.48
+        "elapsed_ms": 3104.81,
+        "peak_memory_kb": 198.91
       },
       "pytorch_mlp": {
         "mean_accuracy": 0.9721,
         "mean_macro_f1": 0.9726,
-        "elapsed_ms": 48318.88,
-        "peak_memory_kb": 143296.82
+        "elapsed_ms": 35261.56,
+        "peak_memory_kb": 143296.19
       },
       "xgboost": {
         "mean_accuracy": 0.9549,
         "mean_macro_f1": 0.9568,
-        "elapsed_ms": 1431.48,
-        "peak_memory_kb": 155.98
+        "elapsed_ms": 931.27,
+        "peak_memory_kb": 156.06
       },
       "lightgbm": {
         "mean_accuracy": 0.9606,
         "mean_macro_f1": 0.9622,
-        "elapsed_ms": 627.65,
-        "peak_memory_kb": 1422.5
+        "elapsed_ms": 393.78,
+        "peak_memory_kb": 1421.98
       },
       "veripattern_logreg_assisted": {
         "mean_accuracy": 0.9833,
         "mean_macro_f1": 0.9834,
-        "elapsed_ms": 10917.99,
-        "peak_memory_kb": 931.13
+        "elapsed_ms": 6537.04,
+        "peak_memory_kb": 932.55
       }
     },
     "leakage_traps": {
@@ -360,8 +374,8 @@
     "fnr": 0.0,
     "precision": 1.0,
     "recall": 1.0,
-    "elapsed_ms": 58020.82,
-    "peak_memory_kb": 1426.18,
+    "elapsed_ms": 27501.41,
+    "peak_memory_kb": 1420.65,
     "cases": [
       {
         "scenario": "target_proxy",
@@ -477,6 +491,198 @@
       }
     ]
   },
+  "leakage_challenge_210": {
+    "total_scenarios": 210,
+    "positive_scenarios": 150,
+    "negative_scenarios": 60,
+    "overall_confusion_matrix": {
+      "tp": 130,
+      "fn": 20,
+      "fp": 0,
+      "tn": 60
+    },
+    "overall_metrics": {
+      "precision": 1.0,
+      "recall_sensitivity": 0.8667,
+      "recall_95ci": [
+        0.803,
+        0.912
+      ],
+      "specificity": 1.0,
+      "specificity_95ci": [
+        0.9398,
+        1.0
+      ],
+      "false_discovery_rate": 0.0,
+      "f1": 0.9286,
+      "detectable_non_xor_recall": 0.963,
+      "detectable_non_xor_95ci": [
+        0.9162,
+        0.9841
+      ]
+    },
+    "per_category": {
+      "simple_target_leakage": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 15,
+        "fn": 0,
+        "recall": 1.0,
+        "recall_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "nonlinear_target_leakage": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 10,
+        "fn": 5,
+        "recall": 0.6667,
+        "recall_95ci": [
+          0.4171,
+          0.8482
+        ]
+      },
+      "xor_higher_order_interactions": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 0,
+        "fn": 15,
+        "recall": 0.0,
+        "recall_95ci": [
+          0.0,
+          0.2039
+        ]
+      },
+      "future_information_leakage": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 15,
+        "fn": 0,
+        "recall": 1.0,
+        "recall_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "duplicate_entities": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 15,
+        "fn": 0,
+        "recall": 1.0,
+        "recall_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "near_duplicate_rows": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 15,
+        "fn": 0,
+        "recall": 1.0,
+        "recall_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "group_leakage": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 15,
+        "fn": 0,
+        "recall": 1.0,
+        "recall_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "panel_time_series_leakage": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 15,
+        "fn": 0,
+        "recall": 1.0,
+        "recall_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "label_window_overlap": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 15,
+        "fn": 0,
+        "recall": 1.0,
+        "recall_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "target_encoding_and_resampling": {
+        "type": "positive_leaky",
+        "count": 15,
+        "tp": 15,
+        "fn": 0,
+        "recall": 1.0,
+        "recall_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "clean_iid_tabular": {
+        "type": "negative_clean",
+        "count": 15,
+        "tn": 15,
+        "fp": 0,
+        "specificity": 1.0,
+        "specificity_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "legitimate_high_correlation": {
+        "type": "negative_clean",
+        "count": 15,
+        "tn": 15,
+        "fp": 0,
+        "specificity": 1.0,
+        "specificity_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "legitimate_population_shift": {
+        "type": "negative_clean",
+        "count": 15,
+        "tn": 15,
+        "fp": 0,
+        "specificity": 1.0,
+        "specificity_95ci": [
+          0.7961,
+          1.0
+        ]
+      },
+      "clean_grouped_temporal": {
+        "type": "negative_clean",
+        "count": 15,
+        "tn": 15,
+        "fp": 0,
+        "specificity": 1.0,
+        "specificity_95ci": [
+          0.7961,
+          1.0
+        ]
+      }
+    },
+    "honest_known_miss_categories": [
+      "nonlinear_target_leakage",
+      "xor_higher_order_interactions"
+    ],
+    "elapsed_ms": 20502.95
+  },
   "external_leakage_benchmark": {
     "suite": "external_leakage_benchmark",
     "seed": 42,
@@ -485,7 +691,7 @@
         "dataset": "breast_cancer",
         "rows": 569,
         "cols": 30,
-        "audit_ms": 1745.0,
+        "audit_ms": 1095.26,
         "overall_assessment": "INSUFFICIENT_EVIDENCE",
         "has_failures": false,
         "warnings": [
@@ -496,7 +702,7 @@
         "dataset": "wine",
         "rows": 178,
         "cols": 13,
-        "audit_ms": 729.36,
+        "audit_ms": 694.96,
         "overall_assessment": "INSUFFICIENT_EVIDENCE",
         "has_failures": false,
         "warnings": []
@@ -505,7 +711,7 @@
         "dataset": "diabetes",
         "rows": 442,
         "cols": 10,
-        "audit_ms": 713.22,
+        "audit_ms": 675.37,
         "overall_assessment": "INSUFFICIENT_EVIDENCE",
         "has_failures": false,
         "warnings": []
@@ -514,7 +720,7 @@
         "dataset": "digits",
         "rows": 1797,
         "cols": 64,
-        "audit_ms": 4719.77,
+        "audit_ms": 2192.46,
         "overall_assessment": "INSUFFICIENT_EVIDENCE",
         "has_failures": false,
         "warnings": []
@@ -529,23 +735,23 @@
         "warnings": [
           "train_test_overlap"
         ],
-        "audit_ms": 2351.41
+        "audit_ms": 1505.9
       },
       {
         "openml_id": 37,
         "rows": 768,
         "has_failures": false,
         "warnings": [],
-        "audit_ms": 1571.51
+        "audit_ms": 575.82
       }
     ],
     "latency_comparison_ms": {
       "dataset": "breast_cancer (569x30)",
-      "plain_sklearn_cv": 370.25,
-      "veripattern_fast_audit": 839.16,
-      "veripattern_pipeline_plus_10_perms": 3688.59,
-      "veripattern_analyze_audit_only": 655.53,
-      "audit_vs_sklearn_ratio": 2.27
+      "plain_sklearn_cv": 125.81,
+      "veripattern_fast_audit": 426.05,
+      "veripattern_pipeline_plus_10_perms": 2693.35,
+      "veripattern_analyze_audit_only": 379.1,
+      "audit_vs_sklearn_ratio": 3.39
     },
     "detectable_leakage_cases_caught": "12/12",
     "overall_recall_including_hard_misses": 0.9231,
@@ -639,7 +845,7 @@
         "expected_check": "train_test_overlap",
         "expected_flagged": true,
         "detected": true,
-        "strict_fail": false,
+        "strict_fail": true,
         "perm_caught": false,
         "known_hard_miss": false
       },
@@ -659,7 +865,7 @@
         "expected_check": "adversarial_drift",
         "expected_flagged": true,
         "detected": true,
-        "strict_fail": true,
+        "strict_fail": false,
         "perm_caught": false,
         "known_hard_miss": false
       },
@@ -692,16 +898,16 @@
       {
         "rows": 10000,
         "chunks": 1,
-        "elapsed_ms": 1278.27,
-        "rows_per_sec": 7823.0,
-        "peak_memory_kb": 1720.27
+        "elapsed_ms": 1007.97,
+        "rows_per_sec": 9920.9,
+        "peak_memory_kb": 1720.32
       },
       {
         "rows": 100000,
         "chunks": 10,
-        "elapsed_ms": 14646.66,
-        "rows_per_sec": 6827.5,
-        "peak_memory_kb": 2116.11
+        "elapsed_ms": 4849.86,
+        "rows_per_sec": 20619.2,
+        "peak_memory_kb": 2115.58
       }
     ]
   },

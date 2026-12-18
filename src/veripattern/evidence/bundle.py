@@ -21,7 +21,11 @@ from pydantic import BaseModel, Field
 
 from veripattern._version import __version__
 from veripattern.packs.manager import compute_key_id
-from veripattern.registry.experiments import capture_runtime_environment, compute_code_fingerprint
+from veripattern.registry.experiments import (
+    capture_manifest_provenance,
+    capture_runtime_environment,
+    compute_code_fingerprint,
+)
 
 REQUIRED_EVIDENCE_FILES = (
     "evidence.json",
@@ -112,6 +116,10 @@ def export_evidence_bundle(
             "exported_at": datetime.now(UTC).isoformat(),
             "summary": rep_dict.get("summary", ""),
             "evaluation_scopes": rep_dict.get("evaluation_scopes", []),
+            "nested_execution_status": rep_dict.get("nested_execution_status"),
+            "fold_local_discovery_enforced": rep_dict.get("fold_local_discovery_enforced"),
+            "execution_attestation": rep_dict.get("execution_attestation"),
+            "drift_assessment": rep_dict.get("drift_assessment"),
             "negative_results": negative_results,
             "limitations": list(rep_dict.get("warnings", [])) + list(transfer_rep.get("limitations", [])),
         },
@@ -210,12 +218,17 @@ def export_evidence_bundle(
         },
     )
     _write_json(out / "transfer-report.json", transfer_rep)
+    prov_meta = capture_manifest_provenance()
     _write_json(
         out / "provenance.json",
         {
             "veripattern_version": __version__,
             "code_sha256": compute_code_fingerprint(),
-            "git_commit": git_commit or "unavailable",
+            "source_tree_hash": prov_meta["source_tree_hash"],
+            "wheel_sha256": prov_meta["wheel_sha256"],
+            "dependency_lock_hash": prov_meta["dependency_lock_hash"],
+            "git_commit": git_commit or prov_meta["git_commit"] or "unavailable",
+            "dirty_working_tree": prov_meta["dirty_working_tree"],
             "experiment_id": rep_dict.get("experiment_id"),
             "recommendations": rep_dict.get("recommendations", []),
         },
@@ -225,8 +238,9 @@ def export_evidence_bundle(
     for fname in REQUIRED_EVIDENCE_FILES:
         lines.append(f"{_file_sha256(out / fname)}  {fname}")
     checksum_text = "\n".join(lines) + "\n"
+    checksum_bytes = checksum_text.encode("utf-8")
     checksum_path = out / "checksums.sha256"
-    checksum_path.write_text(checksum_text, encoding="utf-8")
+    checksum_path.write_bytes(checksum_bytes)
 
     if private_pem is not None:
         priv = load_pem_private_key(private_pem, password=None)
@@ -234,7 +248,7 @@ def export_evidence_bundle(
             raise TypeError("Only Ed25519 private keys are supported for evidence bundle signatures.")
         pub_pem = priv.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
         kid = compute_key_id(pub_pem)
-        sig_b64 = base64.b64encode(priv.sign(checksum_text.encode("utf-8"))).decode("ascii")
+        sig_b64 = base64.b64encode(priv.sign(checksum_bytes)).decode("ascii")
         _write_json(
             sig_dir / "attestation.json",
             {
@@ -242,7 +256,7 @@ def export_evidence_bundle(
                 "key_id": kid,
                 "signer_id": signer_id or "unspecified_signer",
                 "signed_file": "checksums.sha256",
-                "checksums_sha256": hashlib.sha256(checksum_text.encode("utf-8")).hexdigest(),
+                "checksums_sha256": hashlib.sha256(checksum_bytes).hexdigest(),
                 "signature": sig_b64,
                 "signed_at": datetime.now(UTC).isoformat(),
             },
@@ -255,6 +269,7 @@ def verify_evidence_bundle(
     *,
     trusted_keys: Any | None = None,
     public_pem: bytes | None = None,
+    require_pinned_auditor: bool = False,
 ) -> EvidenceVerificationResult:
     """Verify artifact completeness, SHA-256 checksums, version compatibility, and optional Ed25519 signature."""
     root = Path(bundle_dir)
@@ -321,8 +336,16 @@ def verify_evidence_bundle(
                     sig_msg = f"key_revoked:{kid}"
                 elif hasattr(trusted_keys, "is_expired") and trusted_keys.is_expired(kid):
                     sig_msg = f"key_expired:{kid}"
+                elif require_pinned_auditor and (
+                    (hasattr(trusted_keys, "get_key_role") and trusted_keys.get_key_role(kid) not in ("independent_auditor", "auditor"))
+                    or (hasattr(trusted_keys, "get_role") and trusted_keys.get_role(kid) not in ("independent_auditor", "auditor"))
+                ):
+                    sig_msg = f"untrusted_self_signed_or_non_auditor_key:{kid}"
                 else:
                     pem = trusted_keys.get_key(kid)
+            elif require_pinned_auditor and trusted_keys is None:
+                pem = None
+                sig_msg = "require_pinned_auditor_needs_trusted_key_store"
             if pem is None and sig_msg == "unsigned":
                 sig_msg = "no_trusted_public_key_for_bundle_signature"
             elif pem is not None:

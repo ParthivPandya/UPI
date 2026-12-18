@@ -34,6 +34,7 @@ from veripattern.benchmarks import (
     run_external_leakage_benchmark,
     run_feature_engineering_and_mixed_benchmark,
     run_leakage_auditor_benchmark,
+    run_leakage_challenge_suite,
     run_streaming_and_scale_benchmark,
 )
 
@@ -464,6 +465,7 @@ def main() -> None:
         "competitive_baselines": run_competitive_ml_baselines(seed=args.seed),
         "ablations": run_ablation_study(seed=args.seed),
         "leakage_calibration": run_leakage_auditor_benchmark(seed=args.seed),
+        "leakage_challenge_210": run_leakage_challenge_suite(scenarios_per_category=15, seed=args.seed),
         "external_leakage_benchmark": run_external_leakage_benchmark(seed=args.seed, try_openml=args.openml),
         "streaming_scale": run_streaming_and_scale_benchmark(row_tiers=tiers, seed=args.seed),
         "mixed_categorical_and_fe": run_feature_engineering_and_mixed_benchmark(seed=args.seed),

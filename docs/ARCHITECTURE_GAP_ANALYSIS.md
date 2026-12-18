@@ -1,9 +1,25 @@
-# Architecture Gap Analysis (`v0.5.0` → `v0.8.0`)
+# Architecture Gap Analysis (`v0.5.0` → `v0.9.0`)
 
-**Updated:** 2026-12-18 (`veripattern v0.8.0`)  
+**Updated:** 2026-12-18 (`veripattern v0.9.0`)  
 **Repository:** `https://github.com/ParthivPandya/VeriPattern`
 
-This document records the concrete scientific, architectural, UX, and ecosystem gaps identified across both prior audits and hands-on PyPI `0.7.0` evaluations, and their resolution state in **`VeriPattern v0.8.0`**.
+This document records the concrete scientific, architectural, UX, and ecosystem gaps identified across audits and how they were resolved through **`VeriPattern v0.9.0`**.
+
+---
+
+## 0. Closed `v0.9.0` Evidence Correctness, Purging, Permutation & Registry Gaps
+
+1. **P0.1 Scientific Execution Attestation (`src/veripattern/analyze.py`, `src/veripattern/transfer/engine.py`) — Closed in `v0.9.0`**
+   - *Prior Issue (`v0.8.0`):* `AnalysisReport.fold_local_discovery_enforced` defaulted to `True` even when `discover=False`, skipped (`< 10` rows), or failed inside nested CV.
+   - *Resolution:* Added explicit `NestedExecutionStatus` (`NOT_REQUESTED | NOT_STARTED | SUCCEEDED | PARTIALLY_SUCCEEDED | SKIPPED | FAILED`) and `ScientificExecutionAttestation` tracking outer folds attempted/succeeded/skipped/failed, per-fold pattern IDs, incomplete reasons, and `attestation_digest`; `fold_local_discovery_enforced` is `True` only when `SUCCEEDED`.
+2. **P0.2 Purged Walk-Forward & Panel Time-Series Validation (`src/veripattern/analyze.py`, `transfer/engine.py`) — Closed in `v0.9.0`**
+   - *Resolution:* Exposed `purge_samples`, `embargo_samples`, `label_end_times`, `sort_timestamps`, `strict_task`, `validation="purged_walk_forward"`, and `"panel_walk_forward"` (`PanelTimeSeriesSplit`) directly in `analyze()`, with auto-derived horizon purge rationale and strict invalid-combination checks.
+3. **P0.3 Structure-Preserving Permutations & Statistical Resolution (`src/veripattern/audit/runner.py`) — Closed in `v0.9.0`**
+   - *Resolution:* Default `n_permutations=19` ($p_{\min} = 0.05$) with `profile="permutation" | "strict"`, `unrestricted`, `within_group`, `cluster_shuffle`, `circular_shift`, `block_permutation`, and `panel_block_permutation` nulls, adaptive early stopping, and zero chance-value substitution when permutation fits fail.
+4. **P0.4 & P0.5 Append-Only Registry, Manifest Provenance & Replay Separation (`src/veripattern/registry/experiments.py`) — Closed in `v0.9.0`**
+   - *Resolution:* Defaulted `leakage_status="NOT_EVALUATED"` and `leakage_passed=None`; replaced `INSERT OR REPLACE` with strict `INSERT`-only immutability, `vp_experiment_events`, `create_revision(...)`, full code/git/tree/wheel/lock provenance, and separate `replay(..., strict_data_match=True)` vs `re_evaluate(...)` contracts.
+5. **Section 3 & 4 Gaps — Closed in `v0.9.0`**
+   - *Resolution:* Separated covariate `distribution_shift` (`drift_assessment`) from leakage contamination failures; enforced fail-closed suppression ISO expiry validation + governance metadata (`owner`, `issue_ref`, `approved_by`); added `NO_COMPATIBLE_PATTERN` verdict without zero-dummy columns; marked non-decoded image files `NOT_EVALUATED` when Pillow is absent plus inspected/uninspected counts; built the 210-scenario `run_leakage_challenge_suite`; and shipped `.github/actions/veripattern-gate/action.yml`.
 
 ---
 

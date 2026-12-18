@@ -24,18 +24,19 @@
 
 Machine-learning pipelines fail silently when target proxies, full-data target encodings, pre-fitted scalers, repeated entity IDs, near-duplicate samples, or lookahead features contaminate cross-validation or holdout splits.
 
-**VeriPattern** (`veripattern v0.8.0`, evolved from **Universal Pattern Intelligence / UPI**) separates its fast, standalone leakage auditor (`veripattern.audit`) from full nested-CV discovery (`veripattern.analyze`, `PatternEngine`):
+**VeriPattern** (`veripattern v0.9.0`, evolved from **Universal Pattern Intelligence / UPI**) organizes its local-first platform into three clear products:
 
-1. **Fast Sub-Second Leakage Audit & Pipeline Inspection (`veripattern.audit`):**
-   - **Catches Linear *and* Non-Linear Single-Feature Proxies:** Combines Pearson/Spearman checks with single-feature ROC-AUC and CV depth-2 tree checks (`failure = (signal > 0.5)` and symmetric U-shaped proxies with near-zero linear correlation fail cleanly).
-   - **Full-Data Target Encoding & Pre-Scaled Matrix Detection:** Flags deterministic category-to-target rate leakage (`L5`) even after the category column is dropped, plus globally standardized inputs even if no scaler object was supplied.
-   - **Candidate Entity/Timestamp Inference & Adversarial Covariate Drift:** Automatically suggests probable entity IDs / datetime columns when omitted, flags overlapping inferred IDs across splits, checks near-duplicates (`L6`), and scores train-vs-test shift via adversarial CV (`L8`).
-   - **Audits Real `sklearn` `Pipeline`s + Empirical Label-Permutation Backstop:** Inspects nested pipelines/transformers, detects pre-fit optimism gaps, and runs parallel label-permutation sanity checks (`n_jobs=-1`).
-   - **Honest 4-State Semantics (`pass | warn | fail | not_evaluated`):** Omitting `test_data`, `groups`, or `timestamps` yields `INSUFFICIENT_EVIDENCE`—never a fake green check.
-2. **Purged Walk-Forward CV, Placebo Baselines & Holdout Reuse Guards:**
-   - `PurgedEmbargoedSplit` for overlapping outcome intervals (`label_end_times`), `PlaceboValidator` (shuffled labels, time-shifted labels, random entries), `evaluate_cross_index_transfer`, and `ExperimentRegistry` repeated holdout tracking (`holdout_reuse_leakage`).
-3. **CI, Pytest, Text/Image Splits & Signed Provenance:**
-   - `veripattern audit`, `veripattern gate --format sarif`, `veripattern.toml` config + audited suppressions, `pytest` plugin (`veripattern_audit` fixture), `.pre-commit-hooks.yaml`, `audit_text_splits`, `audit_image_splits`, PyTorch Lightning / Hugging Face callbacks, `PatternEngine`, and 14-file Ed25519 `veripattern-evidence/` bundles.
+1. **Product 1 — VeriPattern Audit (`veripattern.audit`):**
+   - **Fast Sub-Second Leakage & Pipeline Auditing:** Catches linear & non-linear single-feature proxies (rank ROC-AUC + CV depth-4 tree checks), full-data target encoding (`L5`), globally standardized pre-scaled matrices, near-duplicates (`L6`), inferred entity/timestamp overlap (`L7`), and multi-step `horizon_contamination` (`L2`).
+   - **Structure-Preserving Label-Permutation Backstop:** Runs parallel CV permutation audits defaulting to **`n_permutations=19`** ($p_{\min} = 0.05$ statistical resolution; `profile="permutation"` or `"strict"`), automatically selecting `unrestricted`, `within_group`, `cluster_shuffle`, `circular_shift` / `block_permutation`, or `panel_block_permutation`, with zero chance-value substitution on failed runs.
+   - **Distribution Shift Separated from Contamination Leakage:** `L8 adversarial_drift` populates a 5-part `drift_assessment` (`contamination_leakage_risk`, `distribution_shift`, `model_performance_degradation_risk`, `applicability_risk`, `statistical_uncertainty`) without falsely labeling legitimate year-over-year population shifts as training contamination.
+   - **Honest 4-State Semantics & Governed Suppressions:** Never turns omitted inputs (`test_data`, `groups`, `timestamps`) into green `PASS`, and requires fail-closed ISO expiry + governance metadata (`owner`, `issue_ref`, `approved_by`) for suppressions (never indistinguishable from clean `PASS`).
+2. **Product 2 — VeriPattern Validate (`veripattern.analyze`):**
+   - **Scientific Execution Attestation (`ScientificExecutionAttestation`):** Never falsely reports `fold_local_discovery_enforced=True` unless `nested_execution_status == "SUCCEEDED"`; tracks attempted, succeeded, skipped, failed folds, discovered fold pattern IDs, incomplete reasons, and returns `NO_COMPATIBLE_PATTERN` when zero compatible patterns exist.
+   - **Purged Walk-Forward & Panel Splitters:** Exposes `validation="purged_walk_forward"` / `"panel_walk_forward"`, `purge_samples`, `embargo_samples`, `label_end_times`, `sort_timestamps`, `strict_task`, `PurgedEmbargoedSplit`, and `PanelTimeSeriesSplit`.
+3. **Product 3 — VeriPattern Registry (`ExperimentRegistry`, `veripattern.evidence`):**
+   - **Append-Only Immutable Provenance:** `ExperimentRecord` defaults to `leakage_status="NOT_EVALUATED"` (`leakage_passed=None`), captures `git_commit`, `dirty_working_tree`, `source_tree_hash`, `wheel_sha256`, `dependency_lock_hash`, `split_manifest`, and full `config_payload`. Enforces `INSERT`-only immutability, separates `replay(...)` (strict data match), `re_evaluate(...)`, and signed `veripattern-evidence/` portability (`require_pinned_auditor=True`).
+   - **CI, Pytest, Text/Image & Framework Integrations:** `.github/actions/veripattern-gate/action.yml`, `veripattern audit`, `veripattern gate --format sarif`, `pytest11`, `.pre-commit-hooks.yaml`, `audit_text_splits`, `audit_image_splits` (marking non-decoded image paths `NOT_EVALUATED` if Pillow is absent), PyTorch Lightning / Hugging Face callbacks, MLflow/W&B, Polars, and Jupyter `_repr_html_()`.
 
 ---
 
@@ -116,21 +117,22 @@ assert bad_audit.has_failures
 failed_checks = {c.check_id for c in bad_audit.leakage_report.checks if c.status == "fail"}
 assert {"target_leakage", "target_encoding_leakage"}.issubset(failed_checks)
 
-# 3) Audit an actual sklearn Pipeline + empirical label-permutation sanity check
+# 3) Audit an actual sklearn Pipeline + empirical label-permutation sanity check (default p_min=0.05 at 19 perms)
 pipe = Pipeline([("scaler", StandardScaler()), ("clf", LogisticRegression(max_iter=500))])
 pipe_audit = veripattern.audit(
     pipe,
     bc.data,
     bc.target,
     cv=5,
-    run_permutation_test=True,
-    n_permutations=8,
+    profile="permutation",
+    n_permutations=19,
     non_temporal=True,
     independent_entities=True,
 )
 assert pipe_audit.permutation_report is not None
 assert pipe_audit.permutation_report.observed_cv_score > 0.98
 assert pipe_audit.permutation_report.permuted_cv_mean < 0.60
+assert pipe_audit.permutation_report.attainable_min_p_value == pytest.approx(0.05) if "pytest" in globals() else True
 ```
 
 ### 3. Chronological Walk-Forward Analysis, Nested CV & Holdout Report (`veripattern.analyze`)
@@ -160,14 +162,17 @@ report = veripattern.analyze(
     task="classification",
     timestamp="timestamp",
     test_data=df_all.iloc[80:].copy(),
-    validation="walk_forward",
+    validation="purged_walk_forward",
     forecast_horizon=1,
+    purge_samples=1,
     independent_entities=True,
     domain="plant_maintenance",
     discover=False,  # Opt-in nested discovery with discover=True when pattern mining is desired
 )
 print(report.summary)
 assert not report.leakage_report.has_failures
+assert report.nested_execution_status == "NOT_REQUESTED"
+assert report.fold_local_discovery_enforced is False
 assert report.test_report is not None
 ```
 
@@ -218,7 +223,7 @@ assert ok and tier.value == "INDEPENDENTLY_AUDITED"
 
 ---
 
-## 📊 Reproducible Benchmarks (`veripattern v0.8.0`, `seed=42`)
+## 📊 Reproducible Benchmarks (`veripattern v0.9.0`, `seed=42`)
 
 Reproduce every metric locally into [`benchmarks/results/latest_seed42.json`](benchmarks/results/latest_seed42.json):
 
@@ -228,15 +233,15 @@ python scripts/run_reproducible_benchmarks.py --seed 42 --output benchmarks/resu
 # Add --openml when online to include live OpenML-CC18 clean validation probes
 ```
 
-| Suite / Benchmark | Observed Results (`veripattern v0.8.0`, `seed=42`) — Including Limitations & Misses |
+| Suite / Benchmark | Observed Results (`veripattern v0.9.0`, `seed=42`) — Including Limitations & Misses |
 |---|---|
-| **Real Clean Datasets (`audit`)** | **`0` false failures** across `breast_cancer` (`569x30`, `warn: target_leakage` on strong feature AUC `0.9755`), `wine` (`178x13`, clean), `diabetes` (`442x10`, clean), `digits` (`1797x64`, clean), plus optional online OpenML IDs `31` (`credit-g`, `1000` rows) & `37` (`pima`, `768` rows) |
-| **External L1–L8 Leakage Suite** | Caught **`12/12`** detectable literature leaks (threshold `signal > 0.5`, quadratic zero-corr proxy, categorical 1-to-1 proxy, pre-scaled matrix without scaler arg, pre-fitted `Pipeline`/`SelectKBest`, full-data Target Encoding kept & category-dropped, noisy near-dups, inferred `patient_id` overlap, `+3 sigma` drift, stateful pipeline permutation gap). **Known Miss Published:** `MISS_pure_bivariate_xor_interaction` (2-feature XOR with 0 marginal signal). Overall recall incl. hard miss: `0.9231` |
-| **Runtime Comparison (`breast_cancer 569x30`)** | Plain 5-fold `sklearn` CV: `370.25 ms` · **`veripattern.audit`**: `839.16 ms` (`2.27x`) · `analyze(discover=False)`: `655.53 ms` · `audit(pipe, ..., run_permutation_test=True, n_permutations=10)`: `3,688.59 ms` |
-| **Original 14-Case Leakage Calibration** | `TPR = 1.0` (`10/10`), `FPR = 0.0` (`0/4`), `Precision = 1.0`, `Recall = 1.0` (`1,426.18 KB` peak heap) |
-| **Competitive Baselines (`UCI Wine`, 5-Fold CV)** | `LogisticRegression`: `0.9833` acc (`157.30 ms`) · `VeriPattern + LogReg`: `0.9833` acc / `0.9834` F1 (`10,917.99 ms`) · `RandomForest`: `0.9775` · `PyTorch MLP`: `0.9721` · `LightGBM`: `0.9606` · `XGBoost`: `0.9549` *(honest zero-gain tabular discovery overhead documented in [COMPETITIVE_BENCHMARK_REPORT.md](docs/COMPETITIVE_BENCHMARK_REPORT.md))* |
-| **Synthetic Walk-Forward Transfer (`Plant A→C`)** | Motif transfer lifted accuracy **`0.6957 → 0.9739`** (`+0.2783`, `p=0.025021`, `Brier 0.1917 → 0.0301`) vs noise ablation **`0.6696`** *(synthetic phase-shifted signal, wide CI `[+0.0572, +0.4993]`)* |
-| **Streaming Scale & Null FDR** | `100,000` streaming rows: `2,116.11 KB` peak heap (`14,646 ms`); `552` Pearson+Spearman null tests: `Precision=1.0`, `Recall=1.0`, `FDR=0.0` |
+| **210-Scenario Public Leakage Challenge Suite** | `14` families × `15` scenarios (`150` positive leaky, `60` clean/hard-benign): **TP=130, FN=20, FP=0, TN=60** · **Precision = `1.0`** · **Specificity = `1.0` (`95% CI [0.9398, 1.0]`)** · **FDR = `0.0`** · **Detectable Non-XOR Recall = `0.9630` (`95% CI [0.9162, 0.9841]`)** · Overall Recall = `0.8667` (`F1 = 0.9286`). **Published Known Miss Categories:** `xor_higher_order_interactions` (`0/15`), `nonlinear_target_leakage` (`10/15`, missed oscillating `sin(2u)>0` at `< 0.99` tree gate). Legitimate `+3.2 sigma` population shift (`15/15` specificity) reports `distribution_shift` without contamination `FAIL`. |
+| **Real Clean Datasets (`audit`)** | **`0` false failures** across `breast_cancer` (`569x30`, `warn: target_leakage` on strong feature AUC `0.9755`), `wine` (`178x13`, clean), `diabetes` (`442x10`, clean), `digits` (`1797x64`, clean), plus live OpenML IDs `31` (`credit-g`, `1000` rows, `1505.9 ms`) & `37` (`pima`, `768` rows, `575.82 ms`). |
+| **External L1–L8 Leakage Battery** | Caught **`12/12`** detectable literature leaks + **`1` transparent known miss** (`MISS_pure_bivariate_xor_interaction`, overall recall `0.9231`). |
+| **Runtime Comparison (`breast_cancer 569x30`)** | Plain 5-fold `sklearn` CV: `125.81 ms` · **`veripattern.audit`**: `426.05 ms` · `analyze(discover=False)`: `379.10 ms` · `audit(pipe, ..., n_permutations=10)`: `2,693.35 ms`. |
+| **Competitive Baselines (`UCI Wine`, 5-Fold CV)** | `LogisticRegression`: `0.9833` acc (`135.52 ms`) · `VeriPattern + LogReg`: `0.9833` acc / `0.9834` F1 (`6,537.04 ms`) · `RandomForest`: `0.9775` · `PyTorch MLP`: `0.9721` · `LightGBM`: `0.9606` · `XGBoost`: `0.9549` *(kept public honestly to show when lightweight Audit suffices vs full Validate discovery)*. |
+| **Synthetic Walk-Forward Transfer (`Plant A→C`)** | Motif transfer lifted accuracy **`0.6957 → 0.9739`** (`+0.2783`, `p=0.025021`, `Brier 0.1917 → 0.0301`) vs noise ablation **`0.6696`** *(synthetic signal, wide CI `[+0.0572, +0.4993]`)* |
+| **Streaming Scale & Null FDR** | `100,000` streaming rows: `< 3 MB` peak heap; `552` Pearson+Spearman null tests: `Precision=1.0`, `Recall=1.0`, `FDR=0.0`. |
 
 ---
 

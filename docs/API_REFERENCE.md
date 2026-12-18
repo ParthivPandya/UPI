@@ -1,4 +1,4 @@
-# API Reference (`VeriPattern v0.8.0`)
+# API Reference (`VeriPattern v0.9.0`)
 
 ## 1. Fast Leakage & Pipeline Audit API (Primary Entry Point)
 ```python
@@ -23,9 +23,9 @@ pipe_report = veripattern.audit(
     pipeline,
     X,
     y,
-    cv=5,                          # int, sklearn splitter, or "walk_forward" / "group"
-    run_permutation_test=True,     # Leakly-style empirical label-permutation + prefit gap probe
-    n_permutations=10,
+    cv=5,                          # int, sklearn splitter, or "walk_forward" / "purged_walk_forward" / "panel_walk_forward" / "group"
+    profile="permutation",         # "fast" | "standard" | "permutation" | "strict"
+    n_permutations=19,             # >= 19 gives p_min <= 0.05 resolution; auto structure-preserving nulls
     n_jobs=-1,
     non_temporal=True,
     independent_entities=True,
@@ -46,8 +46,11 @@ report = veripattern.analyze(
     target="label",
     task="classification",         # "auto" | "classification" | "regression"
     timestamp="timestamp",
-    validation="walk_forward",     # "auto" | "stratified" | "kfold" | "group" | "walk_forward" | "purged_walk_forward" | "sliding_walk_forward"
-    forecast_horizon=1,
+    validation="purged_walk_forward", # "auto" | "stratified" | "kfold" | "group" | "walk_forward" | "purged_walk_forward" | "sliding_walk_forward" | "panel_walk_forward"
+    forecast_horizon=5,
+    purge_samples=5,
+    embargo_samples=2,
+    label_end_times="label_end",
     discover=False,                # set True to enable inside-fold pattern discovery & PatternEngine registration
     test_data=df_test,             # untouched final holdout evaluation
     replication_data=df_val,       # optional independent replication cohort
