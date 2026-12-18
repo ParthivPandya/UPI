@@ -1,5 +1,5 @@
 {% set name = "veripattern" %}
-{% set version = "0.7.0" %}
+{% set version = "0.8.0" %}
 
 package:
   name: {{ name|lower }}
@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
-  sha256: b8d46b768e264242fcff7ffccbcde3964e8e85251a0424445d9725cb91d8e413
+  sha256: f6eafe88e0f22e11ab08b4014821d9fb0e43475b01dbc4bec516a2c6348b145b
 
 build:
   number: 0
@@ -38,6 +38,7 @@ requirements:
 test:
   imports:
     - veripattern
+    - veripattern.audit
     - veripattern.sdk
     - veripattern.transfer
     - veripattern.leakage
